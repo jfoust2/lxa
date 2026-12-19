@@ -5973,7 +5973,9 @@ static struct Window * _find_window_at_pos(struct Screen *screen, WORD x, WORD y
     if (!screen)
         return NULL;
     
-    /* Walk through windows - first window is frontmost due to our list order */
+    /* Walk through windows - first window is frontmost due to our list order,
+     * except that backdrop windows are behind all others wherever they are in
+     * the list (tests/intuition/frontwin) */
     for (window = screen->FirstWindow; window; window = window->NextWindow)
     {
         /* Check if point is inside window bounds */
@@ -5982,7 +5984,8 @@ static struct Window * _find_window_at_pos(struct Screen *screen, WORD x, WORD y
             y >= window->TopEdge &&
             y < window->TopEdge + window->Height)
         {
-            /* Found a window - since we iterate front-to-back, take the first match */
+            if (!(window->Flags & WFLG_BACKDROP))
+                return window;
             if (!found)
                 found = window;
         }
@@ -10957,23 +10960,15 @@ static void _render_window_user_gadgets_ex(struct Window *window, BOOL border_on
 static void _render_window_frame_ex(struct Window *window, UBYTE user_gadgets)
 {
     struct RastPort *rp = window ? (window->BorderRPort ? window->BorderRPort : window->RPort) : NULL;
-    UBYTE fg, bg, ol, dm;
+    struct RastPort saved;
 
     if (!rp)
-    {
-        _render_window_frame_impl(window, user_gadgets);
         return;
-    }
 
-    fg = rp->FgPen;
-    bg = rp->BgPen;
-    ol = rp->AOlPen;
-    dm = rp->DrawMode;
+    /* this may interrupt the program between its Move() and Text() */
+    saved = *rp;
     _render_window_frame_impl(window, user_gadgets);
-    SetAPen(rp, fg);
-    SetBPen(rp, bg);
-    rp->AOlPen = ol;    /* not SetOPen(): that also sets AREAOUTLINE */
-    SetDrMd(rp, dm);
+    *rp = saved;
 }
 
 static void _render_window_frame(struct Window *window)
@@ -13317,7 +13312,21 @@ static void _render_gadget_disabled_overlay(struct RastPort *rp,
 }
 
 /* Helper to render a single gadget */
+static void _render_gadget_impl(struct Window *window, struct Requester *req, struct Gadget *gad);
+
+/* the program's RastPort keeps its state (tests/intuition/frontwin) */
 static void _render_gadget(struct Window *window, struct Requester *req, struct Gadget *gad)
+{
+    struct RastPort saved;
+
+    if (!window || !gad || !window->RPort)
+        return;
+    saved = *window->RPort;
+    _render_gadget_impl(window, req, gad);
+    *window->RPort = saved;
+}
+
+static void _render_gadget_impl(struct Window *window, struct Requester *req, struct Gadget *gad)
 {
     struct RastPort *rp;
     LONG left, top, width, height;

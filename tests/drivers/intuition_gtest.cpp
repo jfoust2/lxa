@@ -462,6 +462,21 @@ TEST_F(IntuitionTest, FrontScreenIsDisplayed) {
     EXPECT_TRUE(lxa_wait_exit(10000));
 }
 
+/* Intuition's drawing keeps the window's RastPort state, and backdrop windows
+ * do not get the clicks of the windows in front of them (InterChange) */
+TEST_F(IntuitionTest, FrontWindowInputAndRastPort) {
+    ASSERT_EQ(lxa_load_program("SYS:Tests/Intuition/FrontWin", ""), 0);
+    for (const char *step : { "click 1", "click 2" }) {
+        for (int i = 0; i < 500 && GetOutput().find(step) == std::string::npos; i++)
+            RunFrames(1);
+        RunFrames(10);
+        lxa_inject_mouse_click(250, 105, LXA_MOUSE_LEFT);
+        RunFrames(20);
+    }
+    EXPECT_TRUE(lxa_wait_exit(10000));
+    EXPECT_NE(GetOutput().find("PASS: frontwin"), std::string::npos) << GetOutput();
+}
+
 int main(int argc, char **argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
