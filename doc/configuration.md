@@ -186,6 +186,10 @@ lxa [options] <program>
 - Play or mute host sound output (see `[audio]`)
 - Example: `lxa --no-audio myapp`
 
+**--classic**
+- For programs written for the 68000 (Kickstart 1.x): all memory lies below 16 MB (8 MB fast RAM at `$200000`, no Zorro III RAM) and `MOVE from SR` is allowed in user mode. Also `LXA_CLASSIC=1`.
+- Example: `lxa --classic more readme`
+
 **--rtg**
 - Add an RTG graphics board, as the `rtg` reference profile has it (Picasso96 2.0 with one uaegfx board): the uaegfx display modes (8, 16 and 32 bit, 320x200 to 1344x1080) appear in the display database, screens of those modes are chunky bitmaps shown through the host display, and `LIBS:Picasso96API.library` and `LIBS:cybergraphics.library` (lxa's own disk libraries) open. Without it both libraries refuse to open, as on a machine without a board.
 - Example: `lxa --rtg ppaint`

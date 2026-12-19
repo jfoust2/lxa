@@ -126,6 +126,7 @@ set(TESTS_LIST
     "../tests/exec/stub_probe|main|Tests/Exec/StubProbe"
     "../tests/exec/traps|main|Tests/Exec/Traps"
     "../tests/exec/libident|main|Tests/Exec/LibIdent"
+    "../tests/exec/classic|main|Tests/Exec/Classic"
     "../tests/dos/chario|main|Tests/Dos/CharIO"
     "../tests/console/conbuf|main|Tests/Console/ConBuf"
     "../tests/console/conrepair|main|Tests/Console/ConRepair"

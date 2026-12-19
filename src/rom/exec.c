@@ -104,8 +104,7 @@ struct JumpVec
 
 #define RAM_START                    0x00010000
 #define LXA_CHIP_END                 0x00200000   /* 2 MB chip RAM (host: RAM_*) */
-#define LXA_FASTRAM_START            0x07800000   /* 8 MB 32-bit fast RAM (host: FASTRAM_*) */
-#define LXA_FASTRAM_SIZE             0x00800000
+#define LXA_FASTRAM_SIZE             0x00800000   /* 8 MB fast RAM (host: FASTRAM_*) */
 #define LXA_Z3RAM_START              0x40000000   /* Zorro III fast RAM (host: Z3RAM_*) */
 #define LXA_Z3RAM_SIZE               0x01000000
 
@@ -6634,7 +6633,13 @@ void coldstart (void)
     //__asm("    ori.w  #0x0700, sr;\n");   // disable interrupts
     //__asm("andi.w  #0xdfff, sr\n");   // disable supervisor bit
     //__asm("andi.w  #0xdfff, sr\n");   // disable supervisor bit
-    __asm("move.l  #0x07fffff0, a7\n"); // setup initial stack: top of fast RAM
+    /* initial stack: top of fast RAM, where the host put it ($08000000, or
+     * $00a00000 with --classic) */
+    __asm volatile ("move.l  a7, d0             \n"
+                    "add.l   #0x000fffff, d0    \n"
+                    "and.l   #0xfff00000, d0    \n"
+                    "sub.l   #16, d0            \n"
+                    "move.l  d0, a7             \n" : : : "d0", "cc", "memory");
 
     DPRINTF (LOG_INFO, "coldstart: g_ExecJumpTable    = 0x%08lx\n", g_ExecJumpTable   );
     DPRINTF (LOG_INFO, "           RAM_START          = 0x%08lx\n", RAM_START         );
@@ -6876,11 +6881,15 @@ void coldstart (void)
      * AddMemList() lays them out: the free memory starts 32 bytes in
      * (SysInfo MEMORY: lower bound $07800020; the largest Zorro III block
      * is 16777184 bytes). */
-    exec_add_fast_region((struct MemHeader *) LXA_FASTRAM_START, LXA_FASTRAM_SIZE,
+    ULONG fast_top;
+    __asm volatile ("move.l a7, %0" : "=d" (fast_top));
+    fast_top = (fast_top + 0x000fffff) & 0xfff00000;
+    exec_add_fast_region((struct MemHeader *) (fast_top - LXA_FASTRAM_SIZE), LXA_FASTRAM_SIZE,
                          30, "expansion memory", MEMF_FAST | MEMF_PUBLIC | MEMF_LOCAL | MEMF_KICK);
     /* a second fast region like the reference's Zorro III RAM
      * (MEMF_PUBLIC|FAST|KICK, priority 20) */
-    exec_add_fast_region((struct MemHeader *) LXA_Z3RAM_START, LXA_Z3RAM_SIZE,
+    if (fast_top > 0x01000000)          /* not with --classic */
+        exec_add_fast_region((struct MemHeader *) LXA_Z3RAM_START, LXA_Z3RAM_SIZE,
                          20, "zorro iii memory", MEMF_FAST | MEMF_PUBLIC | MEMF_KICK);
     Enqueue (&SysBase->MemList, &g_MemHeader.mh_Node);
 

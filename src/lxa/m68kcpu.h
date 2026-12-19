@@ -37,6 +37,7 @@
 extern "C" {
 #endif
 
+#include "lxa_memmap.h"   /* g_classic */
 #include "m68k.h"
 
 #include <limits.h>

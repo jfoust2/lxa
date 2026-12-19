@@ -21882,7 +21882,7 @@ static void m68k_op_move_16_toc_i(void)
 
 static void m68k_op_move_16_frs_d(void)
 {
-	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S)	/* NS990408 */
+	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S || g_classic)	/* NS990408 */
 	{
 		DY = MASK_OUT_BELOW_16(DY) | m68ki_get_sr();
 		return;
@@ -21893,7 +21893,7 @@ static void m68k_op_move_16_frs_d(void)
 
 static void m68k_op_move_16_frs_ai(void)
 {
-	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S)	/* NS990408 */
+	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S || g_classic)	/* NS990408 */
 	{
 		uint ea = EA_AY_AI_16();
 		m68ki_write_16(ea, m68ki_get_sr());
@@ -21905,7 +21905,7 @@ static void m68k_op_move_16_frs_ai(void)
 
 static void m68k_op_move_16_frs_pi(void)
 {
-	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S)	/* NS990408 */
+	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S || g_classic)	/* NS990408 */
 	{
 		uint ea = EA_AY_PI_16();
 		m68ki_write_16(ea, m68ki_get_sr());
@@ -21917,7 +21917,7 @@ static void m68k_op_move_16_frs_pi(void)
 
 static void m68k_op_move_16_frs_pd(void)
 {
-	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S)	/* NS990408 */
+	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S || g_classic)	/* NS990408 */
 	{
 		uint ea = EA_AY_PD_16();
 		m68ki_write_16(ea, m68ki_get_sr());
@@ -21929,7 +21929,7 @@ static void m68k_op_move_16_frs_pd(void)
 
 static void m68k_op_move_16_frs_di(void)
 {
-	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S)	/* NS990408 */
+	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S || g_classic)	/* NS990408 */
 	{
 		uint ea = EA_AY_DI_16();
 		m68ki_write_16(ea, m68ki_get_sr());
@@ -21941,7 +21941,7 @@ static void m68k_op_move_16_frs_di(void)
 
 static void m68k_op_move_16_frs_ix(void)
 {
-	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S)	/* NS990408 */
+	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S || g_classic)	/* NS990408 */
 	{
 		uint ea = EA_AY_IX_16();
 		m68ki_write_16(ea, m68ki_get_sr());
@@ -21953,7 +21953,7 @@ static void m68k_op_move_16_frs_ix(void)
 
 static void m68k_op_move_16_frs_aw(void)
 {
-	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S)	/* NS990408 */
+	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S || g_classic)	/* NS990408 */
 	{
 		uint ea = EA_AW_16();
 		m68ki_write_16(ea, m68ki_get_sr());
@@ -21965,7 +21965,7 @@ static void m68k_op_move_16_frs_aw(void)
 
 static void m68k_op_move_16_frs_al(void)
 {
-	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S)	/* NS990408 */
+	if(CPU_TYPE_IS_000(CPU_TYPE) || FLAG_S || g_classic)	/* NS990408 */
 	{
 		uint ea = EA_AL_16();
 		m68ki_write_16(ea, m68ki_get_sr());

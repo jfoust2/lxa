@@ -8,6 +8,7 @@
 #ifndef LXA_MEMMAP_H
 #define LXA_MEMMAP_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -19,7 +20,13 @@
 #define RAM_SIZE    (2 * 1024 * 1024)
 #define RAM_END     (RAM_START + RAM_SIZE - 1)
 
-#define FASTRAM_START 0x07800000u
+/* `lxa --classic`: the 8 MB lie in the Zorro II space at $200000 and there is
+ * no Zorro III RAM, so every address fits the 68000's 24 bits. */
+extern uint32_t g_fastram_start;
+extern bool     g_classic;
+void lxa_set_classic(bool on);
+
+#define FASTRAM_START g_fastram_start
 #define FASTRAM_SIZE  (8u * 1024u * 1024u)
 #define FASTRAM_END   (FASTRAM_START + FASTRAM_SIZE - 1u)
 

@@ -460,6 +460,8 @@ int lxa_init(const lxa_config_t *config)
     }
 
     /* Set up initial memory image */
+    const char *classic_env = getenv("LXA_CLASSIC");
+    lxa_set_classic(classic_env && *classic_env == '1');
     memset(g_ram, 0, RAM_SIZE);
     memset(g_fastram, 0, FASTRAM_SIZE);
     memset(g_z3ram, 0, Z3RAM_SIZE);

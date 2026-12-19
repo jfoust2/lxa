@@ -133,6 +133,31 @@ TEST_F(ExecTest, DisklibStubs) {
     RunExecTest("DisklibStubs", 10000);
 }
 
+/* lxa --classic / LXA_CLASSIC=1: the 24-bit machine of 68000 programs */
+class ClassicTest : public ExecTest {
+protected:
+    void SetUp() override {
+        setenv("LXA_CLASSIC", "1", 1);
+        ExecTest::SetUp();
+    }
+    void TearDown() override {
+        ExecTest::TearDown();
+        unsetenv("LXA_CLASSIC");
+    }
+};
+
+TEST_F(ClassicTest, Machine) {
+    RunExecTest("Classic");
+}
+
+TEST_F(ClassicTest, Memory) {
+    RunExecTest("Memory");
+}
+
+TEST_F(ClassicTest, Multitask) {
+    RunExecTest("Multitask", 10000);
+}
+
 int main(int argc, char **argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();

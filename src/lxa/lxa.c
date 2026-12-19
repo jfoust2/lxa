@@ -137,6 +137,14 @@
 uint8_t  g_ram[RAM_SIZE];
 uint8_t  g_fastram[FASTRAM_SIZE];
 uint8_t  g_z3ram[Z3RAM_SIZE];
+uint32_t g_fastram_start = 0x07800000u;
+bool     g_classic = false;
+
+void lxa_set_classic(bool on)
+{
+    g_classic = on;
+    g_fastram_start = on ? 0x00200000u : 0x07800000u;
+}
 uint8_t  g_rom[ROM_SIZE];
 bool     g_verbose                       = FALSE;
 bool     g_trace                         = FALSE;
@@ -1196,6 +1204,8 @@ static void print_usage(char *argv[])
     fprintf(stderr, "    --deterministic   run on the virtual clock (time derived from emulated\n");
     fprintf(stderr, "                      cycles, idle time skipped; reproducible runs)\n");
     fprintf(stderr, "    -h, --help     display this help and exit\n");
+    fprintf(stderr, "    --classic      for programs of the 68000 era: all memory below 16 MB and\n");
+    fprintf(stderr, "                      MOVE from SR allowed (also LXA_CLASSIC=1)\n");
     fprintf(stderr, "    --rtg          RTG graphics board: Picasso96 modes and chunky screens\n");
     fprintf(stderr, "                      (also LXA_RTG=1)\n");
     fprintf(stderr, "    --profile <path>  write profiling JSON to path on exit\n");
@@ -1294,6 +1304,8 @@ int main(int argc, char **argv, char **envp)
     char *config_path = NULL;
     char *profile_path = NULL;
     bool deterministic = false;
+    const char *classic_env = getenv("LXA_CLASSIC");
+    lxa_set_classic(classic_env && *classic_env == '1');
     int optind=0;
 
     /* Pending assigns from command line flags (applied after config is loaded) */
@@ -1349,6 +1361,12 @@ int main(int argc, char **argv, char **envp)
             continue;
         }
 
+        if (strcmp(argv[optind], "--classic") == 0)
+        {
+            lxa_set_classic(true);
+            optind++;
+            continue;
+        }
         if (strcmp(argv[optind], "--rtg") == 0)
         {
             rtg_set_enabled(true);
