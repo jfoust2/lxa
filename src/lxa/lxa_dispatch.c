@@ -15,6 +15,7 @@
 #include "lxa_unimpl.h"
 #include "lxa_override.h"
 #include "lxa_rtg_host.h"
+#include "amiga_ieee.h"
 
 bool g_program_exited = false;   /* Phase 220: lxa_program_exited() */
 bool g_program_loaded = false;   /* Phase 237b: lxa_program_loaded() */
@@ -28,6 +29,7 @@ static float host_float_from_m68k_register(int reg);
 static void host_float_to_m68k_register(float value, int reg);
 static double host_double_from_words(uint32_t hi, uint32_t lo);
 static void host_double_to_words(double value, uint32_t *hi, uint32_t *lo);
+static uint64_t ieee_dp_from_m68k_registers(int hi_reg, int lo_reg);
 static double host_double_from_m68k_registers(int hi_reg, int lo_reg);
 static void host_double_to_m68k_registers(double value, int hi_reg, int lo_reg);
 static void host_double_to_m68k_memory(uint32_t addr, double value);
@@ -35,7 +37,6 @@ static int32_t clamp_double_to_long(double value);
 static int32_t clamp_float_to_long(float value);
 static int32_t compare_double_values(double left, double right);
 static int32_t compare_float_values(float left, float right);
-static double host_safe_double_divide(double dividend, double divisor);
 static float host_safe_float_divide(float dividend, float divisor);
 
 void m68k_write_memory_8(unsigned int address, unsigned int value)
@@ -3571,11 +3572,13 @@ int op_illg(int level)
              * Input:  d1:d2 = left, d3:d4 = right
              * Output: d0:d1 = left + right
              */
-            double left = host_double_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
-            double right = host_double_from_m68k_registers(M68K_REG_D3, M68K_REG_D4);
-            double result = left + right;
-            DPRINTF(LOG_DEBUG, "lxa: IEEEDP_ADD(%f, %f) = %f\n", left, right, result);
-            host_double_to_m68k_registers(result, M68K_REG_D0, M68K_REG_D1);
+            uint64_t a = ieee_dp_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
+            uint64_t b = ieee_dp_from_m68k_registers(M68K_REG_D3, M68K_REG_D4);
+            uint64_t result = amiga_ieeedp_add(a, b);
+            DPRINTF(LOG_DEBUG, "lxa: IEEEDP_ADD(%016llx, %016llx) = %016llx\n", (unsigned long long)a,
+                    (unsigned long long)b, (unsigned long long)result);
+            m68k_set_reg(M68K_REG_D0, (uint32_t)(result >> 32));
+            m68k_set_reg(M68K_REG_D1, (uint32_t)result);
             break;
         }
         
@@ -3585,11 +3588,13 @@ int op_illg(int level)
              * Input:  d1:d2 = left, d3:d4 = right
              * Output: d0:d1 = left - right
              */
-            double left = host_double_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
-            double right = host_double_from_m68k_registers(M68K_REG_D3, M68K_REG_D4);
-            double result = left - right;
-            DPRINTF(LOG_DEBUG, "lxa: IEEEDP_SUB(%f, %f) = %f\n", left, right, result);
-            host_double_to_m68k_registers(result, M68K_REG_D0, M68K_REG_D1);
+            uint64_t a = ieee_dp_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
+            uint64_t b = ieee_dp_from_m68k_registers(M68K_REG_D3, M68K_REG_D4);
+            uint64_t result = amiga_ieeedp_sub(a, b);
+            DPRINTF(LOG_DEBUG, "lxa: IEEEDP_SUB(%016llx, %016llx) = %016llx\n", (unsigned long long)a,
+                    (unsigned long long)b, (unsigned long long)result);
+            m68k_set_reg(M68K_REG_D0, (uint32_t)(result >> 32));
+            m68k_set_reg(M68K_REG_D1, (uint32_t)result);
             break;
         }
         
@@ -3599,11 +3604,13 @@ int op_illg(int level)
              * Input:  d1:d2 = factor1, d3:d4 = factor2
              * Output: d0:d1 = factor1 * factor2
              */
-            double f1 = host_double_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
-            double f2 = host_double_from_m68k_registers(M68K_REG_D3, M68K_REG_D4);
-            double result = f1 * f2;
-            DPRINTF(LOG_DEBUG, "lxa: IEEEDP_MUL(%f, %f) = %f\n", f1, f2, result);
-            host_double_to_m68k_registers(result, M68K_REG_D0, M68K_REG_D1);
+            uint64_t a = ieee_dp_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
+            uint64_t b = ieee_dp_from_m68k_registers(M68K_REG_D3, M68K_REG_D4);
+            uint64_t result = amiga_ieeedp_mul(a, b);
+            DPRINTF(LOG_DEBUG, "lxa: IEEEDP_MUL(%016llx, %016llx) = %016llx\n", (unsigned long long)a,
+                    (unsigned long long)b, (unsigned long long)result);
+            m68k_set_reg(M68K_REG_D0, (uint32_t)(result >> 32));
+            m68k_set_reg(M68K_REG_D1, (uint32_t)result);
             break;
         }
         
@@ -3613,12 +3620,13 @@ int op_illg(int level)
              * Input:  d1:d2 = dividend, d3:d4 = divisor
              * Output: d0:d1 = dividend / divisor
              */
-            double dividend = host_double_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
-            double divisor = host_double_from_m68k_registers(M68K_REG_D3, M68K_REG_D4);
-            double result = host_safe_double_divide(dividend, divisor);
-
-            DPRINTF(LOG_DEBUG, "lxa: IEEEDP_DIV(%f, %f) = %f\n", dividend, divisor, result);
-            host_double_to_m68k_registers(result, M68K_REG_D0, M68K_REG_D1);
+            uint64_t a = ieee_dp_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
+            uint64_t b = ieee_dp_from_m68k_registers(M68K_REG_D3, M68K_REG_D4);
+            uint64_t result = amiga_ieeedp_div(a, b);
+            DPRINTF(LOG_DEBUG, "lxa: IEEEDP_DIV(%016llx, %016llx) = %016llx\n", (unsigned long long)a,
+                    (unsigned long long)b, (unsigned long long)result);
+            m68k_set_reg(M68K_REG_D0, (uint32_t)(result >> 32));
+            m68k_set_reg(M68K_REG_D1, (uint32_t)result);
             break;
         }
         
@@ -3642,7 +3650,7 @@ int op_illg(int level)
              * Output: d0:d1 = ceil(input)
              */
             double value = host_double_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
-            value = ceil(value);
+            value = ceil(value) + 0.0;  /* 3.1 returns +0, never -0 */
             DPRINTF(LOG_DEBUG, "lxa: IEEEDP_CEIL -> %f\n", value);
             host_double_to_m68k_registers(value, M68K_REG_D0, M68K_REG_D1);
             break;
@@ -4119,10 +4127,11 @@ int op_illg(int level)
              * Input:  d1:d2 = IEEE double
              * Output: d0 = IEEE single
              */
-            double dval = host_double_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
-            
-            DPRINTF(LOG_DEBUG, "lxa: IEEEDP_TIEEE(%f) -> single\n", dval);
-            host_float_to_m68k_register((float)dval, M68K_REG_D0);
+            uint64_t value = ieee_dp_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
+            uint32_t result = amiga_ieeedp_to_single(value);
+
+            DPRINTF(LOG_DEBUG, "lxa: IEEEDP_TIEEE(%016llx) -> %08x\n", (unsigned long long)value, result);
+            m68k_set_reg(M68K_REG_D0, result);
             break;
         }
         
@@ -4274,6 +4283,11 @@ static void host_double_to_words(double value, uint32_t *hi, uint32_t *lo)
     *lo = (uint32_t)bits;
 }
 
+static uint64_t ieee_dp_from_m68k_registers(int hi_reg, int lo_reg)
+{
+    return (uint64_t)m68k_get_reg(NULL, hi_reg) << 32 | m68k_get_reg(NULL, lo_reg);
+}
+
 static double host_double_from_m68k_registers(int hi_reg, int lo_reg)
 {
     return host_double_from_words(m68k_get_reg(NULL, hi_reg), m68k_get_reg(NULL, lo_reg));
@@ -4358,16 +4372,6 @@ static int32_t compare_float_values(float left, float right)
     }
 
     return 0;
-}
-
-static double host_safe_double_divide(double dividend, double divisor)
-{
-    if (divisor == 0.0)
-    {
-        return (signbit(dividend) != signbit(divisor)) ? -HUGE_VAL : HUGE_VAL;
-    }
-
-    return dividend / divisor;
 }
 
 static float host_safe_float_divide(float dividend, float divisor)

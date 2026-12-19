@@ -68,6 +68,7 @@ set(LXA_CORE_SOURCES
     lxa.c
     lxa_custom.c
     lxa_dos_host.c
+    amiga_ieee.c
     lxa_dispatch.c
     lxa_events.c
     m68kcpu.c

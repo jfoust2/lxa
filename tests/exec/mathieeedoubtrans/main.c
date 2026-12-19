@@ -293,7 +293,7 @@ int main(void)
     expect_true(double_is_nan(IEEEDPAcos(IEEEDPFlt(2))), "IEEEDPAcos(2) = NaN");
 
     expect_float_bits(IEEEDPTieee(pos_zero), 0x00000000UL, "IEEEDPTieee(+0) = +0f");
-    expect_float_bits(IEEEDPTieee(neg_zero), 0x80000000UL, "IEEEDPTieee(-0) = -0f");
+    expect_float_bits(IEEEDPTieee(neg_zero), 0x00000000UL, "IEEEDPTieee(-0) = +0f, as on Kickstart 1.3 and 3.1");
     expect_float_bits(IEEEDPTieee(IEEEDPFlt(1)), 0x3f800000UL, "IEEEDPTieee(1) = 1.0f");
     expect_double_bits(IEEEDPFieee(1.0f), 0x3ff00000UL, 0x00000000UL, "IEEEDPFieee(1.0f) = 1.0");
     expect_double_bits(IEEEDPFieee(-0.0f), 0x80000000UL, 0x00000000UL, "IEEEDPFieee(-0.0f) = -0.0");

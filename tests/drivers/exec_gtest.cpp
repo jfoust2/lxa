@@ -105,6 +105,10 @@ TEST_F(ExecTest, MathFFP) {
     RunExecTest("MathFFP");
 }
 
+TEST_F(ExecTest, DPRound) {
+    RunExecTest("DPRound");
+}
+
 TEST_F(ExecTest, FFPRound) {
     RunExecTest("FFPRound");
 }
