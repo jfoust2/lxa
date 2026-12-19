@@ -3857,16 +3857,25 @@ int op_illg(int level)
                 case EMU_CALL_FFP_COSH:  result = coshf(input); break;
                 case EMU_CALL_FFP_TANH:  result = tanhf(input); break;
                 case EMU_CALL_FFP_EXP:   result = expf(input); break;
-                case EMU_CALL_FFP_LOG:   result = logf(input); break;
-                case EMU_CALL_FFP_SQRT:  result = sqrtf(input); break;
+                case EMU_CALL_FFP_LOG:   result = logf(fabsf(input)); break;
+                case EMU_CALL_FFP_SQRT:  result = sqrtf(fabsf(input)); break;
                 case EMU_CALL_FFP_ASIN:  result = asinf(input); break;
                 case EMU_CALL_FFP_ACOS:  result = acosf(input); break;
-                case EMU_CALL_FFP_LOG10: result = log10f(input); break;
+                case EMU_CALL_FFP_LOG10: result = log10f(fabsf(input)); break;
                 case EMU_CALL_FFP_FLOOR: result = floorf(input); break;
                 case EMU_CALL_FFP_CEIL:  result = ceilf(input); break;
             }
 
-            m68k_set_reg(M68K_REG_D0, host_float_to_ffp(result));
+            /* Outside the domain mathtrans.library (34.5 and 40.68) returns
+             * the largest negative number, and uses |x| for SPLog, SPLog10
+             * and SPSqrt. SPLog10(0) is SPLog(0) * log10(e). */
+            if ((d0 == EMU_CALL_FFP_LOG && input == 0.0f) ||
+                ((d0 == EMU_CALL_FFP_ASIN || d0 == EMU_CALL_FFP_ACOS) && fabsf(input) > 1.0f))
+                m68k_set_reg(M68K_REG_D0, 0xffffffff);
+            else if (d0 == EMU_CALL_FFP_LOG10 && input == 0.0f)
+                m68k_set_reg(M68K_REG_D0, 0xde5bd8fe);
+            else
+                m68k_set_reg(M68K_REG_D0, host_float_to_ffp(result));
             break;
         }
 

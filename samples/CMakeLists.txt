@@ -337,6 +337,7 @@ set(TESTS_LIST
     "../tests/apps/sysinfo|main|Tests/Apps/SysInfo"
     "../tests/apps/kickpascal2|main|Tests/Apps/KickPascal2"
     "../tests/exec/mathffp|main|Tests/Exec/MathFFP"
+    "../tests/exec/ffpround|main|Tests/Exec/FFPRound"
     "../tests/exec/mathieeesingbas|main|Tests/Exec/MathIeeeSingBas"
     "../tests/exec/mathieeesingbas_muldiv|main|Tests/Exec/MathIeeeSingBasMulDiv"
     "../tests/exec/mathieeedoubtrans|main|Tests/Exec/MathIeeeDoubTrans"
