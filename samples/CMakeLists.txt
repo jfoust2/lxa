@@ -300,6 +300,7 @@ set(TESTS_LIST
     "../tests/commodities/exchange_gate|main|Tests/Commodities/ExchangeGate"
     "../tests/devices/keyboard|main|Tests/Devices/Keyboard"
     "../tests/devices/narrator|main|Tests/Devices/Narrator"
+    "../tests/devices/oldspeech|main|Tests/Devices/OldSpeech"
     "../tests/devices/gameport|main|Tests/Devices/Gameport"
     "../tests/devices/printer|main|Tests/Devices/Printer"
     "../tests/devices/printer_peer|main|Tests/Devices/PrinterPeer"

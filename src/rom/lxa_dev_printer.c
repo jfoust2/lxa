@@ -65,9 +65,11 @@ static void printer_reply_request(struct IORequest *ioreq)
     }
 }
 
+/* mn_Length is not checked: programs that build their requests by hand leave
+ * it 0, which 1.3 accepts (test devices/oldspeech). */
 static BOOL printer_request_is_valid(const struct IORequest *ioreq)
 {
-    return ioreq && ioreq->io_Message.mn_Length >= sizeof(struct IOStdReq);
+    return ioreq != NULL;
 }
 
 static BOOL printer_request_has_iostd(const struct IORequest *ioreq)
@@ -77,17 +79,17 @@ static BOOL printer_request_has_iostd(const struct IORequest *ioreq)
 
 static BOOL printer_request_has_prtcmd(const struct IORequest *ioreq)
 {
-    return ioreq && ioreq->io_Message.mn_Length >= sizeof(struct IOPrtCmdReq);
+    return ioreq != NULL;
 }
 
 static BOOL printer_request_has_dumprport(const struct IORequest *ioreq)
 {
-    return ioreq && ioreq->io_Message.mn_Length >= sizeof(struct IODRPReq);
+    return ioreq != NULL;
 }
 
 static BOOL printer_request_has_dumprporttags(const struct IORequest *ioreq)
 {
-    return ioreq && ioreq->io_Message.mn_Length >= sizeof(struct IODRPTagsReq);
+    return ioreq != NULL;
 }
 
 static struct PrinterUnit *printer_get_unit(struct IORequest *ioreq)

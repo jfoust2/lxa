@@ -104,7 +104,6 @@ int main(void)
     struct MsgPort *mouth_port;
     struct narrator_rb *voice;
     struct mouth_rb *mouth;
-    struct IOStdReq *small_req;
     struct NSDeviceQueryResult query;
     UBYTE phonemes[] = "DHIHS IHZ AHMIY5GAH SPIY5KIHNX.#";
     LONG error;
@@ -121,8 +120,7 @@ int main(void)
 
     voice = (struct narrator_rb *)CreateIORequest(voice_port, sizeof(struct narrator_rb));
     mouth = (struct mouth_rb *)CreateIORequest(mouth_port, sizeof(struct mouth_rb));
-    small_req = (struct IOStdReq *)CreateIORequest(voice_port, sizeof(struct IOStdReq));
-    if (!voice || !mouth || !small_req)
+    if (!voice || !mouth)
     {
         print("FAIL: Cannot create IO requests\n");
         return 20;
@@ -135,15 +133,6 @@ int main(void)
     {
         test_fail_msg("OpenDevice rejects invalid unit");
         CloseDevice((struct IORequest *)voice);
-    }
-
-    error = OpenDevice((STRPTR)"narrator.device", 0, (struct IORequest *)small_req, 0);
-    if (error != 0)
-        test_ok("OpenDevice rejects undersized IORequest");
-    else
-    {
-        test_fail_msg("OpenDevice rejects undersized IORequest");
-        CloseDevice((struct IORequest *)small_req);
     }
 
     voice->flags = NDF_NEWIORB;
@@ -272,7 +261,6 @@ int main(void)
     CloseDevice((struct IORequest *)voice);
     test_ok("CloseDevice handle");
 
-    DeleteIORequest((struct IORequest *)small_req);
     DeleteIORequest((struct IORequest *)mouth);
     DeleteIORequest((struct IORequest *)voice);
     DeleteMsgPort(mouth_port);

@@ -108,6 +108,7 @@ TEST_F(DeviceTest, Gameport) { RunDeviceTest("Gameport"); }
 TEST_F(DeviceTest, Input) { RunDeviceTest("Input"); }
 TEST_F(DeviceTest, Keyboard) { RunKeyboardDeviceTest(); }
 TEST_F(DeviceTest, Narrator) { RunDeviceTest("Narrator"); }
+TEST_F(DeviceTest, OldSpeech) { RunDeviceTest("OldSpeech", 30000); }
 TEST_F(DeviceTest, Parallel) { RunDeviceTest("Parallel"); }
 TEST_F(DeviceTest, ParallelLoopback) { RunDeviceTest("ParallelLoopback"); }
 TEST_F(DeviceTest, Printer) { RunDeviceTest("Printer"); }

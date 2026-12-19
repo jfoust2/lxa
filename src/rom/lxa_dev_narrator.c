@@ -56,6 +56,7 @@ struct NarratorUnit
     struct NarratorEvent *nu_Events;
     ULONG nu_EventCount;
     ULONG nu_EventIndex;
+    BOOL nu_NewRequests;    /* opened with NDB_NEWIORB: readers are V37 mouth_rbs */
 };
 
 struct NarratorBase
@@ -83,14 +84,15 @@ static void narrator_reply_request(struct IORequest *ioreq)
     }
 }
 
-static BOOL narrator_request_is_valid(const struct IORequest *ioreq)
-{
-    return ioreq && ioreq->io_Message.mn_Length >= sizeof(struct narrator_rb);
-}
+/* Up to 1.3 a narrator_rb ended after the byte that is now "flags" and the
+ * mouth fields followed there. The fields V37 appended exist only in requests
+ * with NDB_NEWIORB set. mn_Length says nothing: 1.3 also accepts 0 (test
+ * devices/oldspeech, which passes on a real 1.3). */
+#define OLD_NARRATOR_RB_SIZE (__builtin_offsetof(struct narrator_rb, flags) + 1)
 
-static BOOL narrator_request_has_mouth(const struct IORequest *ioreq)
+static BOOL narrator_is_new_request(const struct narrator_rb *io)
 {
-    return ioreq && ioreq->io_Message.mn_Length >= sizeof(struct mouth_rb);
+    return (io->flags & NDF_NEWIORB) != 0;
 }
 
 static struct NarratorUnit *narrator_get_unit(struct IORequest *ioreq)
@@ -126,6 +128,12 @@ static void narrator_set_default_request(struct narrator_rb *io)
     io->chanmask = 0;
     io->numchan = 0;
     io->flags = flags;
+
+    if (!narrator_is_new_request(io))
+    {
+        return;
+    }
+
     io->F0enthusiasm = DEFF0ENTHUS;
     io->F0perturb = DEFF0PERT;
     io->F1adj = 0;
@@ -332,6 +340,10 @@ static LONG narrator_validate_write_request(const struct narrator_rb *io)
     {
         return ND_VolErr;
     }
+    if (!narrator_is_new_request(io))
+    {
+        return 0;
+    }
     if (io->centralize < MINCENT || io->centralize > MAXCENT)
     {
         return ND_DCentErr;
@@ -407,7 +419,7 @@ static void __g_lxa_narrator_Open(register struct Library *dev __asm("a6"),
     ioreq->io_Device = NULL;
     ioreq->io_Unit = NULL;
 
-    if ((dev->lib_Flags & LIBF_DELEXP) != 0 || unit >= NARRATOR_UNIT_COUNT || !narrator_request_is_valid(ioreq))
+    if ((dev->lib_Flags & LIBF_DELEXP) != 0 || unit >= NARRATOR_UNIT_COUNT)
     {
         ioreq->io_Error = IOERR_OPENFAIL;
         return;
@@ -426,6 +438,7 @@ static void __g_lxa_narrator_Open(register struct Library *dev __asm("a6"),
 
     ioreq->io_Device = (struct Device *)narratorbase;
     ioreq->io_Unit = (struct Unit *)narratorunit;
+    narratorunit->nu_NewRequests = narrator_is_new_request(io);
     narrator_set_default_request(io);
     dev->lib_OpenCnt++;
     dev->lib_Flags &= ~LIBF_DELEXP;
@@ -561,13 +574,10 @@ static BPTR __g_lxa_narrator_BeginIO(register struct Library *dev __asm("a6"),
 
         case CMD_READ:
         {
-            struct mouth_rb *mouth = (struct mouth_rb *)ioreq;
-
-            if (!narrator_request_has_mouth(ioreq))
-            {
-                result = IOERR_BADLENGTH;
-                break;
-            }
+            /* width, height, shape, sync */
+            UBYTE *mouth = narratorunit->nu_NewRequests
+                         ? &((struct mouth_rb *)ioreq)->width
+                         : (UBYTE *)ioreq + OLD_NARRATOR_RB_SIZE;
 
             if (narratorunit->nu_EventIndex >= narratorunit->nu_EventCount)
             {
@@ -575,10 +585,10 @@ static BPTR __g_lxa_narrator_BeginIO(register struct Library *dev __asm("a6"),
                 break;
             }
 
-            mouth->width = narratorunit->nu_Events[narratorunit->nu_EventIndex].ne_Width;
-            mouth->height = narratorunit->nu_Events[narratorunit->nu_EventIndex].ne_Height;
-            mouth->shape = 0;
-            mouth->sync = narratorunit->nu_Events[narratorunit->nu_EventIndex].ne_Sync;
+            mouth[0] = narratorunit->nu_Events[narratorunit->nu_EventIndex].ne_Width;
+            mouth[1] = narratorunit->nu_Events[narratorunit->nu_EventIndex].ne_Height;
+            mouth[2] = 0;
+            mouth[3] = narratorunit->nu_Events[narratorunit->nu_EventIndex].ne_Sync;
             narratorunit->nu_EventIndex++;
             iostd->io_Actual = 1;
             break;
