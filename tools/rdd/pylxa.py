@@ -65,6 +65,14 @@ def _find(build, *parts):
     return p if os.path.exists(p) else None
 
 
+def _link_dir(target, link):
+    if os.name == "nt":     # symlinks need a privilege on Windows, junctions do not
+        import _winapi
+        _winapi.CreateJunction(os.path.abspath(target), link)
+    else:
+        os.symlink(target, link)
+
+
 class LxaException(ctypes.Structure):
     _fields_ = [("vector", ctypes.c_int), ("pc", ctypes.c_uint32), ("task", ctypes.c_char * 64),
                 ("count", ctypes.c_int)]
@@ -77,9 +85,10 @@ class Lxa:
                  apps=None, extra_assigns=None):
         self.build = build or os.environ.get("LXA_BUILD", os.path.join(ROOT, "build"))
         libpath = (_find(self.build, "host", "lib", "liblxa.so")
-                   or _find(self.build, "host", "lib", "liblxa.dylib"))
+                   or _find(self.build, "host", "lib", "liblxa.dylib")
+                   or _find(self.build, "host", "lib", "liblxa.dll"))
         if not libpath:
-            raise RuntimeError("liblxa.so/.dylib not found in %s (build the liblxa_shared target)" % self.build)
+            raise RuntimeError("liblxa.so/.dylib/.dll not found in %s (build the liblxa_shared target)" % self.build)
         self.lib = ctypes.CDLL(libpath)
         self._prototypes()
         # same prefix the GTest drivers use (LXA_TEST_PREFIX in lxa_test.h)
@@ -115,7 +124,7 @@ class Lxa:
                      "Rexxc", "S", "Storage", "System", "T", "Tests", "Tools", "Utilities", "WBStartup"):
             target = links.get(name)
             if target and os.path.isdir(target):
-                os.symlink(target, os.path.join(root, name))
+                _link_dir(target, os.path.join(root, name))
             elif name != "Tests":
                 os.makedirs(os.path.join(root, name))
         # the drawers of a Workbench 3.1 DEVS: (Fish KeyMapEd locks DEVS:Keymaps)

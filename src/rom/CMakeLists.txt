@@ -114,11 +114,15 @@ endforeach()
 # does not fit the 512 kB ROM region.  Empty by default.
 set(LXA_ROM_OS_SOURCES "" CACHE STRING "ROM C sources to compile with -Os (semicolon-separated)")
 
+# Extra flags for every ROM C source.  bebbo GCC of December 2026 inlines far
+# more at -O2 and needs -fno-inline-small-functions here to fit the ROM region.
+set(LXA_ROM_EXTRA_CFLAGS "" CACHE STRING "Extra compiler flags for the ROM C sources (semicolon-separated)")
+
 # Compile C sources
 foreach(src ${ROM_C_SOURCES})
     get_filename_component(name ${src} NAME_WE)
     set(obj "${CMAKE_CURRENT_BINARY_DIR}/${name}.o")
-    set(src_cflags ${ROM_CFLAGS})
+    set(src_cflags ${ROM_CFLAGS} ${LXA_ROM_EXTRA_CFLAGS})
     if(src IN_LIST LXA_ROM_OS_SOURCES)
         list(APPEND src_cflags -Os)   # last -O option wins
     endif()

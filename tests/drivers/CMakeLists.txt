@@ -24,6 +24,13 @@ function(add_gtest_driver_target NAME)
         ${GTEST_INCLUDE_DIRS}
     )
     target_compile_options(${NAME} PRIVATE ${GTEST_CFLAGS})
+    if(WIN32)
+        target_include_directories(${NAME} PRIVATE ${CMAKE_SOURCE_DIR}/src/lxa/win32)
+        target_compile_options(${NAME} PRIVATE "SHELL:-include lxa_win32_test.h")
+        target_compile_definitions(${NAME} PRIVATE
+            LXA_TEST_PREFIX="${CMAKE_BINARY_DIR}/prefix"
+            LXA_SCREENSHOTS_DIR="${CMAKE_BINARY_DIR}/screenshots")
+    endif()
     set_target_properties(${NAME} PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests/drivers
         CXX_STANDARD 17
@@ -468,6 +475,9 @@ if(BUILD_GTESTS AND GTEST_FOUND)
     # is not listed in any FILTER string.  Run with: ctest -R shard_coverage_check
     find_package(Python3 QUIET COMPONENTS Interpreter)
     if(Python3_FOUND)
+        if(WIN32)   # the tools read UTF-8 files; Windows defaults to the ANSI code page
+            set(Python3_EXECUTABLE ${CMAKE_COMMAND} -E env PYTHONUTF8=1 ${Python3_EXECUTABLE})
+        endif()
         add_test(
             NAME shard_coverage_check
             COMMAND ${Python3_EXECUTABLE}

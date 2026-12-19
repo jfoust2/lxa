@@ -31,15 +31,15 @@ protected:
             return false;
         }
 
-        if (add_libs && !lxa_add_assign_path("LIBS", (system_base / "Libs").c_str())) {
+        if (add_libs && !lxa_add_assign_path("LIBS", (system_base / "Libs").string().c_str())) {
             return false;
         }
 
-        if (add_fonts && !lxa_add_assign_path("FONTS", (system_base / "Fonts").c_str())) {
+        if (add_fonts && !lxa_add_assign_path("FONTS", (system_base / "Fonts").string().c_str())) {
             return false;
         }
 
-        if (add_devs && !lxa_add_assign_path("DEVS", (system_base / "Devs").c_str())) {
+        if (add_devs && !lxa_add_assign_path("DEVS", (system_base / "Devs").string().c_str())) {
             return false;
         }
 

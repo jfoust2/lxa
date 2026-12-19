@@ -27,6 +27,12 @@ set(LXA_SRC_DIR ${PROJECT_ROOT}/src/lxa)
 set(ROM_SRC_DIR ${PROJECT_ROOT}/src/rom)
 set(INCLUDE_DIR ${PROJECT_ROOT}/src/include)
 
+# Windows hosts: the POSIX subset of src/lxa/win32
+set(LXA_UNIT_LIBS)
+if(WIN32)
+    set(LXA_UNIT_LIBS lxa_win32)
+endif()
+
 # === Stub library for unit tests ===
 # Provides stub implementations to avoid pulling in full emulator
 add_library(test_stubs STATIC
@@ -50,7 +56,7 @@ target_include_directories(test_vfs PRIVATE
     ${LXA_SRC_DIR}
     ${INCLUDE_DIR}
 )
-target_link_libraries(test_vfs unity test_stubs)
+target_link_libraries(test_vfs unity test_stubs ${LXA_UNIT_LIBS})
 target_compile_definitions(test_vfs PRIVATE 
     UNIT_TESTING=1
     _GNU_SOURCE
@@ -71,7 +77,7 @@ target_include_directories(test_config PRIVATE
     ${LXA_SRC_DIR}
     ${INCLUDE_DIR}
 )
-target_link_libraries(test_config unity test_stubs)
+target_link_libraries(test_config unity test_stubs ${LXA_UNIT_LIBS})
 target_compile_definitions(test_config PRIVATE 
     UNIT_TESTING=1
     _GNU_SOURCE
@@ -125,7 +131,7 @@ target_include_directories(test_util PRIVATE
     ${LXA_SRC_DIR}
     ${INCLUDE_DIR}
 )
-target_link_libraries(test_util unity pthread)
+target_link_libraries(test_util unity pthread ${LXA_UNIT_LIBS})
 target_compile_definitions(test_util PRIVATE
     UNIT_TESTING=1
     _GNU_SOURCE

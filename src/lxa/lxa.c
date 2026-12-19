@@ -720,8 +720,8 @@ static const char *auto_detect_rom_path(void)
         for (size_t i = 0; i < sizeof(rel_to_binary)/sizeof(rel_to_binary[0]); i++) {
             snprintf(path, sizeof(path), "%s/%s", binary_dir, rel_to_binary[i]);
             if (stat(path, &st) == 0 && S_ISREG(st.st_mode)) {
-                realpath(path, resolved_path);
-                return resolved_path;
+                if (realpath(path, resolved_path))
+                    return resolved_path;
             }
         }
     }
@@ -734,8 +734,8 @@ static const char *auto_detect_rom_path(void)
     
     for (size_t i = 0; i < sizeof(try_paths)/sizeof(try_paths[0]); i++) {
         if (stat(try_paths[i], &st) == 0 && S_ISREG(st.st_mode)) {
-            realpath(try_paths[i], path);
-            return path;
+            if (realpath(try_paths[i], path))
+                return path;
         }
     }
     
@@ -1120,42 +1120,22 @@ bool _load_rom_map (const char *rom_path)
         return false;
     }
 
-    regex_t reegex;
-    int value = regcomp (&reegex, "^[ ]*0x([0-9a-f]+)[ ]*([_a-zA-Z]+)", REG_EXTENDED);
-    if (value)
-    {
-        fprintf (stderr, "*** internal error: regcomp failed\n");
-        return false;
-    }
-
     while (fgets (line_buf, MAX_LINE_LEN, mapf))
     {
         //printf("%s\n", line_buf);
 
-        regmatch_t matches[5];
+        /* "   0x00f80abc   _symbol": the address and the symbol's name */
+        char hex[64], sym[MAX_LINE_LEN];
 
-        value = regexec( &reegex, line_buf, 5, matches, 0);
-        if (!value)
+        if (sscanf (line_buf, " 0x%63[0-9a-f] %1023[_a-zA-Z]", hex, sym) == 2)
         {
-            //printf ("   *** MATCH *** %d-%d %d-%d %d-%d %d-%d\n",
-            //        (int)matches[0].rm_so, (int)matches[0].rm_eo,
-            //        (int)matches[1].rm_so, (int)matches[1].rm_eo,
-            //        (int)matches[2].rm_so, (int)matches[2].rm_eo,
-            //        (int)matches[3].rm_so, (int)matches[3].rm_eo);
-
-
-            uint32_t offset = 0;
-            sscanf(&line_buf[matches[1].rm_so], "%x", &offset);
-            int l = matches[2].rm_eo-matches[2].rm_so;
-            char *name = malloc(l+1);
+            uint32_t offset = (uint32_t)strtoull (hex, NULL, 16);
+            char *name = strdup (sym);
             if (!name)
             {
                 fprintf (stderr, "OOM\n");
                 return false;
             }
-            name = strncpy (name, &line_buf[matches[2].rm_so], l);
-            name[l]=0;
-            //printf ("%-20s at 0x%x\n", name, offset);
 
             if (!_symtab_add_owned (name, offset, true))
                 return false;
@@ -1320,6 +1300,9 @@ int main(int argc, char **argv, char **envp)
     pending_assign_t pending_assigns[MAX_PENDING_ASSIGNS];
     int num_pending_assigns = 0;
 
+#ifdef _WIN32
+    lxa_win32_fix_args(argc, argv);     /* C:/dir -> /c/dir */
+#endif
     vfs_init();
 
     // argument parsing

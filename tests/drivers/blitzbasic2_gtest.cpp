@@ -48,11 +48,11 @@ protected:
         if (!std::filesystem::exists(system_base))
             return false;
 
-        if (add_libs && !lxa_add_assign_path("LIBS", (system_base / "Libs").c_str()))
+        if (add_libs && !lxa_add_assign_path("LIBS", (system_base / "Libs").string().c_str()))
             return false;
-        if (add_fonts && !lxa_add_assign_path("FONTS", (system_base / "Fonts").c_str()))
+        if (add_fonts && !lxa_add_assign_path("FONTS", (system_base / "Fonts").string().c_str()))
             return false;
-        if (add_devs && !lxa_add_assign_path("DEVS", (system_base / "Devs").c_str()))
+        if (add_devs && !lxa_add_assign_path("DEVS", (system_base / "Devs").string().c_str()))
             return false;
 
         return true;
@@ -68,10 +68,10 @@ protected:
         if (!std::filesystem::exists(blitz_base / "blitz2"))
             return false;
 
-        return lxa_add_assign("Blitz2", blitz_base.c_str())
-            && lxa_add_assign_path("C", (blitz_base / "c").c_str())
-            && lxa_add_assign_path("L", (blitz_base / "l").c_str())
-            && lxa_add_assign_path("S", (blitz_base / "s").c_str());
+        return lxa_add_assign("Blitz2", blitz_base.string().c_str())
+            && lxa_add_assign_path("C", (blitz_base / "c").string().c_str())
+            && lxa_add_assign_path("L", (blitz_base / "l").string().c_str())
+            && lxa_add_assign_path("S", (blitz_base / "s").string().c_str());
     }
 
     static void SetUpTestSuite() {

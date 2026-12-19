@@ -109,15 +109,15 @@ protected:
             return false;
         }
 
-        if (add_libs && !lxa_add_assign_path("LIBS", (system_base / "Libs").c_str())) {
+        if (add_libs && !lxa_add_assign_path("LIBS", (system_base / "Libs").string().c_str())) {
             return false;
         }
 
-        if (add_fonts && !lxa_add_assign_path("FONTS", (system_base / "Fonts").c_str())) {
+        if (add_fonts && !lxa_add_assign_path("FONTS", (system_base / "Fonts").string().c_str())) {
             return false;
         }
 
-        if (add_devs && !lxa_add_assign_path("DEVS", (system_base / "Devs").c_str())) {
+        if (add_devs && !lxa_add_assign_path("DEVS", (system_base / "Devs").string().c_str())) {
             return false;
         }
 
@@ -135,10 +135,10 @@ protected:
             return false;
         }
 
-        return lxa_add_assign("Blitz2", blitz_base.c_str())
-            && lxa_add_assign_path("C", (blitz_base / "c").c_str())
-            && lxa_add_assign_path("L", (blitz_base / "l").c_str())
-            && lxa_add_assign_path("S", (blitz_base / "s").c_str());
+        return lxa_add_assign("Blitz2", blitz_base.string().c_str())
+            && lxa_add_assign_path("C", (blitz_base / "c").string().c_str())
+            && lxa_add_assign_path("L", (blitz_base / "l").string().c_str())
+            && lxa_add_assign_path("S", (blitz_base / "s").string().c_str());
     }
 
     bool SetupFinalWriterAssigns() {
@@ -152,9 +152,9 @@ protected:
             return false;
         }
 
-        return lxa_add_assign("FinalWriter", fw_base.c_str())
-            && lxa_add_assign_path("LIBS", (fw_base / "FWLibs").c_str())
-            && lxa_add_assign_path("FONTS", (fw_base / "FWFonts").c_str());
+        return lxa_add_assign("FinalWriter", fw_base.string().c_str())
+            && lxa_add_assign_path("LIBS", (fw_base / "FWLibs").string().c_str())
+            && lxa_add_assign_path("FONTS", (fw_base / "FWFonts").string().c_str());
     }
 
     bool SetupSonixAssigns() {
@@ -168,7 +168,7 @@ protected:
             return false;
         }
 
-        return lxa_add_assign("Sonix", sonix_base.c_str());
+        return lxa_add_assign("Sonix", sonix_base.string().c_str());
     }
 
     bool SetupTypefaceAssigns() {
@@ -182,7 +182,7 @@ protected:
             return false;
         }
 
-        return lxa_add_assign_path("LIBS", (typeface_base / "Libs").c_str());
+        return lxa_add_assign_path("LIBS", (typeface_base / "Libs").string().c_str());
     }
 
     bool SetupVimAssigns() {
@@ -196,7 +196,7 @@ protected:
             return false;
         }
 
-        return lxa_add_assign_path("LIBS", (vim_base / "libs").c_str());
+        return lxa_add_assign_path("LIBS", (vim_base / "libs").string().c_str());
     }
 
     void SetUp() override {

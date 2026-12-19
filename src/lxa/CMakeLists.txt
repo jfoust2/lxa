@@ -11,6 +11,14 @@ if(PkgConfig_FOUND)
     pkg_check_modules(SDL2 sdl2)
 endif()
 
+# Windows: the SDL2 MinGW development package (-DSDL2_DIR=.../lib/cmake/SDL2)
+if(WIN32 AND NOT SDL2_FOUND)
+    find_package(SDL2 CONFIG)
+    if(SDL2_FOUND)
+        set(SDL2_LINK_LIBRARIES SDL2::SDL2)
+    endif()
+endif()
+
 if(NOT SDL2_FOUND)
     message(WARNING "SDL2 not found. Graphics support will be disabled.")
     message(STATUS "Install SDL2: sudo apt install libsdl2-dev")
@@ -18,7 +26,28 @@ else()
     message(STATUS "Found SDL2: ${SDL2_VERSION}")
 endif()
 
-# Find readline library manually
+# Windows hosts: POSIX subset, force-included into the C sources
+set(LXA_WIN32_LIBS)
+if(WIN32)
+    if(NOT MINGW)
+        message(FATAL_ERROR "The Windows host build needs MinGW-w64 GCC")
+    endif()
+    add_library(lxa_win32 STATIC win32/lxa_win32.c)
+    target_include_directories(lxa_win32 BEFORE PUBLIC
+        $<$<COMPILE_LANGUAGE:C>:${CMAKE_CURRENT_SOURCE_DIR}/win32>)
+    target_compile_options(lxa_win32 PUBLIC
+        "$<$<COMPILE_LANGUAGE:C>:SHELL:-include lxa_win32.h>")
+    target_compile_definitions(lxa_win32 PUBLIC
+        _FILE_OFFSET_BITS=64 __USE_MINGW_ANSI_STDIO=1 SDL_MAIN_HANDLED)
+    target_link_libraries(lxa_win32 PUBLIC winmm)
+    # Linux gives the main thread 8 MB; the path buffers here need them
+    target_link_options(lxa_win32 INTERFACE -Wl,--stack,8388608)
+    set_target_properties(lxa_win32 PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    set(LXA_WIN32_LIBS lxa_win32)
+endif()
+
+# Find readline library manually (Windows uses its own minimal readline())
+if(NOT WIN32)
 find_library(READLINE_LIBRARY readline
     PATHS /usr/lib /usr/local/lib /usr/lib64
 )
@@ -28,6 +57,10 @@ find_path(READLINE_INCLUDE_DIR readline/readline.h
 
 if(NOT READLINE_LIBRARY)
     message(FATAL_ERROR "readline library not found. Please install readline development package.")
+endif()
+else()
+    set(READLINE_LIBRARY)
+    set(READLINE_INCLUDE_DIR)
 endif()
 
 # Core source files (shared between library and executable)
@@ -141,6 +174,7 @@ target_compile_options(liblxa PRIVATE ${LXA_COMPILE_OPTIONS})
 target_compile_definitions(liblxa PRIVATE ${LXA_COMPILE_DEFINITIONS} LXA_LIBRARY_BUILD)
 
 target_link_libraries(liblxa PUBLIC
+    ${LXA_WIN32_LIBS}
     Threads::Threads
     PNG::PNG
     ${READLINE_LIBRARY}
@@ -178,7 +212,7 @@ if(SDL2_FOUND)
 endif()
 target_compile_options(liblxa_shared PRIVATE ${LXA_COMPILE_OPTIONS})
 target_compile_definitions(liblxa_shared PRIVATE ${LXA_COMPILE_DEFINITIONS} LXA_LIBRARY_BUILD)
-target_link_libraries(liblxa_shared PUBLIC Threads::Threads PNG::PNG ${READLINE_LIBRARY} m)
+target_link_libraries(liblxa_shared PUBLIC ${LXA_WIN32_LIBS} Threads::Threads PNG::PNG ${READLINE_LIBRARY} m)
 if(LXA_SDL_LINK_LIBS)
     target_link_libraries(liblxa_shared PUBLIC ${LXA_SDL_LINK_LIBS})
 endif()
@@ -187,6 +221,7 @@ if(LXA_COVERAGE_LINK_OPTIONS)
 endif()
 set_target_properties(liblxa_shared PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY ${HOST_BINARY_DIR}/lib
+    RUNTIME_OUTPUT_DIRECTORY ${HOST_BINARY_DIR}/lib   # liblxa.dll on Windows
     OUTPUT_NAME lxa
     POSITION_INDEPENDENT_CODE ON
 )
@@ -211,6 +246,7 @@ target_compile_options(lxa PRIVATE ${LXA_COMPILE_OPTIONS})
 target_compile_definitions(lxa PRIVATE ${LXA_COMPILE_DEFINITIONS})
 
 target_link_libraries(lxa PRIVATE
+    ${LXA_WIN32_LIBS}
     Threads::Threads
     PNG::PNG
     ${READLINE_LIBRARY}

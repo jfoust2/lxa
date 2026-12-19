@@ -20,7 +20,6 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <string.h>
-#include <regex.h>
 #include <dirent.h>
 #include <signal.h>
 #include <math.h>

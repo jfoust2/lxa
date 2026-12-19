@@ -119,15 +119,15 @@ protected:
             return false;
         }
 
-        if (add_libs && !lxa_add_assign_path("LIBS", (system_base / "Libs").c_str())) {
+        if (add_libs && !lxa_add_assign_path("LIBS", (system_base / "Libs").string().c_str())) {
             return false;
         }
 
-        if (add_fonts && !lxa_add_assign_path("FONTS", (system_base / "Fonts").c_str())) {
+        if (add_fonts && !lxa_add_assign_path("FONTS", (system_base / "Fonts").string().c_str())) {
             return false;
         }
 
-        if (add_devs && !lxa_add_assign_path("DEVS", (system_base / "Devs").c_str())) {
+        if (add_devs && !lxa_add_assign_path("DEVS", (system_base / "Devs").string().c_str())) {
             return false;
         }
 
@@ -146,9 +146,9 @@ protected:
             return false;
         }
 
-        return lxa_add_assign("FinalWriter", fw_base.c_str())
-            && lxa_add_assign_path("LIBS", (fw_base / "FWLibs").c_str())
-            && lxa_add_assign_path("FONTS", (fw_base / "FWFonts").c_str());
+        return lxa_add_assign("FinalWriter", fw_base.string().c_str())
+            && lxa_add_assign_path("LIBS", (fw_base / "FWLibs").string().c_str())
+            && lxa_add_assign_path("FONTS", (fw_base / "FWFonts").string().c_str());
     }
 
     /* runs after the assigns, before FinalWriter is loaded */
@@ -264,7 +264,7 @@ protected:
         Be32(form, body.size());
         form.insert(form.end(), body.begin(), body.end());
 
-        FILE *f = fopen((sys / "screenmode.prefs").c_str(), "wb");
+        FILE *f = fopen((sys / "screenmode.prefs").string().c_str(), "wb");
         ASSERT_NE(f, nullptr);
         fwrite(form.data(), 1, form.size(), f);
         fclose(f);

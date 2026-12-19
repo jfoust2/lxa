@@ -864,13 +864,14 @@ int op_illg(int level)
              * the host time zone. */
             uint64_t now_us = vclock_now_us();
             struct timeval tv;
-            tv.tv_sec = (time_t)(now_us / 1000000ull);
+            time_t now_secs = (time_t)(now_us / 1000000ull);  /* tv_sec is 32 bits on Windows */
+            tv.tv_sec = now_secs;
             tv.tv_usec = (suseconds_t)(now_us % 1000000ull);
             struct tm t;
             if (vclock_deterministic())
-                gmtime_r(&tv.tv_sec, &t);
+                gmtime_r(&now_secs, &t);
             else
-                localtime_r(&tv.tv_sec, &t);
+                localtime_r(&now_secs, &t);
             DPRINTF (LOG_DEBUG, "lxa: lxa: op_illg(): EMU_CALL_GETSYSTIME %02ld:%02ld:%02ld\n",
                      t.tm_hour, t.tm_min, t.tm_sec);
 

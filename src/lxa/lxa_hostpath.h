@@ -21,7 +21,9 @@
 
 static inline long lxa_exe_path(char *buf, size_t bufsize)
 {
-#ifdef __APPLE__
+#ifdef _WIN32
+    return lxa_win32_exe_path(buf, bufsize);
+#elif defined(__APPLE__)
     char tmp[PATH_MAX], real[PATH_MAX];
     uint32_t sz = sizeof(tmp);
     if (_NSGetExecutablePath(tmp, &sz) != 0 || !realpath(tmp, real))
@@ -42,7 +44,9 @@ static inline long lxa_exe_path(char *buf, size_t bufsize)
 
 static inline long lxa_fd_path(int fd, char *buf, size_t bufsize)
 {
-#ifdef __APPLE__
+#ifdef _WIN32
+    return lxa_win32_fd_path(fd, buf, bufsize);
+#elif defined(__APPLE__)
     char tmp[PATH_MAX];
     if (fcntl(fd, F_GETPATH, tmp) == -1)
         return -1;

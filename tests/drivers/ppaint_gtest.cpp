@@ -32,15 +32,15 @@ protected:
             return false;
         }
 
-        if (add_libs && !lxa_add_assign_path("LIBS", (system_base / "Libs").c_str())) {
+        if (add_libs && !lxa_add_assign_path("LIBS", (system_base / "Libs").string().c_str())) {
             return false;
         }
 
-        if (add_fonts && !lxa_add_assign_path("FONTS", (system_base / "Fonts").c_str())) {
+        if (add_fonts && !lxa_add_assign_path("FONTS", (system_base / "Fonts").string().c_str())) {
             return false;
         }
 
-        if (add_devs && !lxa_add_assign_path("DEVS", (system_base / "Devs").c_str())) {
+        if (add_devs && !lxa_add_assign_path("DEVS", (system_base / "Devs").string().c_str())) {
             return false;
         }
 
@@ -87,11 +87,11 @@ protected:
         if (!std::filesystem::exists(ppaint_base / "ppaint")) {
             GTEST_SKIP() << "ppaint binary not found in apps directory";
         }
-        lxa_add_assign("PPaint", ppaint_base.c_str());
+        lxa_add_assign("PPaint", ppaint_base.string().c_str());
 
         /* PPaint's Personal.font lives in PPaint:fonts/ — add that directory
          * to the FONTS: multi-assign so OpenFont("Personal.font",...) finds it. */
-        lxa_add_assign_path("FONTS", (ppaint_base / "fonts").c_str());
+        lxa_add_assign_path("FONTS", (ppaint_base / "fonts").string().c_str());
 
         ASSERT_EQ(lxa_load_program("APPS:ppaint/ppaint", ""), 0)
             << "Failed to load ppaint via APPS: assign";

@@ -56,7 +56,7 @@ protected:
             return false;
         }
 
-        if (add_libs && !lxa_add_assign_path("LIBS", (system_base / "Libs").c_str())) {
+        if (add_libs && !lxa_add_assign_path("LIBS", (system_base / "Libs").string().c_str())) {
             return false;
         }
 
@@ -74,8 +74,8 @@ protected:
             return false;
         }
 
-        return lxa_add_assign("VIM", vim_base_path.c_str())
-            && lxa_add_assign_path("LIBS", (vim_base_path / "libs").c_str());
+        return lxa_add_assign("VIM", vim_base_path.string().c_str())
+            && lxa_add_assign_path("LIBS", (vim_base_path / "libs").string().c_str());
     }
 
     void SlowTypeString(const char* str, int settle_vblanks = 3) {
@@ -160,7 +160,7 @@ protected:
         vim_home_path = std::filesystem::path(t_dir_path) / "vim-home";
         ASSERT_TRUE(std::filesystem::create_directories(vim_home_path) ||
                     std::filesystem::exists(vim_home_path));
-        ASSERT_TRUE(lxa_add_drive("HOME", vim_home_path.c_str()));
+        ASSERT_TRUE(lxa_add_drive("HOME", vim_home_path.string().c_str()));
 
         if (!SetupOriginalSystemAssigns(true) || !SetupVimAssigns()) {
             GTEST_SKIP() << "vim-5.3 app bundle or original system disk not found";

@@ -200,7 +200,7 @@ protected:
 
         std::filesystem::path full = std::filesystem::path(apps_path) / rel_path;
         if (std::filesystem::exists(full)) {
-            lxa_add_assign(assign_name.c_str(), full.c_str());
+            lxa_add_assign(assign_name.c_str(), full.string().c_str());
         }
     }
 };

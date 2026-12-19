@@ -29,7 +29,7 @@ protected:
             return false;
         }
 
-        return lxa_add_assign_path("LIBS", (asm_one_base_path / "Libs").c_str());
+        return lxa_add_assign_path("LIBS", (asm_one_base_path / "Libs").string().c_str());
     }
 
     bool HasReqToolsLibrary() const {

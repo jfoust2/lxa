@@ -11,7 +11,10 @@ and booting it is the expensive part.
 """
 
 import argparse
-import fcntl
+try:
+    import fcntl
+except ImportError:     # Windows: the reference machine is not supported there
+    fcntl = None
 import hashlib
 import json
 import os

@@ -115,6 +115,10 @@ int vclock_execute(int cycles)
     if (cycles <= 0)
         return 0;
 
+#ifdef _WIN32
+    lxa_win32_poll_alarm();     /* the 50 Hz timer: Windows has no SIGALRM */
+#endif
+
     s_in_execute = true;
     s_slice_budget = cycles;
     s_slice_ended = false;
