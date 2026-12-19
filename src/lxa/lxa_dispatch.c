@@ -2586,6 +2586,16 @@ int op_illg(int level)
             break;
         }
 
+        case EMU_CALL_INT_FRONT_SCREEN:
+        {
+            /* d1: display_handle, d2: raise its host window */
+            display_t *disp = (display_t *)display_handle_ptr(m68k_get_reg(NULL, M68K_REG_D1));
+
+            if (disp)
+                display_to_front(disp, m68k_get_reg(NULL, M68K_REG_D2) != 0);
+            break;
+        }
+
         case EMU_CALL_INT_REFRESH_SCREEN:
         {
             /* d1: display_handle, d2: planes_ptr, d3: (bpr << 16) | depth */

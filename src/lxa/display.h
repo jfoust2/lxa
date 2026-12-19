@@ -264,6 +264,9 @@ void display_get_mouse_pos(int *x, int *y);
  */
 void display_set_active(display_t *display);
 
+/* The display's screen is now the front screen */
+void display_to_front(display_t *display, bool raise_window);
+
 /*
  * Set the active display by window index (0-based, in order of in-use
  * rootless-window slots).  Returns true on success.

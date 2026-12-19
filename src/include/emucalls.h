@@ -168,6 +168,7 @@
 #define EMU_CALL_INT_OPEN_SCREEN   3000  /* OpenScreen: (width, height, depth, title_ptr) -> display_handle */
 #define EMU_CALL_INT_CLOSE_SCREEN  3001  /* CloseScreen: (display_handle) -> success */
 #define EMU_CALL_INT_REFRESH_SCREEN 3002 /* RefreshScreen: (display_handle, planes_ptr, bpr, depth) */
+#define EMU_CALL_INT_FRONT_SCREEN  3004  /* The front screen changed: (display_handle, raise host window) */
 #define EMU_CALL_INT_SET_SCREEN_BITMAP 3003 /* SetScreenBitmap: (display_handle, planes_ptr, bpr_depth) */
 
 /* Input Handling (Phase 14) */

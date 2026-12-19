@@ -276,6 +276,8 @@ set(TESTS_LIST
     "../tests/intuition/screen_basic|main|Tests/Intuition/ScreenBasic"
     "../tests/intuition/screen_manipulation|main|Tests/Intuition/ScreenManipulation"
     "../tests/intuition/validation_test|main|Tests/Intuition/Validation"
+    "../tests/intuition/wbwindow|main|Tests/Intuition/WbWindow"
+    "../tests/intuition/screenfront|main|Tests/Intuition/ScreenFront"
     "../tests/intuition/window_basic|main|Tests/Intuition/WindowBasic"
     "../tests/intuition/window_manipulation|main|Tests/Intuition/WindowManipulation"
     "../tests/console/csi_cursor|main|Tests/Console/csi_cursor"

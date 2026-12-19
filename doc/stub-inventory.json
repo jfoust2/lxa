@@ -697,22 +697,6 @@
  },
  {
   "lib": "intuition",
-  "function": "ScreenToBack",
-  "kind": "partial",
-  "detail": "partial: reorders screen list, display not updated (Phase 256)",
-  "file": "src/rom/lxa_intuition.c",
-  "symbol": "_intuition_ScreenToBack"
- },
- {
-  "lib": "intuition",
-  "function": "ScreenToFront",
-  "kind": "partial",
-  "detail": "partial: reorders screen list, display not updated (Phase 256)",
-  "file": "src/rom/lxa_intuition.c",
-  "symbol": "_intuition_ScreenToFront"
- },
- {
-  "lib": "intuition",
   "function": "LockPubScreenList",
   "kind": "partial",
   "detail": "partial: list is returned without locking (Phase 256)",

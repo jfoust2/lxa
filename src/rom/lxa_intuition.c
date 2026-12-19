@@ -265,6 +265,7 @@ static BOOL g_screen_from_tags;     /* OpenScreen() called by OpenScreenTagList(
 static ULONG g_screen_display_id;   /* OpenScreenTagList(): SA_DisplayID + 1 (0: none) */
 static BYTE g_screen_sysfont;       /* OpenScreenTagList(): SA_SysFont (-1: none) */
 static BOOL g_screen_full_palette;  /* OpenScreenTagList(): SA_FullPalette */
+static BOOL g_window_default_pub;   /* next OpenWindow(): Type WBENCHSCREEN means the default public screen */
 static BOOL g_screen_interleaved;   /* OpenScreenTagList(): SA_Interleaved / SA_LikeWorkbench */
 
 /* Intuition's private part behind every Screen: the block that holds the
@@ -5299,6 +5300,13 @@ struct Screen * _intuition_OpenScreen_lvo ( register struct IntuitionBase * Intu
     return screen;
 }
 
+/* The host shows (and captures) the front screen */
+static void _intuition_host_show_front(struct IntuitionBase *IntuitionBase, BOOL raise)
+{
+    if (IntuitionBase->FirstScreen)
+        emucall2(EMU_CALL_INT_FRONT_SCREEN, (ULONG)IntuitionBase->FirstScreen->ExtData, raise);
+}
+
 LONG _intuition_CloseScreen ( register struct IntuitionBase * IntuitionBase __asm("a6"),
                                                         register struct Screen * screen __asm("a0"))
 {
@@ -5392,6 +5400,8 @@ LONG _intuition_CloseScreen ( register struct IntuitionBase * IntuitionBase __as
     /* the RTG screen behind a closed front screen comes to the front */
     if (!(screen->ViewPort.Modes & VP_HIDE) && IntuitionBase->FirstScreen)
         _intuition_rtg_show_front(IntuitionBase, IntuitionBase->FirstScreen);
+
+    _intuition_host_show_front(IntuitionBase, FALSE);
 
     /* Update active screen if necessary */
     if (IntuitionBase->ActiveScreen == screen)
@@ -11181,6 +11191,9 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
 
     DPRINTF (LOG_DEBUG, "_intuition: OpenWindow() newWindow=0x%08lx\n", (ULONG)newWindow);
 
+    BOOL default_pub = g_window_default_pub;
+    g_window_default_pub = FALSE;
+
     if (!newWindow)
     {
         LPRINTF (LOG_ERROR, "_intuition: OpenWindow() called with NULL newWindow\n");
@@ -11230,7 +11243,9 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
 
     /* Get the target screen.  With Type WBENCHSCREEN the Screen field is
      * not looked at (AmigaOS 3.1, probe intuition/nwscreen: GFA-BASIC
-     * programs leave their GetScreenData() buffer there). */
+     * programs leave their GetScreenData() buffer there): the window opens
+     * on the frontmost screen of that type, which may be one the program
+     * opened itself (1.3 and 3.1: tests/intuition/wbwindow; DiskCat). */
     screen = ((newWindow->Type & SCREENTYPE) == WBENCHSCREEN) ? NULL : newWindow->Screen;
     if (!screen)
     {
@@ -11241,7 +11256,8 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
         screen = IntuitionBase->FirstScreen;
         while (screen)
         {
-            if (_intuition_screen_is_wb(screen))
+            if (default_pub ? _intuition_screen_is_wb(screen)
+                            : (screen->Flags & SCREENTYPE) == WBENCHSCREEN)
                 break;
             screen = screen->NextScreen;
         }
@@ -12093,8 +12109,6 @@ static void _intuition_rtg_show_front(struct IntuitionBase *IntuitionBase, struc
 VOID _intuition_ScreenToBack ( register struct IntuitionBase * IntuitionBase __asm("a6"),
                                                         register struct Screen * screen __asm("a0"))
 {
-    LXA_UNIMPLEMENTED("intuition", "ScreenToBack", "partial: reorders screen list, display not updated (Phase 256)");
-
     struct Screen *curr, *prev = NULL;
     
     DPRINTF (LOG_DEBUG, "_intuition: ScreenToBack() screen=0x%08lx\n", (ULONG)screen);
@@ -12135,13 +12149,12 @@ VOID _intuition_ScreenToBack ( register struct IntuitionBase * IntuitionBase __a
     curr->NextScreen = screen;
     screen->NextScreen = NULL;
     _intuition_rtg_show_front(IntuitionBase, IntuitionBase->FirstScreen);
+    _intuition_host_show_front(IntuitionBase, TRUE);
 }
 
 VOID _intuition_ScreenToFront ( register struct IntuitionBase * IntuitionBase __asm("a6"),
                                                         register struct Screen * screen __asm("a0"))
 {
-    LXA_UNIMPLEMENTED("intuition", "ScreenToFront", "partial: reorders screen list, display not updated (Phase 256)");
-
     struct Screen *curr, *prev = NULL;
 
     DPRINTF (LOG_DEBUG, "_intuition: ScreenToFront() screen=0x%08lx\n", (ULONG)screen);
@@ -12176,6 +12189,7 @@ VOID _intuition_ScreenToFront ( register struct IntuitionBase * IntuitionBase __
     screen->NextScreen = IntuitionBase->FirstScreen;
     IntuitionBase->FirstScreen = screen;
     _intuition_rtg_show_front(IntuitionBase, screen);
+    _intuition_host_show_front(IntuitionBase, TRUE);
 }
 
 LONG _intuition_SetDMRequest ( register struct IntuitionBase * IntuitionBase __asm("a6"),
@@ -15500,6 +15514,7 @@ struct Window * _intuition_BuildEasyRequestArgs ( register struct IntuitionBase 
     nw.Type = CUSTOMSCREEN;
     nw.Screen = scr;
 
+    g_window_default_pub = TRUE;
     reqWindow = _intuition_OpenWindow(IntuitionBase, &nw);
     if (!reqWindow)
     {
@@ -16065,6 +16080,7 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
 
 
     /* Call our existing OpenWindow with the assembled NewWindow */
+    g_window_default_pub = (newWindow == NULL);
     struct Window *win = _intuition_OpenWindow(IntuitionBase, &nw);
 
     /* AmigaOS 3.1 reference (dopus-startup): an ExtNewWindow keeps

@@ -435,6 +435,33 @@ TEST_F(DrawingHelpersDriverTest, RendersAndErasesContent) {
         << output;
 }
 
+/* Type WBENCHSCREEN windows open on the frontmost screen of that type, also
+ * one of the program's own (DiskCat, AMICUS 15); checked on 1.3 and 3.1 */
+TEST_F(IntuitionTest, WorkbenchTypeWindowScreen) {
+    EXPECT_EQ(RunProgram("SYS:Tests/Intuition/WbWindow", "", 20000), 0);
+    EXPECT_NE(GetOutput().find("PASS: wbwindow"), std::string::npos) << GetOutput();
+}
+
+/* ScreenToBack()/ScreenToFront()/CloseScreen() change what is displayed
+ * ("world", AMICUS: draws on a screen it sent to the back) */
+TEST_F(IntuitionTest, FrontScreenIsDisplayed) {
+    static const struct { const char *step; uint32_t color; } steps[] = {
+        { "open", 0x0000ff }, { "back", 0xff0000 }, { "front", 0x0000ff }, { "close", 0xff0000 },
+    };
+
+    ASSERT_EQ(lxa_load_program("SYS:Tests/Intuition/ScreenFront", ""), 0);
+    for (const auto &s : steps) {
+        uint8_t r = 0, g = 0, b = 0;
+        for (int i = 0; i < 500 && GetOutput().find(s.step) == std::string::npos; i++)
+            RunFrames(1);
+        RunFrames(10);
+        lxa_flush_display();
+        ASSERT_TRUE(lxa_read_pixel_rgb(160, 100, &r, &g, &b)) << s.step;
+        EXPECT_EQ(((uint32_t)r << 16) | (g << 8) | b, s.color) << s.step;
+    }
+    EXPECT_TRUE(lxa_wait_exit(10000));
+}
+
 int main(int argc, char **argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();

@@ -1890,6 +1890,23 @@ void display_set_active(display_t *display)
     g_active_display = display;
 }
 
+void display_to_front(display_t *display, bool raise_window)
+{
+    if (g_active_display != display)
+    {
+        g_active_display = display;
+        display->dirty = true;
+        display->dirty_row_min = 0;
+        display->dirty_row_max = display->height - 1;
+    }
+#if HAS_SDL2
+    if (raise_window && g_sdl_available && display->window)
+        SDL_RaiseWindow(display->window);
+#else
+    (void)raise_window;
+#endif
+}
+
 /*
  * ============================================================================
  * Phase 15: Rootless Windowing Implementation
