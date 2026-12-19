@@ -70,6 +70,55 @@ TEST_F(GraphicsTest, SetRast) { RunGraphicsTest("SetRast"); }
 TEST_F(GraphicsTest, TextExtent) { RunGraphicsTest("TextExtent"); }
 TEST_F(GraphicsTest, TextRender) { RunGraphicsTest("TextRender"); }
 
+/* HAM and Extra-Halfbrite colours of the 64 columns drawn by
+ * tests/graphics/viewmodes, read from Kickstart 40.68 on an emulated A4000
+ * (AGA). Kickstart 34.5 on an A500 shows the same HAM colours, also when HAM
+ * is set after OpenScreen(); its chips halve 4 bit components (0x77 where AGA
+ * has 0x7f). */
+static const uint32_t kEhbColors[64] = {
+    0x000000, 0xffffff, 0xff0000, 0x00ff00, 0x0000ff, 0xffff00, 0x00ffff, 0xff00ff,
+    0x112233, 0x445566, 0x778899, 0xaabbcc, 0xddeeff, 0x332211, 0x665544, 0x998877,
+    0x111111, 0x222222, 0x333333, 0x444444, 0x555555, 0x666666, 0x777777, 0x888888,
+    0x99aa00, 0xbb00cc, 0x00ddee, 0xff7733, 0x3377ff, 0x77ff33, 0xcc8844, 0x4488cc,
+    0x000000, 0x7f7f7f, 0x7f0000, 0x007f00, 0x00007f, 0x7f7f00, 0x007f7f, 0x7f007f,
+    0x081119, 0x222a33, 0x3b444c, 0x555d66, 0x6e777f, 0x191108, 0x332a22, 0x4c443b,
+    0x080808, 0x111111, 0x191919, 0x222222, 0x2a2a2a, 0x333333, 0x3b3b3b, 0x444444,
+    0x4c5500, 0x5d0066, 0x006e77, 0x7f3b19, 0x193b7f, 0x3b7f19, 0x664422, 0x224466,
+};
+
+static const uint32_t kHamColors[64] = {
+    0xffffff, 0x66ffff, 0xaabbcc, 0xaa00cc, 0xaa0055, 0xaaaa55, 0xaaaaff, 0x0000ff,
+    0x9900ff, 0x665544, 0x663344, 0x663388, 0x66dd88, 0x22dd88, 0xff00ff, 0xcc00ff,
+    0xcc0011, 0xcc6611, 0xcc66bb, 0x000000, 0x550000, 0x778899, 0xff8899, 0xff8844,
+    0xff9944, 0xff99ee, 0x00ff00, 0x88ff00, 0x332211, 0x332211, 0x332277, 0x33cc77,
+    0x11cc77, 0x00ffff, 0xbbffff, 0xbbff00, 0xbb5500, 0xbb55aa, 0xbbffaa, 0x44ffaa,
+    0x445566, 0xee5566, 0xee5533, 0xee8833, 0xee88dd, 0xff0000, 0x770000, 0xddeeff,
+    0xdd11ff, 0xdd1166, 0xddbb66, 0x00bb66, 0xffff00, 0xaaff00, 0x998877, 0x994477,
+    0x994499, 0x99ee99, 0x33ee99, 0x112233, 0xdd2233, 0xdd2222, 0xdd7722, 0xdd77cc,
+};
+
+static void CheckViewModeColors(const char *mode, const uint32_t *expected) {
+    ASSERT_EQ(lxa_load_program("SYS:Tests/Graphics/ViewModes", mode), 0);
+    for (int i = 0; i < 500 && lxa_is_running(); i += 10) {
+        lxa_run_frames(10);
+        char out[256];
+        lxa_get_output(out, sizeof(out));
+        if (std::string(out).find("READY") != std::string::npos)
+            break;
+    }
+    lxa_run_frames(10);
+    lxa_flush_display();
+    for (int i = 0; i < 64; i++) {
+        uint8_t r = 0, g = 0, b = 0;
+        ASSERT_TRUE(lxa_read_pixel_rgb(i * 5 + 2, 100, &r, &g, &b));
+        EXPECT_EQ(((uint32_t)r << 16) | (g << 8) | b, expected[i]) << mode << " column " << i;
+    }
+}
+
+TEST_F(GraphicsTest, ViewModeExtraHalfbrite) { CheckViewModeColors("ehb", kEhbColors); }
+TEST_F(GraphicsTest, ViewModeHam) { CheckViewModeColors("ham", kHamColors); }
+TEST_F(GraphicsTest, ViewModeHamSetLater) { CheckViewModeColors("late", kHamColors); }
+
 int main(int argc, char **argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();

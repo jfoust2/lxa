@@ -2514,7 +2514,7 @@ int op_illg(int level)
         case EMU_CALL_INT_OPEN_SCREEN:
         {
             /* d1: (width << 16) | height, d2: depth, d3: title_ptr,
-             * d4: flags (Phase 147a: bit 0 = is_workbench_screen) */
+             * d4: &Screen.ViewPort.Modes | bit 0 = is_workbench_screen */
             uint32_t d1 = m68k_get_reg(NULL, M68K_REG_D1);
             uint32_t d2 = m68k_get_reg(NULL, M68K_REG_D2);
             uint32_t d3 = m68k_get_reg(NULL, M68K_REG_D3);
@@ -2555,6 +2555,7 @@ int op_illg(int level)
             bool wants_host_window = !(is_workbench_screen && config_get_rootless_mode());
             display_t *disp = display_open_ex((int)width, (int)height, (int)depth,
                                               title, wants_host_window);
+            display_set_amiga_modes(disp, d4 & ~1u);
 
             /* Phase 131: log screen open event */
             if (disp)

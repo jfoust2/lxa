@@ -79,6 +79,10 @@ struct display_t
      * rgb_valid; pixels[] then holds the nearest pens (reverse lookup) */
     uint32_t     *rgb;
     bool          rgb_valid;
+
+    /* HAM and Extra-Halfbrite screens: rgb[] is computed from pixels[] */
+    uint32_t      amiga_modes_ptr;   /* &Screen.ViewPort.Modes in emulated RAM */
+    bool          rgb_from_pens;     /* rgb[] was computed by display_apply_viewmode() */
 };
 
 /*
@@ -252,6 +256,101 @@ void display_update_rtg(display_t *display, int x, int y, int width, int height)
     display->dirty = true;
 }
 
+#define VIEWMODE_EXTRA_HALFBRITE 0x0080
+#define VIEWMODE_HAM             0x0800
+
+/*
+ * In HAM and Extra-Halfbrite screens a pen is not a palette index: compute the
+ * colours of all pixels into display->rgb. The mode is read from the ViewPort
+ * each time, as programs also set it after OpenScreen() (and MakeScreen()).
+ */
+static void display_apply_viewmode(display_t *display)
+{
+    rtg_bitmap_t rb;
+    uint16_t modes;
+    bool ham, ehb;
+
+    if (!display || !display->pixels || display_rtg_bitmap(display, &rb))
+        return;
+
+    modes = display->amiga_modes_ptr ? (uint16_t)m68k_read_memory_16(display->amiga_modes_ptr) : 0;
+    ham = (modes & VIEWMODE_HAM) && display->depth >= 5;
+    ehb = !ham && (modes & VIEWMODE_EXTRA_HALFBRITE) && display->depth == 6;
+
+    if ((ham || ehb) && !display->rgb)
+        display->rgb = calloc((size_t)display->width * (size_t)display->height, sizeof(uint32_t));
+
+    if ((!ham && !ehb) || !display->rgb)
+    {
+        if (display->rgb_from_pens)
+        {
+            display->rgb_from_pens = false;
+            display->rgb_valid = false;
+            display->dirty_row_min = 0;
+            display->dirty_row_max = display->height - 1;
+        }
+        return;
+    }
+
+    /* the upper two pen bits say what the others change: 0 = load a palette
+     * colour, 1 = blue, 2 = red, 3 = green */
+    int data_bits = display->depth > 6 ? 6 : 4;
+    uint32_t data_mask = (1u << data_bits) - 1;
+
+    for (int y = 0; y < display->height; y++)
+    {
+        const uint8_t *src = display->pixels + (size_t)y * display->width;
+        uint32_t *dst = display->rgb + (size_t)y * display->width;
+        uint32_t c = display_palette_argb(display->palette, 0) & 0xffffff;
+
+        for (int x = 0; x < display->width; x++)
+        {
+            uint8_t pen = src[x];
+
+            if (ehb)
+            {
+                c = display_palette_argb(display->palette, pen & 31) & 0xffffff;
+                if (pen & 32)
+                    c = (c >> 1) & 0x7f7f7f;
+            }
+            else
+            {
+                static const int shifts[4] = { 0, 0, 16, 8 };
+                uint32_t data = pen & data_mask;
+                uint32_t control = (pen >> data_bits) & 3;
+
+                if (control == 0)
+                {
+                    c = display_palette_argb(display->palette, (uint8_t)data) & 0xffffff;
+                }
+                else
+                {
+                    int shift = shifts[control];
+                    /* HAM8 changes the upper six bits of the component */
+                    uint32_t v = data_bits == 4 ? data * 17
+                                                : (data << 2) | ((c >> shift) & 3);
+                    c = (c & ~(0xffu << shift)) | (v << shift);
+                }
+            }
+            dst[x] = c;
+        }
+    }
+
+    if (!display->rgb_from_pens)
+    {
+        display->dirty_row_min = 0;
+        display->dirty_row_max = display->height - 1;
+    }
+    display->rgb_from_pens = true;
+    display->rgb_valid = true;
+}
+
+void display_set_amiga_modes(display_t *display, uint32_t modes_ptr)
+{
+    if (display)
+        display->amiga_modes_ptr = modes_ptr;
+}
+
 /*
  * display_sync_from_amiga - bring display->pixels up to date with the
  * screen bitmap in emulated memory (planar or RTG).
@@ -279,6 +378,7 @@ bool display_sync_from_amiga(display_t *display)
     }
     display_update_planar(display, 0, 0, display->width, display->height,
                           planes, (int)display->amiga_bpr, (int)display->amiga_depth);
+    display_apply_viewmode(display);
     return true;
 }
 
@@ -1272,6 +1372,8 @@ void display_refresh(display_t *display)
 #if HAS_SDL2
     if (g_sdl_available && display->texture)
     {
+        display_apply_viewmode(display);
+
         /* Phase 128: clamp dirty rows to valid range */
         int row_min = display->dirty_row_min;
         int row_max = display->dirty_row_max;

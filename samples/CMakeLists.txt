@@ -246,6 +246,7 @@ set(TESTS_LIST
     "../tests/graphics/set_rast|main|Tests/Graphics/SetRast"
     "../tests/graphics/text_extent|main|Tests/Graphics/TextExtent"
     "../tests/graphics/text_render|main|Tests/Graphics/TextRender"
+    "../tests/graphics/viewmodes|main|Tests/Graphics/ViewModes"
     "../tests/gadtools/context_refresh|main|Tests/GadTools/ContextRefresh"
     "../tests/gadtools/drawbevelbox|main|Tests/GadTools/DrawBevelBox"
     "../tests/gadtools/gadget_attrs|main|Tests/GadTools/GadgetAttrs"

@@ -10185,9 +10185,11 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
 
     /* Open host display via emucall */
     /* Pack width/height into d1, depth into d2, title into d3,
-     * flags into d4 (Phase 147a: bit 0 = is_workbench_screen). */
+     * the address of the ViewPort's Modes (even) into d4, with bit 0 =
+     * is_workbench_screen: the host reads HAM and EHB there. */
     {
-        ULONG screen_flags = g_opening_workbench_screen ? 1UL : 0UL;
+        ULONG screen_flags = (ULONG)&screen->ViewPort.Modes |
+                             (g_opening_workbench_screen ? 1UL : 0UL);
         display_handle = emucall4(EMU_CALL_INT_OPEN_SCREEN,
                                   ((ULONG)width << 16) | (ULONG)height,
                                   (ULONG)depth,
