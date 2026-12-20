@@ -131,6 +131,8 @@ set(LXA_COMPILE_DEFINITIONS
 
 if(SDL2_FOUND)
     list(APPEND LXA_COMPILE_DEFINITIONS SDL2_FOUND)
+    # for tests/drivers (hostwindow_gtest)
+    set(LXA_SDL2_INCLUDE_DIRS "${SDL2_INCLUDE_DIRS}" CACHE INTERNAL "SDL2 headers used by liblxa")
 endif()
 
 set(LXA_SDL_LINK_LIBS)

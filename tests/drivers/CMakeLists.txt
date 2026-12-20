@@ -311,6 +311,12 @@ if(BUILD_GTESTS AND GTEST_FOUND)
         add_gtest_driver(intuition_gtest)
     endif()
 
+    # Host (SDL) windows, on SDL's dummy video driver
+    if(LXA_SDL2_INCLUDE_DIRS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/hostwindow_gtest.cpp)
+        add_gtest_driver(hostwindow_gtest)
+        target_include_directories(hostwindow_gtest PRIVATE ${LXA_SDL2_INCLUDE_DIRS})
+    endif()
+
     # Devices tests
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/devices_gtest.cpp)
         add_gtest_driver(devices_gtest)

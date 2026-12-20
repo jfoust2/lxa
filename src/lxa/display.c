@@ -83,6 +83,7 @@ struct display_t
     /* HAM and Extra-Halfbrite screens: rgb[] is computed from pixels[] */
     uint32_t      amiga_modes_ptr;   /* &Screen.ViewPort.Modes in emulated RAM */
     bool          rgb_from_pens;     /* rgb[] was computed by display_apply_viewmode() */
+    int           aspect_x, aspect_y; /* pixel shape the host window was made for */
 };
 
 /*
@@ -345,6 +346,52 @@ static void display_apply_viewmode(display_t *display)
     display->rgb_from_pens = true;
     display->rgb_valid = true;
 }
+
+#if HAS_SDL2
+static const char *display_title_utf8(const char *title, char *buf, size_t size);
+static void display_fit_host_window(SDL_Window *window, SDL_Renderer *renderer, int width, int height);
+#endif
+
+/*
+ * The host shows Amiga pixels in their shape: on a PAL monitor a hires pixel
+ * is twice as high as it is wide, an interlaced one square.  RTG pixels are
+ * square.  The mode is read when needed: OpenScreen() fills it in after the
+ * host window exists.
+ */
+static void display_pixel_aspect(display_t *display, int *ax, int *ay)
+{
+    uint16_t modes;
+    rtg_bitmap_t rb;
+
+    *ax = 1;
+    *ay = 1;
+    if (!display || !display->amiga_modes_ptr || display_rtg_bitmap(display, &rb))
+        return;
+
+    modes = (uint16_t)m68k_read_memory_16(display->amiga_modes_ptr);
+    if (modes & 0x0020)             /* SUPERHIRES */
+        *ay = (modes & 0x0004) ? 2 : 4;
+    else if (modes & 0x8000)        /* HIRES */
+        *ay = (modes & 0x0004) ? 1 : 2;
+    else if (modes & 0x0004)        /* lores, LACE */
+        *ax = 2;
+}
+
+#if HAS_SDL2
+/* fit the host window of a screen when the shape of its pixels changes */
+static void display_update_aspect(display_t *display)
+{
+    int ax, ay;
+
+    display_pixel_aspect(display, &ax, &ay);
+    if (ax == display->aspect_x && ay == display->aspect_y)
+        return;
+    display->aspect_x = ax;
+    display->aspect_y = ay;
+    display_fit_host_window(display->window, display->renderer,
+                            display->width * ax, display->height * ay);
+}
+#endif
 
 void display_set_amiga_modes(display_t *display, uint32_t modes_ptr)
 {
@@ -615,21 +662,30 @@ static void display_event_set_rootless_coords(display_event_t *event,
                                               int local_y)
 {
     display_window_t *window;
+    int ax = 1, ay = 1;
 
     if (!event)
     {
         return;
     }
 
-    event->mouse_x = local_x;
-    event->mouse_y = local_y;
-
     window = display_window_from_sdl_id(sdl_window_id);
     if (!window)
     {
+        /* the host window of a whole screen */
+#if HAS_SDL2
+        SDL_Window *host = g_sdl_available ? SDL_GetWindowFromID(sdl_window_id) : NULL;
+
+        display_pixel_aspect(host ? SDL_GetWindowData(host, "screen") : NULL, &ax, &ay);
+#endif
+        event->mouse_x = local_x / ax;
+        event->mouse_y = local_y / ay;
         return;
     }
 
+    display_pixel_aspect(window->screen, &ax, &ay);
+    local_x /= ax;
+    local_y /= ay;
     rootless_layout_screen_coords(window->x,
                                   window->y,
                                   local_x,
@@ -637,10 +693,6 @@ static void display_event_set_rootless_coords(display_event_t *event,
                                   &event->mouse_x,
                                   &event->mouse_y);
 }
-
-#if HAS_SDL2
-static const char *display_title_utf8(const char *title, char *buf, size_t size);
-#endif
 
 #if HAS_SDL2
 static uint32_t display_renderer_flags(void)
@@ -991,6 +1043,7 @@ display_t *display_open_ex(int width, int height, int depth,
 
         /* Set logical size for proper scaling */
         SDL_RenderSetLogicalSize(display->renderer, width, height);
+        SDL_SetWindowData(display->window, "screen", display);
 
         LPRINTF(LOG_INFO, "display: opened %dx%dx%d window '%s'\n",
                 width, height, depth, window_title);
@@ -1442,6 +1495,7 @@ void display_refresh(display_t *display)
             }
         }
 
+        display_update_aspect(display);
         SDL_RenderClear(display->renderer);
         SDL_RenderCopy(display->renderer, display->texture, NULL, NULL);
         SDL_RenderPresent(display->renderer);
@@ -1774,18 +1828,10 @@ bool display_poll_events(void)
                 disp_event.type = DISPLAY_EVENT_MOUSEMOVE;
                 disp_event.qualifier = sdl_mod_to_qualifier(SDL_GetModState());
 
-                if (g_rootless_mode)
-                {
-                    display_event_set_rootless_coords(&disp_event,
-                                                      event.motion.windowID,
-                                                      event.motion.x,
-                                                      event.motion.y);
-                }
-                else
-                {
-                    disp_event.mouse_x = event.motion.x;
-                    disp_event.mouse_y = event.motion.y;
-                }
+                display_event_set_rootless_coords(&disp_event,
+                                                  event.motion.windowID,
+                                                  event.motion.x,
+                                                  event.motion.y);
 
                 g_mouse_x = disp_event.mouse_x;
                 g_mouse_y = disp_event.mouse_y;
@@ -1798,18 +1844,10 @@ bool display_poll_events(void)
                 disp_event.button_down = (event.type == SDL_MOUSEBUTTONDOWN);
                 disp_event.qualifier = sdl_mod_to_qualifier(SDL_GetModState());
 
-                if (g_rootless_mode)
-                {
-                    display_event_set_rootless_coords(&disp_event,
-                                                      event.button.windowID,
-                                                      event.button.x,
-                                                      event.button.y);
-                }
-                else
-                {
-                    disp_event.mouse_x = event.button.x;
-                    disp_event.mouse_y = event.button.y;
-                }
+                display_event_set_rootless_coords(&disp_event,
+                                                  event.button.windowID,
+                                                  event.button.x,
+                                                  event.button.y);
 
                 g_mouse_x = disp_event.mouse_x;
                 g_mouse_y = disp_event.mouse_y;
@@ -1870,12 +1908,6 @@ bool display_poll_events(void)
                 if (!disp_event.button_down)
                 {
                     disp_event.rawkey |= 0x80;
-                }
-                
-                /* Check for escape to quit */
-                if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)
-                {
-                    return true;
                 }
                 
                 queue_event(&disp_event);
@@ -1994,7 +2026,9 @@ static bool display_window_reallocate_backing_store(display_window_t *window,
 #if HAS_SDL2
     if (g_sdl_available && window->window)
     {
-        SDL_SetWindowSize(window->window, host_width, host_height);
+        int ax, ay;
+
+        display_pixel_aspect(window->screen, &ax, &ay);
 
         if (window->texture)
         {
@@ -2007,7 +2041,8 @@ static bool display_window_reallocate_backing_store(display_window_t *window,
             SDL_TEXTUREACCESS_STREAMING,
             host_width, host_height
         );
-        SDL_RenderSetLogicalSize(window->renderer, host_width, host_height);
+        display_fit_host_window(window->window, window->renderer,
+                                host_width * ax, host_height * ay);
     }
 #endif
 
@@ -2062,6 +2097,48 @@ static const char *display_title_utf8(const char *title, char *buf, size_t size)
 }
 
 /*
+ * Give a host window the size of its aspect corrected contents, enlarged by a
+ * whole factor where the desktop has room for it, reduced where it has not.
+ */
+static void display_fit_host_window(SDL_Window *window, SDL_Renderer *renderer, int width, int height)
+{
+    SDL_Rect area;
+    int top = 0, left = 0, bottom = 0, right = 0;
+    int w = width, h = height;
+
+    SDL_RenderSetLogicalSize(renderer, width, height);
+    if (SDL_GetDisplayUsableBounds(0, &area) == 0)
+    {
+        if (SDL_GetWindowBordersSize(window, &top, &left, &bottom, &right) != 0)
+            top = 32;
+        area.w -= left + right;
+        area.h -= top + bottom;
+        if (area.w > 0 && area.h > 0)
+        {
+            if (width * 2 <= area.w && height * 2 <= area.h)
+            {
+                w = width * 2;
+                h = height * 2;
+            }
+            if (w > area.w)
+            {
+                h = (int)((int64_t)h * area.w / w);
+                w = area.w;
+            }
+            if (h > area.h)
+            {
+                w = (int)((int64_t)w * area.h / h);
+                h = area.h;
+            }
+        }
+    }
+
+    SDL_SetWindowSize(window, w, h);
+    if (SDL_GetWindowData(window, "screen"))
+        SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+}
+
+/*
  * Put a new rootless window on the desktop: the Amiga screen's origin is
  * the top left corner of the usable desktop, and the caption and borders
  * the host adds stay visible, so that the user can move the window.
@@ -2070,7 +2147,7 @@ static void display_window_place(display_window_t *window)
 {
     SDL_Rect area;
     int top = 0, left = 0, bottom = 0, right = 0;
-    int x, y;
+    int x, y, width, height;
 
     if (SDL_GetDisplayUsableBounds(0, &area) != 0)
     {
@@ -2081,15 +2158,16 @@ static void display_window_place(display_window_t *window)
         top = 32;   /* unknown: leave room for a caption */
     }
 
-    x = area.x + left + window->host_x;
-    y = area.y + top + window->host_y;
-    if (x + window->width + right > area.x + area.w)
+    SDL_GetWindowSize(window->window, &width, &height);
+    x = area.x + left + window->host_x * width / window->width;
+    y = area.y + top + window->host_y * height / window->height;
+    if (x + width + right > area.x + area.w)
     {
-        x = area.x + area.w - right - window->width;
+        x = area.x + area.w - right - width;
     }
-    if (y + window->height + bottom > area.y + area.h)
+    if (y + height + bottom > area.y + area.h)
     {
-        y = area.y + area.h - bottom - window->height;
+        y = area.y + area.h - bottom - height;
     }
     if (x < area.x + left)
     {
@@ -2340,7 +2418,11 @@ display_window_t *display_window_open_ex(display_t *screen, int x, int y,
         }
 
         /* Set logical size for proper scaling */
-        SDL_RenderSetLogicalSize(win->renderer, win->width, win->height);
+        int ax, ay;
+
+        display_pixel_aspect(win->screen, &ax, &ay);
+        display_fit_host_window(win->window, win->renderer,
+                                win->width * ax, win->height * ay);
 
         display_window_place(win);
         SDL_ShowWindow(win->window);
@@ -2426,12 +2508,13 @@ bool display_window_move(display_window_t *window, int x, int y)
         (window->host_x != old_host_x || window->host_y != old_host_y))
     {
         /* relative to where the user has put the host window */
-        int wx, wy;
+        int wx, wy, ww, wh;
 
         SDL_GetWindowPosition(window->window, &wx, &wy);
+        SDL_GetWindowSize(window->window, &ww, &wh);
         SDL_SetWindowPosition(window->window,
-                              wx + window->host_x - old_host_x,
-                              wy + window->host_y - old_host_y);
+                              wx + (window->host_x - old_host_x) * ww / window->width,
+                              wy + (window->host_y - old_host_y) * wh / window->height);
     }
 #else
     (void)old_host_x;
