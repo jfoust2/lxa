@@ -1364,7 +1364,6 @@ int main(int argc, char **argv, char **envp)
         if (strcmp(argv[optind], "--classic") == 0)
         {
             lxa_set_classic(true);
-            optind++;
             continue;
         }
         if (strcmp(argv[optind], "--rtg") == 0)
