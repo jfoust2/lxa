@@ -196,6 +196,10 @@ TEST_F(DosTest, ScriptInput) {
     RunDosTest("ScriptInput", 20000);
 }
 
+TEST_F(DosTest, CliModule) {
+    RunDosTest("CliModule", 20000);
+}
+
 TEST_F(DosTest, CliInitNewcli) {
     RunDosTest("CliInitNewcli");
 }

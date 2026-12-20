@@ -164,6 +164,7 @@ set(TESTS_LIST
     "../tests/dos/getfilesystask|main|Tests/Dos/GetFileSysTask"
     "../tests/dos/getargstr|main|Tests/Dos/GetArgStr"
     "../tests/dos/scriptinput|main|Tests/Dos/ScriptInput"
+    "../tests/dos/climodule|main|Tests/Dos/CliModule"
     "../tests/dos/cliinitnewcli|main|Tests/Dos/CliInitNewcli"
     "../tests/dos/cliinitrun|main|Tests/Dos/CliInitRun"
     "../tests/dos/setargstr|main|Tests/Dos/SetArgStr"

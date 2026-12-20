@@ -1373,7 +1373,7 @@ static LONG run_line(char *line);
 static LONG run_external(const char *cmdname, char *args)
 {
     struct Segment *res;
-    BPTR home = 0, seg;
+    BPTR home = 0, seg, mod;
     char script[NAME_LEN];
     static char argbuf[LINE_MAX_LEN + 2];
     LONG rc, n;
@@ -1420,6 +1420,10 @@ static LONG run_external(const char *cmdname, char *args)
     me->pr_HomeDir = old_home;
     if (home)
         UnLock(home);
+    /* the CLI unloads what cli_Module holds when the command ends: a
+     * self-decrunching program (PowerPacker, Imploder) frees its own
+     * hunks and leaves the unpacked program there (1.3 and 3.1 alike) */
+    mod = cli->cli_Module;
     cli->cli_Module = 0;
     if (segarray)
         segarray[3] = old_seg;
@@ -1428,8 +1432,10 @@ static LONG run_external(const char *cmdname, char *args)
         if (res->seg_UC > 0)
             res->seg_UC--;
         Permit();
-    } else {
-        UnLoadSeg(seg);
+        if (mod && mod != seg)
+            UnLoadSeg(mod);
+    } else if (mod) {
+        UnLoadSeg(mod);
     }
     SetIoErr(last_result2);
     if (rc == -1) {
