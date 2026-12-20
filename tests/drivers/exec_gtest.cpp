@@ -113,6 +113,10 @@ TEST_F(ExecTest, FFPRound) {
     RunExecTest("FFPRound");
 }
 
+TEST_F(ExecTest, FFPRegs) {
+    RunExecTest("FFPRegs");
+}
+
 TEST_F(ExecTest, Locale) {
     RunExecTest("Locale");
 }

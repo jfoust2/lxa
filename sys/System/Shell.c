@@ -1726,16 +1726,10 @@ static LONG run_line_work(char *line, struct LineWork *w)
         if (rc)
             last_result2 = IoErr();
     } else {
-        /* AmigaOS 3.1: a command run from a command file reads its input
-         * from the command file (Eval, ReadArgs "?" prompts consume the
-         * following lines) */
-        BPTR oldcis = 0;
-        BOOL from_script = !infh && in_script() && ninputs;
-        if (from_script)
-            oldcis = SelectInput(inputs[ninputs - 1].fh);
+        /* Input() of a command is the shell's standard input, never the
+         * command file (cli_CurrentInput) it stands in: 1.3 and 3.1,
+         * Tests/Dos/ScriptInput.  Modula-2 programs seek in it. */
         rc = run_external(b ? b->name : name, args);
-        if (from_script)
-            SelectInput(oldcis);
     }
     Flush(Output());
 
@@ -1874,7 +1868,6 @@ int main(void)
         cli->cli_Interactive = DOSFALSE;
         cli->cli_Background = DOSTRUE;
         cli->cli_CurrentInput = 0;
-        cli->cli_StandardInput = 0;
         run_line(line);
     } else {
         interactive = IsInteractive(Input()) ? TRUE : FALSE;

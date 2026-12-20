@@ -192,6 +192,10 @@ TEST_F(DosTest, GetArgStr) {
     RunDosTest("GetArgStr");
 }
 
+TEST_F(DosTest, ScriptInput) {
+    RunDosTest("ScriptInput", 20000);
+}
+
 TEST_F(DosTest, CliInitNewcli) {
     RunDosTest("CliInitNewcli");
 }

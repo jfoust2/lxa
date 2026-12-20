@@ -234,6 +234,25 @@ int main(void)
         return RETURN_FAIL;
     }
 
+    if (!cli || me->pr_ShellPrivate != SHELL_MAGIC) {
+        /* not started by a shell (lxa C:Execute <file>): have one run this
+         * command, so that the commands' Input() is ours and not the file */
+        BPTR lock = Lock((STRPTR)"SYS:System/Shell", SHARED_LOCK);
+        LONG len = strlen(argstr);
+        char *cmd = lock ? AllocVec(len + 9, MEMF_PUBLIC) : NULL;
+
+        UnLock(lock);
+        if (cmd) {
+            strcpy(cmd, "Execute ");
+            strcpy(cmd + 8, argstr);
+            while (len && (cmd[7 + len] == '\n' || cmd[7 + len] == '\r'))
+                cmd[7 + len--] = '\0';
+            rc = SystemTagList((STRPTR)cmd, NULL);
+            FreeVec(cmd);
+            return rc < 0 ? RETURN_FAIL : rc;
+        }
+    }
+
     fh = Open((STRPTR)file, MODE_OLDFILE);
     if (!fh) {
         LONG err = IoErr();

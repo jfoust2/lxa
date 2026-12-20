@@ -197,18 +197,17 @@ asm(
 "         cmp.l     d1, d0          | compare significands        \n"
 "                                                                 \n"
 "2:                                                               \n"
-"         /* Use Scc to capture result immediately after cmp */   \n"
-"         slt       d1              | d1 = 0xff if lt, 0 otherwise\n"
-"         sgt       d0              | d0 = 0xff if gt, 0 otherwise\n"
 "         /* the CCR of the compare is the result for the caller's \n"
-"          * branch (probe math/cmpccr; Manx C branches on it) */  \n"
-"         .short    0x42e7          | move.w ccr,-(sp)            \n"
-"         ext.w     d1              | extend to word (-1 or 0)    \n"
-"         ext.l     d1              | extend to long (-1 or 0)    \n"
-"         ext.w     d0              | extend to word (-1 or 0)    \n"
-"         ext.l     d0              | extend to long (-1 or 0)    \n"
-"         sub.l     d1, d0          | d0 = gt - lt = result       \n"
-"         move.w    (sp)+, ccr      | the compare's CCR           \n"
+"          * branch (probe math/cmpccr; Manx C branches on it) and  \n"
+"          * stays in the low word of d1 (1.3 and 3.1) */          \n"
+"         .short    0x42c1          | move.w ccr,d1               \n"
+"         sgt       d0              | -1 if gt                    \n"
+"         bgt.s     3f                                            \n"
+"         slt       d0              | -1 if lt                    \n"
+"         neg.b     d0              | +1 if lt, 0 if equal        \n"
+"3:       ext.w     d0                                            \n"
+"         ext.l     d0                                            \n"
+"         move.w    d1, ccr         | the compare's CCR           \n"
 "         rts                       |                             \n"
 );
 
@@ -233,6 +232,7 @@ LONG mathffp_SPTst ( register struct Library * MathBase __asm("a6"),
 asm(
 "_mathffp_SPTst:                                                                \n"
 "         tst.b     d1              | test low byte (sign+exp)                 \n"
+"         .short    0x42c1          | move.w ccr,d1 (d1 as on 1.3 and 3.1)     \n"
 "         beq.s     2f              | zero ? -> return 0                       \n"
 "         bmi.s     1f              | negative ? -> return -1                  \n"
 "         moveq.l   #1, d0          | positive -> return 1                     \n"
@@ -455,10 +455,13 @@ FLOAT mathffp_SPSub ( register struct Library *MathBase __asm("a6"),
  * x + (-y); SPAdd leaves the condition codes of the result. */
 asm(
 "_mathffp_SPSub:\n"
+"    move.l  d1, -(sp)       | d1 is kept (1.3 and 3.1)\n"
 "    tst.b   d1              | FFP zero has no sign\n"
 "    beq.s   1f\n"
 "    eori.b  #0x80, d1       | -y\n"
-"1:  jmp     _mathffp_SPAdd\n"
+"1:  jsr     _mathffp_SPAdd\n"
+"    movem.l (sp)+, d1       | keeps the ccr\n"
+"    rts\n"
 );
 
 FLOAT mathffp_SPMul ( register struct Library *MathBase __asm("a6"),
@@ -470,10 +473,12 @@ FLOAT mathffp_SPMul ( register struct Library *MathBase __asm("a6"),
  * upper 32 bits of the significands' product, rounded once to 24 bits. An
  * exponent that is too large before normalization is an overflow even when
  * normalization would bring it back into range.
+ * SPSub, SPMul and SPDiv keep d1 on both: assembler programs divide a whole
+ * matrix row by the d1 they loaded once (AMICUS "Solve"; FFPRegs test).
  */
 asm(
 "_mathffp_SPMul:\n"
-"    movem.l d2-d5, -(sp)\n"
+"    movem.l d1-d5, -(sp)\n"
 "    move.b  d0, d4\n"
 "    beq.s   ffp_ret0\n"
 "    move.b  d1, d5\n"
@@ -514,7 +519,7 @@ asm(
 "    add.l   d0, d0\n"
 "    bra.s   ffp_carry\n"
 "    /* common end of SPMul and SPDiv: d0 significand with bit 31 set,\n"
-"     * d4 sign, d5 exponent; d2-d5 on the stack */\n"
+"     * d4 sign, d5 exponent; d1-d5 on the stack */\n"
 "ffp_round:\n"
 "    add.l   #0x80, d0\n"
 "ffp_carry:\n"
@@ -526,18 +531,18 @@ asm(
 "    or.b    d5, d4          | 0x80 (negative, exponent 0) is returned\n"
 "    beq.s   ffp_ret0\n"
 "    move.b  d4, d0          | sets the ccr, as movem keeps it\n"
-"    movem.l (sp)+, d2-d5\n"
+"    movem.l (sp)+, d1-d5\n"
 "    rts\n"
 "ffp_ret0:\n"
 "    moveq   #0, d0\n"
-"    movem.l (sp)+, d2-d5\n"
+"    movem.l (sp)+, d1-d5\n"
 "    rts\n"
 "ffp_ovf:\n"
 "    or.b    #0x7f, d4\n"
 "    moveq   #-1, d0\n"
 "    move.b  d4, d0\n"
 "    ori     #0x02, ccr      | overflow\n"
-"    movem.l (sp)+, d2-d5\n"
+"    movem.l (sp)+, d1-d5\n"
 "    rts\n"
 );
 
@@ -564,7 +569,7 @@ asm(
 "    tst.b   d0\n"
 "    ori     #0x02, ccr      | overflow\n"
 "    rts\n"
-"1:  movem.l d2-d5, -(sp)\n"
+"1:  movem.l d1-d5, -(sp)\n"
 "    move.b  d0, d4\n"
 "    beq     ffp_ret0\n"
 "    eor.b   d1, d4          | sign of the result -> d4\n"
@@ -637,24 +642,48 @@ FLOAT mathffp_SPFloor ( register struct Library *MathBase __asm("a6"),
                                   register FLOAT           x        __asm("d0"));
 ;
 asm(
-"_mathffp_SPFloor:                                                      \n"
-"   move.l      d0, d1                | d1 = ffp input                 \n"
-"   move.l      #5137, d0             | EMU_CALL_FFP_FLOOR             \n"
-"   illegal                                                       \n"
-"   tst.b       d0                    | ccr of the result              \n"
-"   rts                                                           \n"
+"_mathffp_SPFloor:\n"
+"    move.l  d1, -(sp)\n"
+"    move.l  d0, d1          | d1 = ffp input\n"
+"    move.l  #5137, d0       | EMU_CALL_FFP_FLOOR\n"
+"    illegal\n"
+"    /* d1 is left as by 1.3 and 3.1 (FFPRegs test): y = x for SPFloor, -x\n"
+"     * for SPCeil. y >= 0: the low byte is y's exponent, less 0x41 if\n"
+"     * y < 1. y < 0: |y| if it is integral, else 1.0 */\n"
+"ffp_int:\n"
+"    tst.b   d1\n"
+"    bmi.s   2f\n"
+"    beq.s   1f\n"
+"    cmp.b   #0x41, d1\n"
+"    bge.s   1f\n"
+"    sub.b   #0x41, d1\n"
+"1:  move.b  d1, 3(sp)\n"
+"    bra.s   3f\n"
+"2:  and.b   #0x7f, d1\n"
+"    move.l  d1, (sp)\n"
+"    eor.l   d0, d1\n"
+"    and.b   #0x7f, d1\n"
+"    tst.l   d1\n"
+"    beq.s   3f\n"
+"    move.l  #0x80000041, (sp)\n"
+"3:  tst.b   d0              | ccr of the result\n"
+"    movem.l (sp)+, d1       | keeps the ccr\n"
+"    rts\n"
 );
 
 FLOAT mathffp_SPCeil ( register struct Library * MathBase __asm("a6"),
                                  register FLOAT parm __asm("d0"))
 ;
 asm(
-"_mathffp_SPCeil:                                                       \n"
-"   move.l      d0, d1                | d1 = ffp input                 \n"
-"   move.l      #5138, d0             | EMU_CALL_FFP_CEIL              \n"
-"   illegal                                                       \n"
-"   tst.b       d0                    | ccr of the result              \n"
-"   rts                                                           \n"
+"_mathffp_SPCeil:\n"
+"    move.l  d1, -(sp)\n"
+"    move.l  d0, d1          | d1 = ffp input\n"
+"    move.l  #5138, d0       | EMU_CALL_FFP_CEIL\n"
+"    illegal\n"
+"    tst.b   d1\n"
+"    beq.s   ffp_int\n"
+"    eori.b  #0x80, d1\n"
+"    bra.s   ffp_int\n"
 );
 
 struct MyDataInit

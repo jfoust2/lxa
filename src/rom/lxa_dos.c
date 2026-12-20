@@ -142,6 +142,7 @@ struct lxa_dos_buffer_state
     LONG   unget_char;      /* -1 none, LXA_DOS_UNGET_EOF: next read is EOF */
     LONG   last_char;       /* last character read (-1: EOF) */
     UBYTE  last_valid;      /* a buffered read happened */
+    UBYTE  nil;             /* NIL: */
 };
 
 #define LXA_DOS_UNGET_EOF (-3)
@@ -2676,7 +2677,10 @@ BPTR _dos_Open ( register struct DosLibrary * __dos_a6        __asm("a6"),
                 FreeDosObject(DOS_FILEHANDLE, fh);
                 return 0;
             }
-            
+            /* the only regular handle left without a port above */
+            if (fh->fh_Func3 == FILE_KIND_REGULAR && !fh->fh_Type)
+                lxa_dos_buffer_state_from_fh(fh)->nil = TRUE;
+
             BPTR f = MKBADDR (fh);
             /* a successful packet leaves IoErr() == 0 (AmigaOS 3.1) */
             SetIoErr(0);
@@ -2905,6 +2909,11 @@ LONG _dos_Seek ( register struct DosLibrary * __libBase __asm("a6"),
     struct lxa_dos_buffer_state *state = lxa_dos_buffer_state_from_fh(fh);
     LONG unread = 0;
     int l;
+
+    /* NIL: has no handler and is always at 0 (1.3 and 3.1,
+     * Tests/Dos/ScriptInput), also with command arguments in the buffer */
+    if (state && state->nil)
+        return 0;
 
     /* buffered data: pending output is written, read-ahead dropped; the
      * position is the logical one (AmigaOS 3.1, Tests/Probes/dos/bufblock) */
@@ -3306,6 +3315,18 @@ struct MsgPort * _dos_CreateProc ( register struct DosLibrary * __libBase __asm(
     return msgPort;
 }
 
+/* unlink and free a local variable or alias (SetVar()'s allocations) */
+static void lxa_dos_free_localvar(struct DosLibrary *DOSBase, struct LocalVar *lv)
+{
+    (void)DOSBase;
+    Remove((struct Node *)lv);
+    if (lv->lv_Node.ln_Name)
+        FreeMem(lv->lv_Node.ln_Name, strlen(lv->lv_Node.ln_Name) + 1);
+    if (lv->lv_Value)
+        FreeMem(lv->lv_Value, lv->lv_Len + 1);
+    FreeMem(lv, sizeof(struct LocalVar));
+}
+
 void _dos_Exit ( register struct DosLibrary * __libBase __asm("a6"),
                  register LONG ___returnCode  __asm("d1"))
 {
@@ -3381,6 +3402,11 @@ void _dos_Exit ( register struct DosLibrary * __libBase __asm("a6"),
         exitCodeFn_t exitFn = (exitCodeFn_t)me->pr_ExitCode;
         exitFn(___returnCode, me->pr_ExitData);
     }
+
+    /* a shell's RC, Result2, process and aliases (Tests/Dos/ScriptInput) */
+    if (me->pr_LocalVars.mlh_Head)
+        while (me->pr_LocalVars.mlh_Head->mln_Succ)
+            lxa_dos_free_localvar(DOSBase, (struct LocalVar *)me->pr_LocalVars.mlh_Head);
 
     DPRINTF (LOG_DEBUG, "_dos: Exit() calling RemTask(NULL)\n");
 
@@ -3494,7 +3520,10 @@ static BOOL lxa_ld_read_string(struct DosLibrary *DOSBase, const LONG *funcs, BP
     l = num_longs * 4;
     str = AllocVec(l + 1, MEMF_CLEAR);
     if (!str || lxa_ld_read(DOSBase, funcs, f, str, l) != (LONG)l)
+    {
+        FreeVec(str);
         return FALSE;
+    }
 
     *res = str;
     return TRUE;
@@ -3768,10 +3797,14 @@ static BPTR lxa_dos_loadseg_handle_ovl_inner(struct DosLibrary *DOSBase,
                         if (!name)
                             break;
                         if (lxa_ld_read(DOSBase, funcs, fh, &offset, 4) != 4)
+                        {
+                            FreeVec(name);
                             goto finish;
+                        }
 
                         hunk_base = (ULONG)BADDR(hunk_table[hunk_last] + 1);
                         emucall2(EMU_CALL_SYMBOL, hunk_base + offset, (intptr_t)name);
+                        FreeVec(name);
                     }
                     break;
                 }
@@ -4370,7 +4403,15 @@ LONG _dos_Execute ( register struct DosLibrary * __dos_a6 __asm("a6"),
 
     if (___string && *___string && !___file)
     {
+        /* no input: the command's Input() is a NIL: handle, not the
+         * caller's (1.3 and 3.1, Tests/Dos/ScriptInput) */
+        BPTR nil = Open((CONST_STRPTR)"NIL:", MODE_OLDFILE);
+
+        tags[1].ti_Tag = nil ? SYS_Input : TAG_DONE;
+        tags[1].ti_Data = (ULONG)nil;
+        tags[2].ti_Tag = TAG_DONE;
         lxa_dos_system(DOSBase, ___string, tags, TRUE);
+        Close(nil);
     }
 
     if (___file)
@@ -6909,17 +6950,21 @@ LONG _dos_RunCommand ( register struct DosLibrary * __dos_a6 __asm("a6"),
     g_next_command_stack = 0;
     stack = (stack + 3) & ~3;
 
-    stack_mem = (UBYTE *)AllocVec(stack, MEMF_PUBLIC);
+    /* Aztec C's startup code marks what it takes for the lowest longword of
+     * its stack with "MANX": sp - 4(sp) + 8, which is the longword below
+     * tc_SPLower here and on 3.1.  It must not hit the size of the block. */
+    stack_mem = (UBYTE *)AllocMem(stack + 8, MEMF_PUBLIC);
     args = (char *)AllocVec(len + 1, MEMF_PUBLIC);
     if (!stack_mem || !args)
     {
         if (stack_mem)
-            FreeVec(stack_mem);
+            FreeMem(stack_mem, stack + 8);
         if (args)
             FreeVec(args);
         SetIoErr(ERROR_NO_FREE_STORE);
         return -1;
     }
+    stack_mem += 8;
     if (len)
         CopyMem((APTR)paramptr, args, len);
     args[len] = '\0';
@@ -6953,7 +6998,7 @@ LONG _dos_RunCommand ( register struct DosLibrary * __dos_a6 __asm("a6"),
     if (injected)
         lxa_dos_inject_restore(in);
 
-    FreeVec(stack_mem);
+    FreeMem(stack_mem - 8, stack + 8);
     FreeVec(args);
     return result;
 }
@@ -11611,28 +11656,7 @@ LONG _dos_DeleteVar ( register struct DosLibrary * __dos_a6 __asm("a6"),
         struct LocalVar *lv = _dos_FindVar(DOSBase, name, varType);
         if (lv)
         {
-            /* Remove from list */
-            Remove((struct Node *)lv);
-            
-            /* Free name */
-            if (lv->lv_Node.ln_Name)
-            {
-                LONG nameLen = 0;
-                char *p = lv->lv_Node.ln_Name;
-                while (*p++) nameLen++;
-                nameLen++;  /* Include null terminator */
-                FreeMem(lv->lv_Node.ln_Name, nameLen);
-            }
-            
-            /* Free value */
-            if (lv->lv_Value)
-            {
-                FreeMem(lv->lv_Value, lv->lv_Len + 1);
-            }
-            
-            /* Free structure */
-            FreeMem(lv, sizeof(struct LocalVar));
-            
+            lxa_dos_free_localvar(DOSBase, lv);
             deleted = TRUE;
             DPRINTF(LOG_DEBUG, "_dos: DeleteVar() deleted local var\n");
         }
