@@ -1204,6 +1204,9 @@ static void print_usage(char *argv[])
     fprintf(stderr, "    --deterministic   run on the virtual clock (time derived from emulated\n");
     fprintf(stderr, "                      cycles, idle time skipped; reproducible runs)\n");
     fprintf(stderr, "    -h, --help     display this help and exit\n");
+    fprintf(stderr, "    --screen       show the whole Workbench screen in one host window\n");
+    fprintf(stderr, "    --rootless     give each Amiga window its own host window (default, unless\n");
+    fprintf(stderr, "                   --classic is given or config.ini sets rootless_mode = false)\n");
     fprintf(stderr, "    --classic      for programs of the 68000 era: all memory below 16 MB and\n");
     fprintf(stderr, "                      MOVE from SR allowed (also LXA_CLASSIC=1)\n");
     fprintf(stderr, "    --rtg          RTG graphics board: Picasso96 modes and chunky screens\n");
@@ -1304,6 +1307,7 @@ int main(int argc, char **argv, char **envp)
     char *config_path = NULL;
     char *profile_path = NULL;
     bool deterministic = false;
+    int rootless_option = -1;   /* --rootless / --screen; -1: not given */
     const char *classic_env = getenv("LXA_CLASSIC");
     lxa_set_classic(classic_env && *classic_env == '1');
     int optind=0;
@@ -1364,6 +1368,12 @@ int main(int argc, char **argv, char **envp)
         if (strcmp(argv[optind], "--classic") == 0)
         {
             lxa_set_classic(true);
+            continue;
+        }
+
+        if (strcmp(argv[optind], "--screen") == 0 || strcmp(argv[optind], "--rootless") == 0)
+        {
+            rootless_option = argv[optind][2] == 'r';
             continue;
         }
         if (strcmp(argv[optind], "--rtg") == 0)
@@ -1623,6 +1633,13 @@ int main(int argc, char **argv, char **envp)
      * the race entirely and ensures SDL2 is ready by the time the first
      * EMU_CALL_INT_OPEN_SCREEN arrives.
      */
+    /* programs of that era look right on the whole Amiga screen, with the
+     * borders and gadgets Intuition draws */
+    if (rootless_option >= 0)
+        config_set_rootless_mode(rootless_option);
+    else if (g_classic)
+        config_set_rootless_mode(false);
+
     display_init();
 
     /* Phase 201: time model */

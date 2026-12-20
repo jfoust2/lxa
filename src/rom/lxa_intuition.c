@@ -1741,6 +1741,10 @@ static WORD g_size_start_x;
 static WORD g_size_start_y;
 static WORD g_size_orig_w;
 static WORD g_size_orig_h;
+static void _track_window_drag(WORD mouseX, WORD mouseY, BOOL release);
+static void _drag_outline(struct Window *window, WORD x, WORD y, WORD w, WORD h);
+static struct Screen *g_outline_screen;  /* drag outline shown, see _drag_outline() */
+static WORD g_outline[4];
 static WORD g_prev_abs_mouse_x;  /* previous absolute mouse X for IDCMP_DELTAMOVE */
 static WORD g_prev_abs_mouse_y;  /* previous absolute mouse Y for IDCMP_DELTAMOVE */
 
@@ -4476,6 +4480,7 @@ static VOID _intuition_handle_mouse_button_event(struct IntuitionBase *Intuition
                     DPRINTF(LOG_DEBUG, "_intuition: Starting window drag: window=0x%08lx at (%d,%d)\n",
                             (ULONG)window, window->LeftEdge, window->TopEdge);
                     g_dragging_window = TRUE;
+                    gadgetUsed = TRUE;   /* not reported (1.3 and 3.1) */
                     g_drag_window = window;
                     g_drag_start_x = mouseX;
                     g_drag_start_y = mouseY;
@@ -4620,8 +4625,10 @@ static VOID _intuition_handle_mouse_button_event(struct IntuitionBase *Intuition
                 }
             }
 
+            _track_window_drag(mouseX, mouseY, TRUE);
             if (g_dragging_window)
             {
+                gadgetUsed = TRUE;
                 DPRINTF(LOG_DEBUG, "_intuition: Stopping window drag\n");
                 g_dragging_window = FALSE;
                 g_drag_window = NULL;
@@ -4854,6 +4861,173 @@ static void _menu_track_pointer(struct Screen *screen, WORD mouseX, WORD mouseY)
     }
 }
 
+/* the position or size a window can have on its screen */
+static void _clamp_window_pos(struct Window *window, LONG *x, LONG *y)
+{
+    struct Screen *screen = window->WScreen;
+
+    if (!screen)
+        return;
+    if (*x > screen->Width - window->Width) *x = screen->Width - window->Width;
+    if (*y > screen->Height - window->Height) *y = screen->Height - window->Height;
+    if (*x < 0) *x = 0;
+    if (*y < 0) *y = 0;
+}
+
+/* (AmigaOS 3.1: only a window with a sizing gadget has limits, and no window
+ * grows beyond the screen; tests/intuition/window_manipulation, windowrules) */
+static void _clamp_window_size(struct Window *window, LONG *w, LONG *h)
+{
+    struct Screen *screen = window->WScreen;
+
+    if (window->Flags & WFLG_SIZEGADGET)
+    {
+        if (*w < window->MinWidth) *w = window->MinWidth;
+        if (*w > (LONG)(UWORD)window->MaxWidth) *w = (UWORD)window->MaxWidth;
+        if (*h < window->MinHeight) *h = window->MinHeight;
+        if (*h > (LONG)(UWORD)window->MaxHeight) *h = (UWORD)window->MaxHeight;
+    }
+    if (screen)
+    {
+        if (*w > screen->Width - window->LeftEdge) *w = screen->Width - window->LeftEdge;
+        if (*h > screen->Height - window->TopEdge) *h = screen->Height - window->TopEdge;
+    }
+    if (*w < 1) *w = 1;
+    if (*h < 1) *h = 1;
+}
+
+/* the box shown while a window is dragged or sized; window NULL removes it */
+
+static void _draw_drag_outline(void)
+{
+    struct RastPort rp = g_outline_screen->RastPort;
+    WORD x0 = g_outline[0], y0 = g_outline[1];
+    WORD x1 = x0 + g_outline[2] - 1, y1 = y0 + g_outline[3] - 1;
+
+    rp.Layer = NULL;
+    SetDrMd(&rp, COMPLEMENT);
+    RectFill(&rp, x0, y0, x1, y0);
+    if (y1 > y0)
+        RectFill(&rp, x0, y1, x1, y1);
+    if (y1 > y0 + 1)
+    {
+        RectFill(&rp, x0, y0 + 1, x0, y1 - 1);
+        if (x1 > x0)
+            RectFill(&rp, x1, y0 + 1, x1, y1 - 1);
+    }
+}
+
+static void _drag_outline(struct Window *window, WORD x, WORD y, WORD w, WORD h)
+{
+    if (window && g_outline_screen && g_outline[0] == x && g_outline[1] == y &&
+        g_outline[2] == w && g_outline[3] == h)
+        return;
+    if (g_outline_screen)
+        _draw_drag_outline();
+    g_outline_screen = window ? window->WScreen : NULL;
+    if (g_outline_screen)
+    {
+        g_outline[0] = x;
+        g_outline[1] = y;
+        g_outline[2] = w;
+        g_outline[3] = h;
+        _draw_drag_outline();
+    }
+}
+
+/*
+ * Window dragging and sizing with the mouse: an outline follows the pointer,
+ * the window changes once, when the button is released (Kickstart 1.3 and
+ * AmigaOS 3.1: one IDCMP_NEWSIZE, golden IDCMPSizeVerify).
+ */
+static void _track_window_drag(WORD mouseX, WORD mouseY, BOOL release)
+{
+    if (g_dragging_window && g_drag_window)
+    {
+        struct Window *w = g_drag_window;
+        LONG x = (LONG)g_drag_window_x + mouseX - g_drag_start_x;
+        LONG y = (LONG)g_drag_window_y + mouseY - g_drag_start_y;
+
+        _clamp_window_pos(w, &x, &y);
+        if (!release)
+            _drag_outline(w, x, y, w->Width, w->Height);
+        else
+        {
+            _drag_outline(NULL, 0, 0, 0, 0);
+            if (x != w->LeftEdge || y != w->TopEdge)
+                _intuition_MoveWindow(IntuitionBase, w, x - w->LeftEdge, y - w->TopEdge);
+        }
+    }
+
+    if (g_sizing_window && g_size_window)
+    {
+        struct Window *w = g_size_window;
+        LONG nw = (LONG)g_size_orig_w + mouseX - g_size_start_x;
+        LONG nh = (LONG)g_size_orig_h + mouseY - g_size_start_y;
+
+        _clamp_window_size(w, &nw, &nh);
+        if (!release)
+            _drag_outline(w, w->LeftEdge, w->TopEdge, nw, nh);
+        else
+        {
+            _drag_outline(NULL, 0, 0, 0, 0);
+            if (nw != w->Width || nh != w->Height)
+                _intuition_SizeWindow(IntuitionBase, w, nw - w->Width, nh - w->Height);
+        }
+    }
+}
+
+/*
+ * Report a pointer move as IDCMP_MOUSEMOVE.  A window gets moves only while
+ * a GACT_FOLLOWMOUSE gadget is held down or if it has WFLG_REPORTMOUSE;
+ * IAddress is the window (Kickstart 1.3 and AmigaOS 3.1,
+ * tests/intuition/windowrules).  InterChange Plus uses an uninitialised
+ * variable when it gets a move it did not ask for.
+ */
+static void _report_mouse_move(struct Window *window, WORD mouseX, WORD mouseY, UWORD qualifier)
+{
+    struct Gadget *gad = g_active_window ? g_active_gadget : NULL;
+    WORD msgX, msgY;
+
+    /* a string gadget stays active after the click, but is not held */
+    if (gad && (gad->GadgetType & GTYP_GTYPEMASK) == GTYP_STRGADGET)
+        gad = NULL;
+
+    if (gad && (gad->GadgetType & GTYP_GTYPEMASK) == GTYP_PROPGADGET)
+    {
+        LONG level;
+        BOOL moved = _prop_drag(g_active_window, gad, mouseX, &level);
+
+        /* GadTools reports the gadget and its level */
+        if (_gadtools_IsGadTools(gad))
+        {
+            if (moved)
+                _post_idcmp_message(g_active_window, IDCMP_MOUSEMOVE, (UWORD)level, qualifier, gad,
+                                    mouseX - g_active_window->LeftEdge, mouseY - g_active_window->TopEdge);
+            return;
+        }
+    }
+
+    if (g_menu_mode)
+        return;
+    if (gad)
+        window = g_active_window;
+    if (!window)
+        return;
+
+    window->MouseX = mouseX - window->LeftEdge;
+    window->MouseY = mouseY - window->TopEdge;
+
+    /* (a console.device unit attached to the window sees every move) */
+    if ((window->IDCMPFlags & IDCMP_MOUSEMOVE) &&
+        !(window->Flags & WFLG_REPORTMOUSE) &&
+        !(gad && (gad->Activation & GACT_FOLLOWMOUSE)))
+        return;
+
+    _compute_idcmp_mouse_coords(window, IDCMP_MOUSEMOVE, mouseX, mouseY, &msgX, &msgY);
+    _post_idcmp_message(window, IDCMP_MOUSEMOVE, 0, qualifier, window, msgX, msgY);
+}
+
 static VOID _intuition_handle_pointerpos_event(struct IntuitionBase *IntuitionBase,
                                                struct Screen *screen,
                                                struct Window *window,
@@ -4887,86 +5061,8 @@ static VOID _intuition_handle_pointerpos_event(struct IntuitionBase *IntuitionBa
     if (g_menu_mode && g_menu_window && screen)
         _menu_track_pointer(screen, mouseX, mouseY);
 
-    if (g_dragging_window && g_drag_window)
-    {
-        WORD dx = mouseX - g_drag_start_x;
-        WORD dy = mouseY - g_drag_start_y;
-        WORD newX = g_drag_window_x + dx;
-        WORD newY = g_drag_window_y + dy;
-        struct Screen *wscreen = g_drag_window->WScreen;
-
-        if (wscreen)
-        {
-            if (newX < -g_drag_window->Width + 20)
-                newX = -g_drag_window->Width + 20;
-            if (newX > wscreen->Width - 20)
-                newX = wscreen->Width - 20;
-            if (newY < 0)
-                newY = 0;
-            if (newY > wscreen->Height - g_drag_window->BorderTop)
-                newY = wscreen->Height - g_drag_window->BorderTop;
-        }
-
-        if (newX != g_drag_window->LeftEdge || newY != g_drag_window->TopEdge)
-        {
-            WORD move_dx = newX - g_drag_window->LeftEdge;
-            WORD move_dy = newY - g_drag_window->TopEdge;
-
-            DPRINTF(LOG_DEBUG, "_intuition: Dragging window to (%d,%d) delta=(%d,%d)\n",
-                    newX, newY, move_dx, move_dy);
-
-            _intuition_MoveWindow(IntuitionBase, g_drag_window, move_dx, move_dy);
-        }
-    }
-
-    if (g_sizing_window && g_size_window)
-    {
-        WORD dx = mouseX - g_size_start_x;
-        WORD dy = mouseY - g_size_start_y;
-        WORD newW = g_size_orig_w + dx;
-        WORD newH = g_size_orig_h + dy;
-        /* sizing with the mouse respects the window limits */
-        if (newW < g_size_window->MinWidth) newW = g_size_window->MinWidth;
-        if ((UWORD)newW > g_size_window->MaxWidth) newW = g_size_window->MaxWidth;
-        if (newH < g_size_window->MinHeight) newH = g_size_window->MinHeight;
-        if ((UWORD)newH > g_size_window->MaxHeight) newH = g_size_window->MaxHeight;
-        WORD size_dx = newW - g_size_window->Width;
-        WORD size_dy = newH - g_size_window->Height;
-
-        if (size_dx != 0 || size_dy != 0)
-        {
-            DPRINTF(LOG_DEBUG, "_intuition: Sizing window: delta=(%d,%d) target=(%d,%d)\n",
-                    size_dx, size_dy, newW, newH);
-
-            _intuition_SizeWindow(IntuitionBase, g_size_window, size_dx, size_dy);
-        }
-    }
-
-    if (g_active_gadget && g_active_window &&
-        (g_active_gadget->GadgetType & GTYP_GTYPEMASK) == GTYP_PROPGADGET)
-    {
-        struct Gadget *gad = g_active_gadget;
-        struct Window *activeWin = g_active_window;
-        LONG level;
-
-        if (_prop_drag(activeWin, gad, mouseX, &level))
-            _post_idcmp_message(activeWin, IDCMP_MOUSEMOVE, (UWORD)level, qualifier, gad,
-                                mouseX - activeWin->LeftEdge, mouseY - activeWin->TopEdge);
-    }
-
-    if (window)
-    {
-        WORD relX = mouseX - window->LeftEdge;
-        WORD relY = mouseY - window->TopEdge;
-        WORD msgX, msgY;
-
-        window->MouseX = relX;
-        window->MouseY = relY;
-
-        _compute_idcmp_mouse_coords(window, IDCMP_MOUSEMOVE, mouseX, mouseY, &msgX, &msgY);
-        _post_idcmp_message(window, IDCMP_MOUSEMOVE, 0,
-                           qualifier, NULL, msgX, msgY);
-    }
+    _track_window_drag(mouseX, mouseY, FALSE);
+    _report_mouse_move(window, mouseX, mouseY, qualifier);
 
     /* Update previous absolute position for DELTAMOVE calculations */
     g_prev_abs_mouse_x = mouseX;
@@ -6538,6 +6634,8 @@ static VOID _intuition_clear_window_runtime_state(struct Window *window)
     }
     _cg_abort_window(window);
 
+    if (g_drag_window == window || g_size_window == window)
+        _drag_outline(NULL, 0, 0, 0, 0);
     if (g_drag_window == window)
     {
         g_dragging_window = FALSE;
@@ -6582,6 +6680,7 @@ static VOID _intuition_clear_screen_runtime_state(struct IntuitionBase *Intuitio
 
 static VOID _intuition_reset_runtime_state(VOID)
 {
+    g_outline_screen = NULL;
     _intuition_discard_menu_runtime_state();
 
     g_active_gadget = NULL;
@@ -7307,6 +7406,79 @@ static void _render_screen_title_bar(struct Screen *screen)
 
     DPRINTF(LOG_DEBUG, "_intuition: _render_screen_title_bar() screen=0x%08lx title='%s'\n",
             (ULONG)screen, screen->Title ? (const char *)screen->Title : "(none)");
+}
+
+/*
+ * Moving, sizing or depth-arranging a window uncovers parts of others.
+ * Intuition draws the screen's title bar and the window borders there and
+ * sends one IDCMP_REFRESHWINDOW to each window whose layer got new damage
+ * (Kickstart 1.3 and AmigaOS 3.1, tests/intuition/windowrules).
+ *
+ * _uncover_begin() before the layer operation takes the LAYERREFRESH flags
+ * still set from earlier damage (one bit per window, front to back, so that
+ * only new damage is reported), _uncover_end() puts them back.  The borders
+ * of 'drawn' are already up to date.
+ */
+#define UNCOVER_MAX 32
+
+void lxa_notify_window_refresh(APTR win);
+static BOOL _window_uses_native_host(struct Screen *screen, BOOL rootless_mode);
+
+static ULONG _uncover_begin(struct Screen *screen, struct Window **wins)
+{
+    struct Window *w;
+    ULONG old = 0;
+    WORD i = 0;
+
+    if (screen)
+    {
+        for (w = screen->FirstWindow; w && i < UNCOVER_MAX; w = w->NextWindow, i++)
+        {
+            wins[i] = w;
+            if (w->WLayer && (w->WLayer->Flags & LAYERREFRESH))
+            {
+                old |= 1UL << i;
+                w->WLayer->Flags &= ~LAYERREFRESH;
+            }
+        }
+    }
+    if (i < UNCOVER_MAX)
+        wins[i] = NULL;
+    return old;
+}
+
+static void _uncover_end(struct Screen *screen, struct Window **wins, ULONG old,
+                         struct Window *drawn)
+{
+    struct Layer *bar = screen ? screen->BarLayer : NULL;
+    WORD i;
+
+    if (bar && (bar->Flags & LAYERREFRESH))
+    {
+        /* the bar layer keeps no contents of its own */
+        bar->Flags &= ~LAYERREFRESH;
+        if (bar->DamageList)
+            ClearRegion(bar->DamageList);
+        if (screen->Flags & SHOWTITLE)
+            _render_screen_title_bar(screen);
+    }
+
+    for (i = 0; i < UNCOVER_MAX && wins[i]; i++)
+    {
+        struct Layer *l = wins[i]->WLayer;
+
+        if (!l)
+            continue;
+        if (l->Flags & LAYERREFRESH)
+        {
+            if (wins[i] != drawn &&
+                !_window_uses_native_host(screen, emucall0(EMU_CALL_INT_GET_ROOTLESS)))
+                _render_window_frame(wins[i]);
+            lxa_notify_window_refresh(wins[i]);
+        }
+        if (old & (1UL << i))
+            l->Flags |= LAYERREFRESH;
+    }
 }
 
 
@@ -9038,6 +9210,7 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                                 DPRINTF(LOG_DEBUG, "_intuition: Starting window drag: window=0x%08lx at (%d,%d)\n",
                                         (ULONG)window, window->LeftEdge, window->TopEdge);
                                 g_dragging_window = TRUE;
+                                gadgetUsed = TRUE;   /* not reported (1.3 and 3.1) */
                                 g_drag_window = window;
                                 g_drag_start_x = mouseX;
                                 g_drag_start_y = mouseY;
@@ -9202,8 +9375,10 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                         }
                         
                         /* Stop window dragging on mouse up */
+                        _track_window_drag(mouseX, mouseY, TRUE);
                         if (g_dragging_window)
                         {
+                            gadgetUsed = TRUE;
                             DPRINTF(LOG_DEBUG, "_intuition: Stopping window drag\n");
                             g_dragging_window = FALSE;
                             g_drag_window = NULL;
@@ -9381,98 +9556,8 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                 if (g_menu_mode && g_menu_window && screen)
                     _menu_track_pointer(screen, mouseX, mouseY);
                 
-                /* Handle window dragging */
-                if (g_dragging_window && g_drag_window)
-                {
-                    /* Calculate new window position based on mouse delta */
-                    WORD dx = mouseX - g_drag_start_x;
-                    WORD dy = mouseY - g_drag_start_y;
-                    WORD newX = g_drag_window_x + dx;
-                    WORD newY = g_drag_window_y + dy;
-                    
-                    /* Clamp to screen bounds */
-                    struct Screen *wscreen = g_drag_window->WScreen;
-                    if (wscreen)
-                    {
-                        /* Ensure at least part of the window title bar remains visible */
-                        if (newX < -g_drag_window->Width + 20)
-                            newX = -g_drag_window->Width + 20;
-                        if (newX > wscreen->Width - 20)
-                            newX = wscreen->Width - 20;
-                        if (newY < 0)
-                            newY = 0;
-                        if (newY > wscreen->Height - g_drag_window->BorderTop)
-                            newY = wscreen->Height - g_drag_window->BorderTop;
-                    }
-                    
-                    /* Move window to new position */
-                    if (newX != g_drag_window->LeftEdge || newY != g_drag_window->TopEdge)
-                    {
-                        WORD move_dx = newX - g_drag_window->LeftEdge;
-                        WORD move_dy = newY - g_drag_window->TopEdge;
-                        
-                        DPRINTF(LOG_DEBUG, "_intuition: Dragging window to (%d,%d) delta=(%d,%d)\n",
-                                newX, newY, move_dx, move_dy);
-                        
-                        /* Use MoveWindow for proper layer handling */
-                        _intuition_MoveWindow(IntuitionBase, g_drag_window, move_dx, move_dy);
-                    }
-                }
-                
-                /* Handle window sizing */
-                if (g_sizing_window && g_size_window)
-                {
-                    /* Calculate new window size based on mouse delta from start */
-                    WORD dx = mouseX - g_size_start_x;
-                    WORD dy = mouseY - g_size_start_y;
-                    WORD newW = g_size_orig_w + dx;
-                    WORD newH = g_size_orig_h + dy;
-                    /* sizing with the mouse respects the window limits */
-                    if (newW < g_size_window->MinWidth) newW = g_size_window->MinWidth;
-                    if ((UWORD)newW > g_size_window->MaxWidth) newW = g_size_window->MaxWidth;
-                    if (newH < g_size_window->MinHeight) newH = g_size_window->MinHeight;
-                    if ((UWORD)newH > g_size_window->MaxHeight) newH = g_size_window->MaxHeight;
-
-                    /* SizeWindow will enforce min/max limits */
-                    WORD size_dx = newW - g_size_window->Width;
-                    WORD size_dy = newH - g_size_window->Height;
-                    
-                    if (size_dx != 0 || size_dy != 0)
-                    {
-                        DPRINTF(LOG_DEBUG, "_intuition: Sizing window: delta=(%d,%d) target=(%d,%d)\n",
-                                size_dx, size_dy, newW, newH);
-                        
-                        _intuition_SizeWindow(IntuitionBase, g_size_window, size_dx, size_dy);
-                    }
-                }
-                
-                /* Handle prop gadget dragging */
-                if (g_active_gadget && g_active_window &&
-                    (g_active_gadget->GadgetType & GTYP_GTYPEMASK) == GTYP_PROPGADGET)
-                {
-                    struct Gadget *gad = g_active_gadget;
-                    struct Window *activeWin = g_active_window;
-                    LONG level;
-
-                    if (_prop_drag(activeWin, gad, mouseX, &level))
-                        _post_idcmp_message(activeWin, IDCMP_MOUSEMOVE, (UWORD)level, qualifier, gad,
-                                            mouseX - activeWin->LeftEdge, mouseY - activeWin->TopEdge);
-                }
-                
-                if (window && !g_menu_mode)
-                {
-                    /* Update window mouse position (always absolute) */
-                    WORD relX = mouseX - window->LeftEdge;
-                    WORD relY = mouseY - window->TopEdge;
-                    WORD msgX, msgY;
-                    window->MouseX = relX;
-                    window->MouseY = relY;
-                    
-                    /* Post IDCMP_MOUSEMOVE if requested (respects DELTAMOVE) */
-                    _compute_idcmp_mouse_coords(window, IDCMP_MOUSEMOVE, mouseX, mouseY, &msgX, &msgY);
-                    _post_idcmp_message(window, IDCMP_MOUSEMOVE, 0, 
-                                       qualifier, NULL, msgX, msgY);
-                }
+                _track_window_drag(mouseX, mouseY, FALSE);
+                _report_mouse_move(window, mouseX, mouseY, qualifier);
 
         /* Update previous absolute position for DELTAMOVE calculations */
         g_prev_abs_mouse_x = mouseX;
@@ -9844,13 +9929,16 @@ static VOID _intuition_move_window_impl(struct IntuitionBase *IntuitionBase, str
                                         WORD dx, WORD dy, BOOL notify)
 {
     LONG new_x, new_y;
-    BOOL rootless_mode;
 
     if (!window) return;
 
-    /* Update internal coordinates */
-    new_x = window->LeftEdge + dx;
-    new_y = window->TopEdge + dy;
+    /* Update internal coordinates: the whole window stays on the screen
+     * (AmigaOS 3.1, tests/intuition/windowrules) */
+    new_x = (LONG)window->LeftEdge + dx;
+    new_y = (LONG)window->TopEdge + dy;
+    _clamp_window_pos(window, &new_x, &new_y);
+    dx = new_x - window->LeftEdge;
+    dy = new_y - window->TopEdge;
     
     /* Update Window structure */
     window->LeftEdge = new_x;
@@ -9859,21 +9947,19 @@ static VOID _intuition_move_window_impl(struct IntuitionBase *IntuitionBase, str
     /* Update Layer if present */
     if (window->WLayer && LayersBase)
     {
+        struct Window *wins[UNCOVER_MAX];
+        ULONG old = _uncover_begin(window->WScreen, wins);
+
         _call_MoveLayer(LayersBase, window->WLayer, dx, dy);
+        _uncover_end(window->WScreen, wins, old, NULL);
     }
     
-    /* Check for rootless mode */
-    rootless_mode = emucall0(EMU_CALL_INT_GET_ROOTLESS);
-    
-    if (rootless_mode)
+    /* tell the host in every mode, it tracks the window position */
     {
         ULONG window_handle = _intuition_get_host_window_handle((struct LXAIntuitionBase *)IntuitionBase, window);
 
         if (window_handle)
-        {
-            /* Update host window - emucall expects absolute coordinates */
             emucall3(EMU_CALL_INT_MOVE_WINDOW, window_handle, (ULONG)new_x, (ULONG)new_y);
-        }
     }
 
     if (notify)
@@ -12360,11 +12446,7 @@ VOID _intuition_SizeWindow ( register struct IntuitionBase * IntuitionBase __asm
     new_w = window->Width + dx;
     new_h = window->Height + dy;
 
-    /* Enforce limits (AmigaOS 3.1 reference: tests/intuition/window_manipulation) */
-    if (new_w < window->MinWidth) new_w = window->MinWidth;
-    if ((UWORD)new_w > window->MaxWidth) new_w = window->MaxWidth;
-    if (new_h < window->MinHeight) new_h = window->MinHeight;
-    if ((UWORD)new_h > window->MaxHeight) new_h = window->MaxHeight;
+    _clamp_window_size(window, &new_w, &new_h);
 
     /* Recalculate deltas in case limits were hit */
     dx = new_w - window->Width;
@@ -12380,6 +12462,9 @@ VOID _intuition_SizeWindow ( register struct IntuitionBase * IntuitionBase __asm
     window->GZZHeight = window->Height - window->BorderTop - window->BorderBottom;
 
     /* Update Layer if present */
+    struct Window *wins[UNCOVER_MAX];
+    ULONG old_refresh = _uncover_begin(window->WScreen, wins);
+
     if (window->WLayer && LayersBase)
     {
         _call_SizeLayer(LayersBase, window->WLayer, dx, dy);
@@ -12415,6 +12500,8 @@ VOID _intuition_SizeWindow ( register struct IntuitionBase * IntuitionBase __asm
                         window, window->MouseX, window->MouseY);
     _post_idcmp_message(window, IDCMP_CHANGEWINDOW, CWCODE_MOVESIZE, 0,
                         window, window->MouseX, window->MouseY);
+    /* IDCMP_REFRESHWINDOW comes after IDCMP_NEWSIZE (3.1) */
+    _uncover_end(window->WScreen, wins, old_refresh, window);
 }
 
 struct View * _intuition_ViewAddress ( register struct IntuitionBase * IntuitionBase __asm("a6"))
@@ -12492,7 +12579,11 @@ VOID _intuition_WindowToBack ( register struct IntuitionBase * IntuitionBase __a
     /* Update internal structures */
     if (window->WLayer && LayersBase)
     {
+        struct Window *wins[UNCOVER_MAX];
+        ULONG old = _uncover_begin(window->WScreen, wins);
+
         _call_BehindLayer(LayersBase, window->WLayer);
+        _uncover_end(window->WScreen, wins, old, NULL);
     }
 
     /* Check for rootless mode */
@@ -12537,7 +12628,11 @@ VOID _intuition_WindowToFront ( register struct IntuitionBase * IntuitionBase __
     /* Update internal structures */
     if (window->WLayer && LayersBase)
     {
+        struct Window *wins[UNCOVER_MAX];
+        ULONG old = _uncover_begin(window->WScreen, wins);
+
         _call_UpfrontLayer(LayersBase, window->WLayer);
+        _uncover_end(window->WScreen, wins, old, NULL);
     }
 
     /* Check for rootless mode */
@@ -14276,7 +14371,13 @@ VOID _intuition_MoveWindowInFrontOf ( register struct IntuitionBase * IntuitionB
     *link = window;
 
     if (window->WLayer && behindWindow->WLayer && LayersBase)
+    {
+        struct Window *wins[UNCOVER_MAX];
+        ULONG old = _uncover_begin(window->WScreen, wins);
+
         _call_MoveLayerInFrontOf(LayersBase, window->WLayer, behindWindow->WLayer);
+        _uncover_end(window->WScreen, wins, old, NULL);
+    }
 
     /* AmigaOS 3.1 reference: no IDCMP_CHANGEWINDOW for programmatic depth
      * changes */

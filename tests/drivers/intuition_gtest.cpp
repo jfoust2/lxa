@@ -3,6 +3,7 @@
  */
 
 #include "lxa_test.h"
+#include "windowrules_ref.h"
 
 using namespace lxa::testing;
 
@@ -441,6 +442,93 @@ TEST_F(IntuitionTest, WorkbenchTypeWindowScreen) {
     EXPECT_EQ(RunProgram("SYS:Tests/Intuition/WbWindow", "", 20000), 0);
     EXPECT_NE(GetOutput().find("PASS: wbwindow"), std::string::npos) << GetOutput();
 }
+
+class WindowRulesTest : public LxaUITest {
+protected:
+    void SetUp() override {
+        config.rootless = false;
+        LxaUITest::SetUp();
+    }
+
+    void CompareWithReference(const char *mode, const char *expected) {
+        EXPECT_EQ(RunProgram("SYS:Tests/Intuition/WindowRules", mode, 60000), 0);
+        EXPECT_EQ(GetOutput(), expected);
+    }
+};
+
+TEST_F(WindowRulesTest, MoveStaysOnScreen) { CompareWithReference("m", kWindowRulesMove); }
+TEST_F(WindowRulesTest, SizeLimits) { CompareWithReference("s", kWindowRulesSize); }
+TEST_F(WindowRulesTest, UncoveredWindowsAreRepaired) { CompareWithReference("u", kWindowRulesUncover); }
+
+/* InterChange Plus crashed on the first pointer move, which it had not asked
+ * for, and left copies of its window behind when it was dragged.  The expected
+ * behaviour is that of 1.3 and 3.1. */
+class WindowDragTest : public LxaUITest, public ::testing::WithParamInterface<bool> {
+protected:
+    void SetUp() override {
+        config.rootless = GetParam();
+        LxaUITest::SetUp();
+    }
+
+    void Drag(int x0, int y0, int x1, int y1) {
+        lxa_inject_drag_begin(x0, y0, LXA_MOUSE_LEFT);
+        lxa_inject_drag_step((x0 + x1) / 2, (y0 + y1) / 2);
+        lxa_inject_drag_end(x1, y1);
+        RunFrames(20);
+    }
+
+    std::string Take() {
+        std::string out = GetOutput();
+        ClearOutput();
+        return out;
+    }
+};
+
+TEST_P(WindowDragTest, MouseMovesAndDragging) {
+    lxa_window_info_t info;
+
+    ASSERT_EQ(lxa_load_program("SYS:Tests/Intuition/WindowRules", "i"), 0);
+    ASSERT_TRUE(WaitForWindows(1, 5000));
+    RunFrames(50);
+    Take();
+
+    lxa_inject_mouse(200, 125, 0, LXA_EVENT_MOUSEMOVE);
+    RunFrames(10);
+    lxa_inject_mouse(150, 115, 0, LXA_EVENT_MOUSEMOVE);
+    RunFrames(10);
+    EXPECT_EQ(Take(), "") << "moves without WFLG_REPORTMOUSE";
+
+    Drag(150, 67, 160, 70);
+    EXPECT_EQ(Take(), "class 20 code 0 iaddr plain at 50,27\n"
+                      "class 40 code 0 iaddr plain at 60,30\n");
+    Drag(310, 67, 320, 70);
+    EXPECT_NE(Take().find("class 10 code 0 iaddr window at 215,28\n"), std::string::npos)
+        << "moves while a GACT_FOLLOWMOUSE gadget is held";
+
+    /* the pointer goes further than the window can */
+    Drag(200, 45, 600, 200);
+    std::string out = Take();
+    EXPECT_EQ(out, "window now 340,156\n") << "one move, title bar drags are not reported";
+    ASSERT_TRUE(GetWindowInfo(0, &info));
+    EXPECT_EQ(info.x, 340);
+    EXPECT_EQ(info.y, 156);
+
+    Drag(400, 161, 20, 20);
+    out = Take();
+    EXPECT_EQ(out, "window now 0,15\n");
+
+    lxa_inject_keypress(0x13, 0);   /* R: ReportMouse(TRUE) */
+    RunFrames(20);
+    Take();
+    lxa_inject_mouse(150, 80, 0, LXA_EVENT_MOUSEMOVE);
+    RunFrames(10);
+    EXPECT_EQ(Take(), "class 10 code 0 iaddr window at 150,65\n");
+
+    lxa_inject_keypress(0x10, 0);
+    EXPECT_TRUE(lxa_wait_exit(10000));
+}
+
+INSTANTIATE_TEST_SUITE_P(HostModes, WindowDragTest, ::testing::Bool());
 
 /* ScreenToBack()/ScreenToFront()/CloseScreen() change what is displayed
  * ("world", AMICUS: draws on a screen it sent to the back) */

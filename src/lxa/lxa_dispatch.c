@@ -2836,12 +2836,12 @@ int op_illg(int level)
 
         case EMU_CALL_INT_MOVE_WINDOW:
         {
-            /* d1: window_handle, d2: (x << 16) | y */
+            /* d1: window_handle, d2: x, d3: y
+             * Called from _intuition_move_window_impl via emucall3(). */
             uint32_t d1 = m68k_get_reg(NULL, M68K_REG_D1);
-            uint32_t d2 = m68k_get_reg(NULL, M68K_REG_D2);
             display_window_t *win = (display_window_t *)display_handle_ptr(d1);
-            int x = (int16_t)((d2 >> 16) & 0xFFFF);
-            int y = (int16_t)(d2 & 0xFFFF);
+            int x = (int16_t)m68k_get_reg(NULL, M68K_REG_D2);
+            int y = (int16_t)m68k_get_reg(NULL, M68K_REG_D3);
 
             DPRINTF(LOG_DEBUG, "lxa: EMU_CALL_INT_MOVE_WINDOW handle=0x%08x, x=%d, y=%d\n",
                     d1, x, y);

@@ -101,6 +101,7 @@ struct display_window_t
 #endif
     display_t    *screen;         /* Parent screen (for palette) */
     int           x, y;           /* Position on host desktop */
+    bool          native_host;  /* presented in a host window of its own */
     int           host_x;
     int           host_y;
     int           width;
@@ -638,6 +639,10 @@ static void display_event_set_rootless_coords(display_event_t *event,
 }
 
 #if HAS_SDL2
+static const char *display_title_utf8(const char *title, char *buf, size_t size);
+#endif
+
+#if HAS_SDL2
 static uint32_t display_renderer_flags(void)
 {
     /* The emulator already paces redraws from its own VBlank timer.
@@ -923,7 +928,9 @@ display_t *display_open_ex(int width, int height, int depth,
      * windows into it. Non-rootless mode always wants a host window. */
     if (g_sdl_available && !g_headless_mode && wants_host_window)
     {
-        const char *window_title = title ? title : "LXA Display";
+        char title_buf[512];
+        const char *window_title = display_title_utf8(title ? title : "LXA Display",
+                                                      title_buf, sizeof(title_buf));
 
         display->window = SDL_CreateWindow(
             window_title,
@@ -2030,6 +2037,72 @@ static int display_window_host_height(display_window_t *window, int logical_heig
                                        logical_height);
 }
 
+#if HAS_SDL2
+/*
+ * Amiga window and screen titles are Latin-1, SDL wants UTF-8.
+ */
+static const char *display_title_utf8(const char *title, char *buf, size_t size)
+{
+    size_t n = 0;
+
+    for (const unsigned char *s = (const unsigned char *)title; *s && n + 2 < size; s++)
+    {
+        if (*s < 0x80)
+        {
+            buf[n++] = (char)*s;
+        }
+        else
+        {
+            buf[n++] = (char)(0xC0 | (*s >> 6));
+            buf[n++] = (char)(0x80 | (*s & 0x3F));
+        }
+    }
+    buf[n] = 0;
+    return buf;
+}
+
+/*
+ * Put a new rootless window on the desktop: the Amiga screen's origin is
+ * the top left corner of the usable desktop, and the caption and borders
+ * the host adds stay visible, so that the user can move the window.
+ */
+static void display_window_place(display_window_t *window)
+{
+    SDL_Rect area;
+    int top = 0, left = 0, bottom = 0, right = 0;
+    int x, y;
+
+    if (SDL_GetDisplayUsableBounds(0, &area) != 0)
+    {
+        return;
+    }
+    if (SDL_GetWindowBordersSize(window->window, &top, &left, &bottom, &right) != 0)
+    {
+        top = 32;   /* unknown: leave room for a caption */
+    }
+
+    x = area.x + left + window->host_x;
+    y = area.y + top + window->host_y;
+    if (x + window->width + right > area.x + area.w)
+    {
+        x = area.x + area.w - right - window->width;
+    }
+    if (y + window->height + bottom > area.y + area.h)
+    {
+        y = area.y + area.h - bottom - window->height;
+    }
+    if (x < area.x + left)
+    {
+        x = area.x + left;
+    }
+    if (y < area.y + top)
+    {
+        y = area.y + top;
+    }
+    SDL_SetWindowPosition(window->window, x, y);
+}
+#endif
+
 static bool display_window_apply_host_extent(display_window_t *window)
 {
     int host_width;
@@ -2038,6 +2111,16 @@ static bool display_window_apply_host_extent(display_window_t *window)
     if (!window || !window->in_use)
     {
         return false;
+    }
+
+    if (!window->native_host)
+    {
+        /* shown as a part of its screen: no room for the host's menu */
+        window->host_x = window->x;
+        window->host_y = window->y;
+        return display_window_reallocate_backing_store(window,
+                                                       window->logical_width,
+                                                       window->logical_height);
     }
 
     window->host_x = window->x;
@@ -2111,6 +2194,7 @@ display_window_t *display_window_open_ex(display_t *screen, int x, int y,
     win->y = y;
     win->logical_width = width;
     win->logical_height = height;
+    win->native_host = uses_native_host;
 
     if (uses_native_host)
     {
@@ -2192,14 +2276,16 @@ display_window_t *display_window_open_ex(display_t *screen, int x, int y,
 #if HAS_SDL2
     if (uses_native_host && g_sdl_available && !g_headless_mode)
     {
-        const char *window_title = title ? title : "LXA Window";
+        char title_buf[512];
+        const char *window_title = display_title_utf8(title ? title : "LXA Window",
+                                                      title_buf, sizeof(title_buf));
 
         win->window = SDL_CreateWindow(
             window_title,
-            (win->host_x >= 0) ? win->host_x : SDL_WINDOWPOS_CENTERED,
-            (win->host_y >= 0) ? win->host_y : SDL_WINDOWPOS_CENTERED,
+            SDL_WINDOWPOS_CENTERED,
+            SDL_WINDOWPOS_CENTERED,
             win->width, win->height,
-            SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE
+            SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE
         );
 
         if (!win->window)
@@ -2255,6 +2341,9 @@ display_window_t *display_window_open_ex(display_t *screen, int x, int y,
 
         /* Set logical size for proper scaling */
         SDL_RenderSetLogicalSize(win->renderer, win->width, win->height);
+
+        display_window_place(win);
+        SDL_ShowWindow(win->window);
 
         LPRINTF(LOG_INFO, "display: opened rootless window %dx%d '%s' (SDL ID %u)\n",
                 win->width, win->height, window_title, win->sdl_window_id);
@@ -2315,11 +2404,15 @@ void display_window_close(display_window_t *window)
  */
 bool display_window_move(display_window_t *window, int x, int y)
 {
+    int old_host_x, old_host_y;
+
     if (!window || !window->in_use)
     {
         return false;
     }
 
+    old_host_x = window->host_x;
+    old_host_y = window->host_y;
     window->x = x;
     window->y = y;
 
@@ -2329,10 +2422,20 @@ bool display_window_move(display_window_t *window, int x, int y)
     }
 
 #if HAS_SDL2
-    if (g_sdl_available && window->window)
+    if (g_sdl_available && window->window &&
+        (window->host_x != old_host_x || window->host_y != old_host_y))
     {
-        SDL_SetWindowPosition(window->window, window->host_x, window->host_y);
+        /* relative to where the user has put the host window */
+        int wx, wy;
+
+        SDL_GetWindowPosition(window->window, &wx, &wy);
+        SDL_SetWindowPosition(window->window,
+                              wx + window->host_x - old_host_x,
+                              wy + window->host_y - old_host_y);
     }
+#else
+    (void)old_host_x;
+    (void)old_host_y;
 #endif
 
     return true;
@@ -2423,7 +2526,11 @@ bool display_window_set_title(display_window_t *window, const char *title)
 #if HAS_SDL2
     if (g_sdl_available && window->window)
     {
-        SDL_SetWindowTitle(window->window, title ? title : "LXA Window");
+        char title_buf[512];
+
+        SDL_SetWindowTitle(window->window,
+                           display_title_utf8(title ? title : "LXA Window",
+                                              title_buf, sizeof(title_buf)));
     }
 #endif
 
