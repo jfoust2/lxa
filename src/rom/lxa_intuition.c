@@ -11110,7 +11110,19 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
         }
     }
 
-    if (!(window->Flags & WFLG_BORDERLESS))
+    if (window->Flags & WFLG_BORDERLESS)
+    {
+        /* a borderless window with a title bar still gets its title
+         * strip filled between the gadgets, without any frame lines
+         * (AmigaOS 3.1, probe intuition/borderless; Turbo Silver) */
+        if ((_window_has_title_bar(window->Flags, window->Title) || (window->Flags & WFLG_DRAGBAR)) &&
+            bt > 2 && title_right >= title_left)
+        {
+            SetAPen(rp, fill);
+            RectFill(rp, title_left, 1, title_right, bt - 2);
+        }
+    }
+    else
     {
         /* border fill */
         SetAPen(rp, fill);
@@ -11171,7 +11183,15 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
         if (fit > 0)
         {
             SetAPen(rp, active ? pens[FILLTEXTPEN] : pens[TEXTPEN]);
-            SetDrMd(rp, JAM1);
+            /* 3.1 draws the title on the fill: in a borderless window's
+             * thinner strip the text's last row keeps the fill behind it */
+            if (window->Flags & WFLG_BORDERLESS)
+            {
+                SetBPen(rp, fill);
+                SetDrMd(rp, JAM2);
+            }
+            else
+                SetDrMd(rp, JAM1);
             Move(rp, tx, 1 + rp->TxBaseline);
             Text(rp, (STRPTR)window->Title, fit);
         }
