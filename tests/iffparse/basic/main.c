@@ -245,8 +245,11 @@ static void verify_property_collection_handlers(struct IFFHandle *iff)
 {
     BPTR file;
     LONG error;
-    struct Hook entry_hook;
-    struct Hook exit_hook;
+    /* static: handlers stored in the root context stay installed on the
+     * handle until FreeIFF() (as on 3.1), so the later passes still call
+     * these hooks after this function has returned */
+    static struct Hook entry_hook;
+    static struct Hook exit_hook;
     LONG prop_checked = 0;
     LONG collection_checked = 0;
 
