@@ -1650,6 +1650,8 @@ static struct Gadget *g_cg_gad;
 static WORD g_prop_click_offset;
 
 /* screen x of the knob range and the layout of an AUTOKNOB prop gadget */
+static WORD g_prop_range_top;   /* screen y of the knob range, set with range_left */
+
 static void _prop_screen_layout(struct Window *window, struct Gadget *gad, struct PropInfo *pi,
                                 WORD *range_left, struct PropLayout *pl)
 {
@@ -1658,6 +1660,49 @@ static void _prop_screen_layout(struct Window *window, struct Gadget *gad, struc
     _calculate_gadget_box(window, NULL, gad, &l, &t, &w, &h);
     _prop_layout(pi, (WORD)w, (WORD)h, pl);
     *range_left = (WORD)(window->LeftEdge + l + pl->lb);
+    g_prop_range_top = (WORD)(window->TopEdge + t + pl->tb);
+}
+
+/* move the knob so that its corner lies at kx, ky of the knob range */
+static BOOL _prop_move_knob(struct PropInfo *pi, const struct PropLayout *pl, WORD kx, WORD ky)
+{
+    UWORD oh = pi->HorizPot, ov = pi->VertPot;
+    WORD mx = pl->rw - pl->kw, my = pl->rh - pl->kh;
+
+    if (pi->Flags & FREEHORIZ)
+    {
+        if (kx < 0) kx = 0;
+        if (kx > mx) kx = mx;
+        pi->HorizPot = mx > 0 ? (UWORD)(((ULONG)kx * MAXPOT) / (ULONG)mx) : 0;
+    }
+    if (pi->Flags & FREEVERT)
+    {
+        if (ky < 0) ky = 0;
+        if (ky > my) ky = my;
+        pi->VertPot = my > 0 ? (UWORD)(((ULONG)ky * MAXPOT) / (ULONG)my) : 0;
+    }
+    return pi->HorizPot != oh || pi->VertPot != ov;
+}
+
+/* the Pot step of one page: the knob moves by its own size, Body of the
+ * whole range, which is Body / (MAXBODY - Body) of the range it moves in
+ * (Kickstart 1.3: a 6-of-22 list scrolls by 6 lines) */
+static UWORD _prop_page_pot(UWORD pot, UWORD body, BOOL up)
+{
+    LONG p, step = body >= MAXBODY ? 0 : (LONG)(((ULONG)body * MAXPOT) / (ULONG)(MAXBODY - body));
+
+    p = up ? (LONG)pot - step : (LONG)pot + step;
+    return (UWORD)(p < 0 ? 0 : p > MAXPOT ? MAXPOT : p);
+}
+
+/* a click at x, y of the knob range beside the knob pages towards the
+ * pointer along each free axis */
+static VOID _prop_page(struct PropInfo *pi, const struct PropLayout *pl, WORD x, WORD y)
+{
+    if ((pi->Flags & FREEVERT) && (y < pl->ky || y >= pl->ky + pl->kh))
+        pi->VertPot = _prop_page_pot(pi->VertPot, pi->VertBody, y < pl->ky);
+    if ((pi->Flags & FREEHORIZ) && (x < pl->kx || x >= pl->kx + pl->kw))
+        pi->HorizPot = _prop_page_pot(pi->HorizPot, pi->HorizBody, x < pl->kx);
 }
 
 /* set HorizPot so that the knob's left edge lies at screen x knob_left */
@@ -1672,48 +1717,92 @@ static void _prop_set_hpot(struct PropInfo *pi, const struct PropLayout *pl, WOR
     pi->HorizPot = max_move > 0 ? (UWORD)(((ULONG)(knob_left - range_left) * MAXPOT) / (ULONG)max_move) : 0;
 }
 
-/* SELECTDOWN on an AUTOKNOB prop gadget: remember where the knob was
- * grabbed; a click beside the knob centres it on the pointer */
-static void _prop_select_down(struct Window *window, struct Gadget *gad, WORD mouseX)
+static WORD g_prop_click_offy;
+
+/* SELECTDOWN on a prop gadget.  A GadTools slider centres the knob on a
+ * click beside it.  Any other prop gadget (RKRM Libraries, "Proportional
+ * Gadgets"): a click on the knob grabs it (KNOBHIT), a click beside it in
+ * the container moves the knob one Body towards the pointer along each
+ * free axis */
+static void _prop_select_down(struct Window *window, struct Gadget *gad, WORD mouseX, WORD mouseY)
 {
     struct PropInfo *pi = (struct PropInfo *)gad->SpecialInfo;
     struct PropLayout pl;
-    WORD range_left, knob_left;
+    WORD range_left, x, y;
+    LONG sl_min, sl_max;
 
-    if (!pi || !(pi->Flags & AUTOKNOB))
+    if (!pi)
         return;
-    _prop_screen_layout(window, gad, pi, &range_left, &pl);
-    knob_left = range_left + pl.kx;
-    if (mouseX >= knob_left && mouseX < knob_left + pl.kw)
+    if (_gadtools_GetSliderRange(gad, &sl_min, &sl_max))
     {
-        g_prop_click_offset = mouseX - knob_left;
+        WORD knob_left;
+
+        if (!(pi->Flags & AUTOKNOB))
+            return;
+        _prop_screen_layout(window, gad, pi, &range_left, &pl);
+        knob_left = range_left + pl.kx;
+        if (mouseX >= knob_left && mouseX < knob_left + pl.kw)
+        {
+            g_prop_click_offset = mouseX - knob_left;
+            return;
+        }
+        g_prop_click_offset = pl.kw / 2;
+        _prop_set_hpot(pi, &pl, range_left, mouseX - g_prop_click_offset);
+        _gadtools_UpdateSliderLevelDisplay(gad, _prop_slider_level(gad, pi));
+        _render_gadget(window, NULL, gad);
         return;
     }
-    g_prop_click_offset = pl.kw / 2;
-    _prop_set_hpot(pi, &pl, range_left, mouseX - g_prop_click_offset);
-    _gadtools_UpdateSliderLevelDisplay(gad, _prop_slider_level(gad, pi));
+
+    _prop_screen_layout(window, gad, pi, &range_left, &pl);
+    x = mouseX - range_left;
+    y = mouseY - g_prop_range_top;
+    pi->Flags &= ~KNOBHIT;
+    if (x >= pl.kx && x < pl.kx + pl.kw && y >= pl.ky && y < pl.ky + pl.kh)
+    {
+        g_prop_click_offset = x - pl.kx;
+        g_prop_click_offy = y - pl.ky;
+        pi->Flags |= KNOBHIT;
+    }
+    else
+        _prop_page(pi, &pl, x, y);
     _render_gadget(window, NULL, gad);
 }
 
-/* pointer moved while a horizontal AUTOKNOB prop gadget is held: TRUE when
- * the pot changed (the gadget is then redrawn and *level is set) */
-static BOOL _prop_drag(struct Window *window, struct Gadget *gad, WORD mouseX, LONG *level)
+/* pointer moved while a prop gadget is held: TRUE when a pot changed (the
+ * gadget is then redrawn; *level is set for a GadTools slider) */
+static BOOL _prop_drag(struct Window *window, struct Gadget *gad, WORD mouseX, WORD mouseY, LONG *level)
 {
     struct PropInfo *pi = (struct PropInfo *)gad->SpecialInfo;
     struct PropLayout pl;
     WORD range_left;
-    UWORD old_pot;
+    LONG sl_min, sl_max;
+    UWORD old_h;
 
-    if (!pi || !(pi->Flags & AUTOKNOB) || !(pi->Flags & FREEHORIZ))
+    *level = 0;
+    if (!pi)
         return FALSE;
-    old_pot = pi->HorizPot;
+    old_h = pi->HorizPot;
+    if (_gadtools_GetSliderRange(gad, &sl_min, &sl_max))
+    {
+        if (!(pi->Flags & AUTOKNOB) || !(pi->Flags & FREEHORIZ))
+            return FALSE;
+        _prop_screen_layout(window, gad, pi, &range_left, &pl);
+        _prop_set_hpot(pi, &pl, range_left, mouseX - g_prop_click_offset);
+        if (pi->HorizPot == old_h)
+            return FALSE;
+        _render_gadget(window, NULL, gad);
+        *level = _prop_slider_level(gad, pi);
+        _gadtools_UpdateSliderLevelDisplay(gad, *level);
+        return TRUE;
+    }
+
+    if (!(pi->Flags & KNOBHIT))
+        return FALSE;
     _prop_screen_layout(window, gad, pi, &range_left, &pl);
-    _prop_set_hpot(pi, &pl, range_left, mouseX - g_prop_click_offset);
-    if (pi->HorizPot == old_pot)
+    if (!_prop_move_knob(pi, &pl, mouseX - range_left - g_prop_click_offset,
+                         mouseY - g_prop_range_top - g_prop_click_offy))
         return FALSE;
     _render_gadget(window, NULL, gad);
-    *level = _prop_slider_level(gad, pi);
-    _gadtools_UpdateSliderLevelDisplay(gad, *level);
     return TRUE;
 }
 
@@ -2990,27 +3079,7 @@ static void _propg_render(struct GadgetInfo *gi, struct Gadget *gad)
     gad->GadgetType = type;
 }
 
-/* move the knob so that its corner lies at x, y of the knob range */
-static BOOL _propg_move(struct PropGData *d, struct PropLayout *pl, WORD kx, WORD ky)
-{
-    struct PropInfo *pi = &d->propinfo;
-    UWORD oh = pi->HorizPot, ov = pi->VertPot;
-    WORD mx = pl->rw - pl->kw, my = pl->rh - pl->kh;
-
-    if (pi->Flags & FREEHORIZ)
-    {
-        if (kx < 0) kx = 0;
-        if (kx > mx) kx = mx;
-        pi->HorizPot = mx > 0 ? (UWORD)(((ULONG)kx * MAXPOT) / (ULONG)mx) : 0;
-    }
-    if (pi->Flags & FREEVERT)
-    {
-        if (ky < 0) ky = 0;
-        if (ky > my) ky = my;
-        pi->VertPot = my > 0 ? (UWORD)(((ULONG)ky * MAXPOT) / (ULONG)my) : 0;
-    }
-    return pi->HorizPot != oh || pi->VertPot != ov;
-}
+#define _propg_move(d, pl, kx, ky) _prop_move_knob(&(d)->propinfo, (pl), (kx), (ky))
 
 static ULONG propgclass_dispatch(
     register struct IClass *cl __asm("a0"),
@@ -3108,17 +3177,7 @@ static ULONG propgclass_dispatch(
             }
             /* a click beside the knob pages one body towards the pointer */
             {
-                struct PropInfo *pi = &data->propinfo;
-                if ((pi->Flags & FREEVERT) && (y < pl.ky || y >= pl.ky + pl.kh))
-                {
-                    LONG p = pi->VertPot + (y < pl.ky ? -(LONG)pi->VertBody : (LONG)pi->VertBody);
-                    pi->VertPot = (UWORD)(p < 0 ? 0 : p > MAXPOT ? MAXPOT : p);
-                }
-                if ((pi->Flags & FREEHORIZ) && (x < pl.kx || x >= pl.kx + pl.kw))
-                {
-                    LONG p = pi->HorizPot + (x < pl.kx ? -(LONG)pi->HorizBody : (LONG)pi->HorizBody);
-                    pi->HorizPot = (UWORD)(p < 0 ? 0 : p > MAXPOT ? MAXPOT : p);
-                }
+                _prop_page(&data->propinfo, &pl, x, y);
                 data->top = _propg_top(data);
                 _propg_render(gpi->gpi_GInfo, gadget);
                 _gc_notify(cl, obj, gpi->gpi_GInfo, 0, PGA_Top, data->top);
@@ -4455,7 +4514,7 @@ static VOID _intuition_handle_mouse_button_event(struct IntuitionBase *Intuition
                 }
 
                 if ((gad->GadgetType & GTYP_GTYPEMASK) == GTYP_PROPGADGET)
-                    _prop_select_down(window, gad, mouseX);
+                    _prop_select_down(window, gad, mouseX, mouseY);
 
                 if (gad->Activation & GACT_IMMEDIATE)
                 {
@@ -4996,7 +5055,7 @@ static void _report_mouse_move(struct Window *window, WORD mouseX, WORD mouseY, 
     if (gad && (gad->GadgetType & GTYP_GTYPEMASK) == GTYP_PROPGADGET)
     {
         LONG level;
-        BOOL moved = _prop_drag(g_active_window, gad, mouseX, &level);
+        BOOL moved = _prop_drag(g_active_window, gad, mouseX, mouseY, &level);
 
         /* GadTools reports the gadget and its level */
         if (_gadtools_IsGadTools(gad))
@@ -6631,6 +6690,7 @@ static VOID _intuition_clear_window_runtime_state(struct Window *window)
         g_active_window = NULL;
         g_active_gadget = NULL;
         g_prop_click_offset = 0;
+        g_prop_click_offy = 0;
     }
     _cg_abort_window(window);
 
@@ -9182,7 +9242,7 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                             
                             /* For prop gadgets, compute drag offset for smooth knob tracking */
                             if ((gad->GadgetType & GTYP_GTYPEMASK) == GTYP_PROPGADGET)
-                                _prop_select_down(window, gad, mouseX);
+                                _prop_select_down(window, gad, mouseX, mouseY);
                             
                             /* Post IDCMP_GADGETDOWN if it's a GADGIMMEDIATE gadget */
                             if (gad->Activation & GACT_IMMEDIATE)
@@ -9274,6 +9334,7 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                                 if (pi)
                                 {
                                     LONG level = _prop_slider_level(gad, pi);
+                                    pi->Flags &= ~KNOBHIT;
                                     _gadtools_UpdateSliderLevelDisplay(gad, level);
                                     level_code = (UWORD)level;
 
