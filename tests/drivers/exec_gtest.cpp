@@ -105,10 +105,6 @@ TEST_F(ExecTest, MathFFP) {
     RunExecTest("MathFFP");
 }
 
-TEST_F(ExecTest, DPRound) {
-    RunExecTest("DPRound");
-}
-
 TEST_F(ExecTest, FFPRound) {
     RunExecTest("FFPRound");
 }
@@ -157,6 +153,12 @@ protected:
         unsetenv("LXA_CLASSIC");
     }
 };
+
+/* results of Kickstart 1.3 without an FPU; lxa's default 68040 machine
+ * computes as 3.1 does on the FPU */
+TEST_F(ClassicTest, DPRound) {
+    RunExecTest("DPRound");
+}
 
 TEST_F(ClassicTest, Machine) {
     RunExecTest("Classic");

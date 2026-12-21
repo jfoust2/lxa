@@ -30,6 +30,8 @@ static void host_float_to_m68k_register(float value, int reg);
 static double host_double_from_words(uint32_t hi, uint32_t lo);
 static void host_double_to_words(double value, uint32_t *hi, uint32_t *lo);
 static uint64_t ieee_dp_from_m68k_registers(int hi_reg, int lo_reg);
+static uint64_t fpu_dp(uint64_t a, uint64_t b, char op);
+static uint32_t fpu_dp_to_single(uint64_t a);
 static double host_double_from_m68k_registers(int hi_reg, int lo_reg);
 static void host_double_to_m68k_registers(double value, int hi_reg, int lo_reg);
 static void host_double_to_m68k_memory(uint32_t addr, double value);
@@ -3574,7 +3576,7 @@ int op_illg(int level)
              */
             uint64_t a = ieee_dp_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
             uint64_t b = ieee_dp_from_m68k_registers(M68K_REG_D3, M68K_REG_D4);
-            uint64_t result = amiga_ieeedp_add(a, b);
+            uint64_t result = g_classic ? amiga_ieeedp_add(a, b) : fpu_dp(a, b, '+');
             DPRINTF(LOG_DEBUG, "lxa: IEEEDP_ADD(%016llx, %016llx) = %016llx\n", (unsigned long long)a,
                     (unsigned long long)b, (unsigned long long)result);
             m68k_set_reg(M68K_REG_D0, (uint32_t)(result >> 32));
@@ -3590,7 +3592,7 @@ int op_illg(int level)
              */
             uint64_t a = ieee_dp_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
             uint64_t b = ieee_dp_from_m68k_registers(M68K_REG_D3, M68K_REG_D4);
-            uint64_t result = amiga_ieeedp_sub(a, b);
+            uint64_t result = g_classic ? amiga_ieeedp_sub(a, b) : fpu_dp(a, b, '-');
             DPRINTF(LOG_DEBUG, "lxa: IEEEDP_SUB(%016llx, %016llx) = %016llx\n", (unsigned long long)a,
                     (unsigned long long)b, (unsigned long long)result);
             m68k_set_reg(M68K_REG_D0, (uint32_t)(result >> 32));
@@ -3606,7 +3608,7 @@ int op_illg(int level)
              */
             uint64_t a = ieee_dp_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
             uint64_t b = ieee_dp_from_m68k_registers(M68K_REG_D3, M68K_REG_D4);
-            uint64_t result = amiga_ieeedp_mul(a, b);
+            uint64_t result = g_classic ? amiga_ieeedp_mul(a, b) : fpu_dp(a, b, '*');
             DPRINTF(LOG_DEBUG, "lxa: IEEEDP_MUL(%016llx, %016llx) = %016llx\n", (unsigned long long)a,
                     (unsigned long long)b, (unsigned long long)result);
             m68k_set_reg(M68K_REG_D0, (uint32_t)(result >> 32));
@@ -3622,7 +3624,7 @@ int op_illg(int level)
              */
             uint64_t a = ieee_dp_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
             uint64_t b = ieee_dp_from_m68k_registers(M68K_REG_D3, M68K_REG_D4);
-            uint64_t result = amiga_ieeedp_div(a, b);
+            uint64_t result = g_classic ? amiga_ieeedp_div(a, b) : fpu_dp(a, b, '/');
             DPRINTF(LOG_DEBUG, "lxa: IEEEDP_DIV(%016llx, %016llx) = %016llx\n", (unsigned long long)a,
                     (unsigned long long)b, (unsigned long long)result);
             m68k_set_reg(M68K_REG_D0, (uint32_t)(result >> 32));
@@ -3650,7 +3652,9 @@ int op_illg(int level)
              * Output: d0:d1 = ceil(input)
              */
             double value = host_double_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
-            value = ceil(value) + 0.0;  /* 3.1 returns +0, never -0 */
+            value = ceil(value);
+            if (g_classic)
+                value += 0.0;   /* 3.1 without an FPU returns +0, never -0 */
             DPRINTF(LOG_DEBUG, "lxa: IEEEDP_CEIL -> %f\n", value);
             host_double_to_m68k_registers(value, M68K_REG_D0, M68K_REG_D1);
             break;
@@ -4128,7 +4132,7 @@ int op_illg(int level)
              * Output: d0 = IEEE single
              */
             uint64_t value = ieee_dp_from_m68k_registers(M68K_REG_D1, M68K_REG_D2);
-            uint32_t result = amiga_ieeedp_to_single(value);
+            uint32_t result = g_classic ? amiga_ieeedp_to_single(value) : fpu_dp_to_single(value);
 
             DPRINTF(LOG_DEBUG, "lxa: IEEEDP_TIEEE(%016llx) -> %08x\n", (unsigned long long)value, result);
             m68k_set_reg(M68K_REG_D0, result);
@@ -4281,6 +4285,42 @@ static void host_double_to_words(double value, uint32_t *hi, uint32_t *lo)
     memcpy(&bits, &value, sizeof(bits));
     *hi = (uint32_t)(bits >> 32);
     *lo = (uint32_t)bits;
+}
+
+/*
+ * mathieeedoubbas.library computes on the FPU when AttnFlags has one, as
+ * lxa's 68040 does: results are rounded to nearest and -0 keeps its sign
+ * (real 3.1 with a 68882; Tests/Exec/MathIeeeDoubTrans from the A4000/040
+ * reference).  Without an FPU, 3.1 and 1.3 use their own routines that do
+ * not round to nearest (amiga_ieee.c); --classic, the machine of 68000
+ * programs, follows those (Tests/Exec/DPRound, InterChange Plus).
+ */
+static uint64_t fpu_dp(uint64_t a, uint64_t b, char op)
+{
+    double x, y, r;
+    uint64_t bits;
+    memcpy(&x, &a, 8);
+    memcpy(&y, &b, 8);
+    switch (op)
+    {
+        case '+': r = x + y; break;
+        case '-': r = x - y; break;
+        case '*': r = x * y; break;
+        default:  r = x / y; break;
+    }
+    memcpy(&bits, &r, 8);
+    return bits;
+}
+
+static uint32_t fpu_dp_to_single(uint64_t a)
+{
+    double x;
+    float f;
+    uint32_t bits;
+    memcpy(&x, &a, 8);
+    f = (float)x;
+    memcpy(&bits, &f, 4);
+    return bits;
 }
 
 static uint64_t ieee_dp_from_m68k_registers(int hi_reg, int lo_reg)
