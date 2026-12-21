@@ -2311,10 +2311,32 @@ static uint32_t _amiga_protection_fd(int fd, mode_t mode)
     return _unix_mode_to_amiga(mode) & (FIBF_READ | FIBF_WRITE);
 }
 
+/* Seconds the host's local time is ahead of UTC at unix_time.  An Amiga
+ * keeps local time without a zone, and lxa's system clock (DateStamp,
+ * GetSysTime) runs on local time, so file dates are local time too;
+ * deterministic runs keep UTC throughout (see EMU_CALL_GETSYSTIME). */
+static long _host_utc_offset(time_t unix_time)
+{
+    struct tm l;
+    long y, m, days;
+
+    if (vclock_deterministic() || !localtime_r(&unix_time, &l))
+        return 0;
+    /* days since 1970-01-01 of the local calendar date */
+    y = l.tm_year + 1900;
+    m = l.tm_mon + 1;
+    if (m <= 2)
+        y--;
+    days = 365 * y + y / 4 - y / 100 + y / 400 + (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5
+           + l.tm_mday - 1 - 719468;
+    return (long)(days * 86400L + l.tm_hour * 3600L + l.tm_min * 60L + l.tm_sec
+                  - (long)unix_time);
+}
+
 /* Convert Unix time_t to Amiga DateStamp */
 static void _unix_timespec_to_datestamp(time_t unix_time, long unix_nsec, uint32_t ds68k)
 {
-    time_t amiga_time = unix_time - AMIGA_EPOCH_OFFSET;
+    time_t amiga_time = unix_time + _host_utc_offset(unix_time) - AMIGA_EPOCH_OFFSET;
     if (amiga_time < 0) amiga_time = 0;
     
     /* DateStamp format: days, minutes, ticks (50ths of a second) */
@@ -2337,7 +2359,10 @@ static time_t _datestamp68k_to_unix_time(uint32_t ds68k)
                           (uint64_t)minutes * 60ULL +
                           (uint64_t)ticks / 50ULL;
 
-    return (time_t)(amiga_time + AMIGA_EPOCH_OFFSET);
+    time_t local = (time_t)(amiga_time + AMIGA_EPOCH_OFFSET);
+    /* local time -> UTC: the offset at the result, guessed from the
+     * offset at the local value (exact except within a DST change) */
+    return local - _host_utc_offset(local - _host_utc_offset(local));
 }
 
 static bool _resolve_amiga_path_host(const char *amiga_path, char *linux_path, size_t maxlen)
@@ -2896,13 +2921,26 @@ int _dos_info(uint32_t lock_id, uint32_t infodata68k)
         return 0;
     }
     
+    /* Programs of the 3.1 era compute sizes as blocks * bytes per block in
+     * 32 bits, so a host volume of terabytes wraps around and looks full
+     * (or empty).  Report at most 2 GB in 512-byte blocks, free space
+     * first, as a volume of that size would. */
+    uint64_t bsize = vfs.f_frsize ? (uint64_t)vfs.f_frsize : (uint64_t)vfs.f_bsize;
+    uint64_t total = (uint64_t)vfs.f_blocks * bsize;
+    uint64_t freeb = (uint64_t)vfs.f_bavail * bsize;
+    const uint64_t cap = 0x7fffffffULL & ~511ULL;
+    if (total > cap)
+        total = cap;
+    if (freeb > total)
+        freeb = total;
+
     /* Fill InfoData structure */
     m68k_write_memory_32(infodata68k + ID_id_NumSoftErrors, 0);
     m68k_write_memory_32(infodata68k + ID_id_UnitNumber, 0);
     m68k_write_memory_32(infodata68k + ID_id_DiskState, ID_VALIDATED);
-    m68k_write_memory_32(infodata68k + ID_id_NumBlocks, vfs.f_blocks);
-    m68k_write_memory_32(infodata68k + ID_id_NumBlocksUsed, vfs.f_blocks - vfs.f_bfree);
-    m68k_write_memory_32(infodata68k + ID_id_BytesPerBlock, vfs.f_bsize);
+    m68k_write_memory_32(infodata68k + ID_id_NumBlocks, (uint32_t)(total / 512));
+    m68k_write_memory_32(infodata68k + ID_id_NumBlocksUsed, (uint32_t)((total - freeb) / 512));
+    m68k_write_memory_32(infodata68k + ID_id_BytesPerBlock, 512);
     m68k_write_memory_32(infodata68k + ID_id_DiskType, ID_DOS_DISK);
     /* the volume's DosList node, as on AmigaOS 3.1 (probe dos/infovol;
      * Fish IInfo prints its name) */
@@ -2920,8 +2958,8 @@ int _dos_info(uint32_t lock_id, uint32_t infodata68k)
     }
     m68k_write_memory_32(infodata68k + ID_id_InUse, 0);
     
-    DPRINTF(LOG_DEBUG, "lxa: _dos_info(): success, blocks=%lu, used=%lu\n", 
-            vfs.f_blocks, vfs.f_blocks - vfs.f_bfree);
+    DPRINTF(LOG_DEBUG, "lxa: _dos_info(): success, bytes=%llu, free=%llu\n",
+            (unsigned long long)total, (unsigned long long)freeb);
     return 1;
 }
 
