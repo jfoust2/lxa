@@ -153,7 +153,7 @@ if(BUILD_GTESTS)
         pkg_check_modules(GTEST gtest)
         pkg_check_modules(GMOCK gmock)
     endif()
-    if(WIN32 AND NOT GTEST_FOUND)
+    if(NOT GTEST_FOUND)   # Windows, macOS without pkg-config
         find_package(GTest CONFIG)
         if(GTest_FOUND)
             set(GTEST_FOUND TRUE)

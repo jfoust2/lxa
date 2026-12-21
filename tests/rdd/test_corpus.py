@@ -72,7 +72,11 @@ class InstallCheck(unittest.TestCase):
         os.makedirs(os.path.join(self.d, "Foo", "Libs"))
         with open(os.path.join(self.d, "Foo", "bin", "Foo"), "wb") as f:
             f.write(HUNK)
-        os.symlink("Foo", os.path.join(self.d, "FOO"))
+        try:
+            os.symlink("Foo", os.path.join(self.d, "FOO"))
+        except OSError:          # case-insensitive (macOS, Windows): FOO is Foo
+            shutil.rmtree(self.d)
+            self.skipTest("needs a case-sensitive filesystem")
 
     def tearDown(self):
         shutil.rmtree(self.d)

@@ -12,7 +12,7 @@ if(PkgConfig_FOUND)
 endif()
 
 # Windows: the SDL2 MinGW development package (-DSDL2_DIR=.../lib/cmake/SDL2)
-if(WIN32 AND NOT SDL2_FOUND)
+if(NOT SDL2_FOUND)   # Windows, macOS without pkg-config
     find_package(SDL2 CONFIG)
     if(SDL2_FOUND)
         set(SDL2_LINK_LIBRARIES SDL2::SDL2)

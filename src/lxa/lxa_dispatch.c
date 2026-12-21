@@ -3871,8 +3871,10 @@ int op_illg(int level)
                 case EMU_CALL_FFP_EXP:   result = expf(input); break;
                 case EMU_CALL_FFP_LOG:   result = logf(fabsf(input)); break;
                 case EMU_CALL_FFP_SQRT:  result = sqrtf(fabsf(input)); break;
-                case EMU_CALL_FFP_ASIN:  result = asinf(input); break;
-                case EMU_CALL_FFP_ACOS:  result = acosf(input); break;
+                /* In double: Apple's asinf/acosf round +-pi/2 and pi down
+                 * (acosf(-1) = 0x40490fda), mathtrans rounds them to nearest. */
+                case EMU_CALL_FFP_ASIN:  result = (float)asin(input); break;
+                case EMU_CALL_FFP_ACOS:  result = (float)acos(input); break;
                 case EMU_CALL_FFP_LOG10: result = log10f(fabsf(input)); break;
                 case EMU_CALL_FFP_FLOOR: result = floorf(input); break;
                 case EMU_CALL_FFP_CEIL:  result = ceilf(input); break;

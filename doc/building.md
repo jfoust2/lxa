@@ -143,6 +143,28 @@ make -j$(nproc)
 
 Output: `build/host/bin/lxa`
 
+### macOS (host side only)
+
+The host emulator, liblxa and the test drivers build natively on macOS
+(Apple Silicon, Xcode clang). Without pkg-config, CMake finds SDL2 and
+GoogleTest through their CMake package files:
+
+```bash
+brew install sdl2 libpng          # or any SDL2/libpng with CMake configs
+# GoogleTest: build and install it with CMake to a prefix of your choice
+cmake -S . -B build-mac -DCMAKE_PREFIX_PATH="/opt/homebrew;$HOME/gtest" \
+      -DPython3_EXECUTABLE=$HOME/venv/bin/python   # numpy, pillow, PyYAML
+cmake --build build-mac -j
+```
+
+The ROM, the system commands and the samples need the m68k cross-compiler:
+build them on Linux (or in Docker) and copy `build/target/{rom,sys,samples}`
+into `build-mac/target/`. The rdd tools find the NDK `.fd`/clib files through
+`M68K_PREFIX`; `stub_inventory_check` also needs the toolchain's objdump and
+nm (`M68K_OBJDUMP`, `M68K_NM`, `NDK_PRAGMAS`) and fails without them.
+The macOS file system is case-insensitive; tests that need two names differing
+only in case skip there.
+
 ### ROM Only
 
 ```bash
