@@ -532,6 +532,17 @@ if(BUILD_GTESTS AND GTEST_FOUND)
             ENVIRONMENT "LXA_BUILD=${CMAKE_BINARY_DIR}"
         )
 
+        # Phase 262: lxa-image lists and extracts generated ADF/HDF images
+        add_test(
+            NAME image_tool
+            COMMAND ${Python3_EXECUTABLE} -m unittest discover -s ${CMAKE_SOURCE_DIR}/tests/image
+        )
+        set_tests_properties(image_tool PROPERTIES
+            TIMEOUT 60
+            LABELS "meta"
+            ENVIRONMENT "LXA_IMAGE=$<TARGET_FILE:lxa-image>"
+        )
+
         # Phase 230: every app in ../lxa-apps (LXA_APPS) has a valid manifest
         # apps/<App>.json whose executable and assigns exist.  Skipped (77)
         # when the corpus is not installed; the schema is checked regardless.

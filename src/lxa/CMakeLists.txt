@@ -267,8 +267,16 @@ set_target_properties(lxa PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${HOST_BINARY_DIR}/bin
 )
 
+# === lxa-image: list and extract Amiga disk images (Phase 262) ===
+add_executable(lxa-image lxa_image_tool.c lxa_image.c)
+target_compile_options(lxa-image PRIVATE ${LXA_COMPILE_OPTIONS})
+target_link_libraries(lxa-image PRIVATE ${LXA_WIN32_LIBS})
+set_target_properties(lxa-image PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${HOST_BINARY_DIR}/bin
+)
+
 # Installation
-install(TARGETS lxa
+install(TARGETS lxa lxa-image
     RUNTIME DESTINATION bin
 )
 
