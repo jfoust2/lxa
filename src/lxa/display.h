@@ -174,6 +174,17 @@ bool display_sync_from_amiga(display_t *display);
 
 /* Address of the screen's ViewPort.Modes: HAM and Extra-Halfbrite are read there */
 void display_set_amiga_modes(display_t *display, uint32_t modes_ptr);
+
+/*
+ * The order and place of the screens (Intuition's screen list): index 0 is
+ * the front screen, top/left its TopEdge/LeftEdge.  A front screen that
+ * starts below the top of the display is shown with the screens behind it
+ * above, as on a monitor.
+ */
+void display_set_stack(int count, int index, display_t *display, int top, int left);
+
+/* Capture the display as a monitor shows it (stacked screens included). */
+bool display_capture_view(const char *filename);
 /* RTG screen bitmap -> host (RGBA for truecolor, pens for CLUT) */
 void display_update_rtg(display_t *display, int x, int y, int width, int height);
 
@@ -225,6 +236,7 @@ typedef struct {
     int qualifier;        /* Key/mouse qualifier bits */
     bool button_down;     /* true = pressed, false = released */
     display_t *window;    /* Display that received the event */
+    display_t *screen;    /* Screen under the pointer of a stacked display, else NULL */
 } display_event_t;
 
 /*

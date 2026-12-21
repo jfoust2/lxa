@@ -84,7 +84,27 @@ struct display_t
     uint32_t      amiga_modes_ptr;   /* &Screen.ViewPort.Modes in emulated RAM */
     bool          rgb_from_pens;     /* rgb[] was computed by display_apply_viewmode() */
     int           aspect_x, aspect_y; /* pixel shape the host window was made for */
+
+    /* screen stacking: the screen's TopEdge/LeftEdge (its own pixels), and
+     * the picture of the whole display while this front screen starts
+     * below the top of it (display_stack_compose()) */
+    int           scr_top, scr_left;
+    bool          composed;
+    bool          hidden_by_stack;   /* host window hidden: a stacked front screen shows it */
+    uint32_t     *cbuf;
+    int           cw, ch;
+#if HAS_SDL2
+    SDL_Texture  *ctex;
+#endif
 };
+
+#define DISPLAY_STACK_MAX 32
+static display_t *g_stack[DISPLAY_STACK_MAX];   /* Intuition's screen order, front first */
+static int g_stack_count;
+static display_t *g_stack_grab;   /* the screen that keeps the pointer while a button is held */
+#if HAS_SDL2
+static void display_stack_hide_others(display_t *front, bool hide);
+#endif
 
 /*
  * Phase 15: Rootless window structure
@@ -412,6 +432,140 @@ void display_set_amiga_modes(display_t *display, uint32_t modes_ptr)
 }
 
 /*
+ * Screen stacking.  A monitor shows the front screen from its TopEdge down
+ * and, above it, the screens behind, each in its own resolution and colours
+ * (RKRM Libraries, "Intuition Screens").  The picture of the whole display
+ * is drawn in the pixels of a hires interlaced screen: a lores pixel is two
+ * of them wide, a non-interlaced line two of them high.
+ */
+void display_set_stack(int count, int index, display_t *display, int top, int left)
+{
+    if (count > DISPLAY_STACK_MAX)
+        count = DISPLAY_STACK_MAX;
+    if (index < 0 || index >= count || !display)
+        return;
+    if (display->scr_top != top || display->scr_left != left || g_stack[index] != display)
+    {
+        display->dirty = true;
+        display->dirty_row_min = 0;
+        display->dirty_row_max = display->height - 1;
+    }
+    g_stack[index] = display;
+    g_stack_count = count;
+    display->scr_top = top;
+    display->scr_left = left;
+}
+
+static void display_stack_remove(display_t *display)
+{
+    int i, n = 0;
+
+    for (i = 0; i < g_stack_count; i++)
+        if (g_stack[i] != display)
+            g_stack[n++] = g_stack[i];
+    g_stack_count = n;
+    if (g_stack_grab == display)
+        g_stack_grab = NULL;
+}
+
+static void display_stack_scale(display_t *display, int *xmul, int *xdiv, int *ymul)
+{
+    uint16_t modes = display->amiga_modes_ptr ? (uint16_t)m68k_read_memory_16(display->amiga_modes_ptr) : 0;
+
+    *xdiv = 1;
+    if (modes & 0x0020)             /* SUPERHIRES */
+    {
+        *xmul = 1;
+        *xdiv = 2;
+    }
+    else
+        *xmul = (modes & 0x8000) ? 1 : 2;   /* HIRES : lores */
+    *ymul = (modes & 0x0004) ? 1 : 2;       /* LACE */
+}
+
+static int display_floor_div(int a, int b)
+{
+    return a >= 0 ? a / b : -((-a + b - 1) / b);
+}
+
+/* is display the front screen of a stack whose screens behind show above it? */
+static bool display_stack_active(display_t *display)
+{
+    rtg_bitmap_t rb;
+    int i;
+
+    if (g_stack_count < 1 || g_stack[0] != display || display->scr_top <= 0)
+        return false;
+    for (i = 0; i < g_stack_count; i++)
+        if (display_rtg_bitmap(g_stack[i], &rb))
+            return false;
+    return true;
+}
+
+/*
+ * The screen shown on display row cy of a stacked display, and whether the
+ * row is one of its lines (else the row shows its colour 0).  As on 3.1
+ * (A4000, PAL): a screen covers the display from its TopEdge to the bottom,
+ * below its last line in colour 0; the two lines above a screen in front of
+ * another are its colour 0 too; rows above every screen show the colour 0
+ * of the highest one.
+ */
+#define DISPLAY_STACK_GAP 4     /* two non-interlaced lines */
+static display_t *display_stack_screen_at(int cy, bool *content)
+{
+    display_t *highest = NULL;
+    int i, xmul, xdiv, ymul, top, best_top = 0;
+
+    *content = false;
+    for (i = 0; i < g_stack_count; i++)
+    {
+        display_t *d = g_stack[i];
+
+        display_stack_scale(d, &xmul, &xdiv, &ymul);
+        top = d->scr_top * ymul;
+        if (cy >= top)
+        {
+            *content = cy < (d->scr_top + d->height) * ymul;
+            return d;
+        }
+        if (cy >= top - DISPLAY_STACK_GAP)
+            return d;
+        if (!highest || top < best_top)
+        {
+            highest = d;
+            best_top = top;
+        }
+    }
+    return highest;
+}
+
+/*
+ * The pointer at (cx, cy) of a stacked display: the screen under it (the
+ * screen it was pressed on while a button is held) and its position in the
+ * coordinates Intuition uses for that screen (TopEdge/LeftEdge included).
+ */
+static void display_stack_map(display_t *front, int cx, int cy, int buttons,
+                              display_event_t *event)
+{
+    display_t *d = buttons && g_stack_grab ? g_stack_grab : NULL;
+    int xmul, xdiv, ymul;
+
+    if (!d)
+    {
+        bool content;
+
+        d = display_stack_screen_at(cy, &content);
+        if (!d)
+            d = front;
+        g_stack_grab = d;
+    }
+    display_stack_scale(d, &xmul, &xdiv, &ymul);
+    event->mouse_x = display_floor_div(cx * xdiv, xmul) + d->scr_left;
+    event->mouse_y = display_floor_div(cy - d->scr_top * ymul, ymul) + d->scr_top;
+    event->screen = d;
+}
+
+/*
  * display_sync_from_amiga - bring display->pixels up to date with the
  * screen bitmap in emulated memory (planar or RTG).
  */
@@ -687,12 +841,22 @@ static void display_event_set_rootless_coords(display_event_t *event,
         /* the host window of a whole screen */
 #if HAS_SDL2
         SDL_Window *host = g_sdl_available ? SDL_GetWindowFromID(sdl_window_id) : NULL;
+        display_t *screen = host ? SDL_GetWindowData(host, "screen") : NULL;
 
-        display_pixel_aspect(host ? SDL_GetWindowData(host, "screen") : NULL, &ax, &ay);
-#endif
-        event->mouse_x = local_x / ax;
-        event->mouse_y = local_y / ay;
+        if (screen && screen->composed)
+        {
+            display_stack_map(screen, local_x, local_y, g_sdl_buttons, event);
+            return;
+        }
+        display_pixel_aspect(screen, &ax, &ay);
+        event->mouse_x = local_x / ax + (screen ? screen->scr_left : 0);
+        event->mouse_y = local_y / ay + (screen ? screen->scr_top : 0);
         return;
+#else
+        event->mouse_x = local_x;
+        event->mouse_y = local_y;
+        return;
+#endif
     }
 
     display_pixel_aspect(window->screen, &ax, &ay);
@@ -1092,6 +1256,11 @@ void display_close(display_t *display)
         return;
     }
     display_handle_release(display);
+#if HAS_SDL2
+    if (g_sdl_available && display->composed)
+        display_stack_hide_others(display, false);
+#endif
+    display_stack_remove(display);
 
     /* Clear active display if this is the one being closed */
     if (g_active_display == display)
@@ -1106,6 +1275,8 @@ void display_close(display_t *display)
         {
             SDL_DestroyTexture(display->texture);
         }
+        if (display->ctex)
+            SDL_DestroyTexture(display->ctex);
         if (display->renderer)
         {
             SDL_DestroyRenderer(display->renderer);
@@ -1119,6 +1290,7 @@ void display_close(display_t *display)
 
     free(display->pixels);
     free(display->rgb);
+    free(display->cbuf);
     free(display);
 }
 
@@ -1434,6 +1606,148 @@ void display_update_chunky(display_t *display, int x, int y, int width, int heig
  * approach saves ~60-80% of texture-upload bandwidth for typical Amiga
  * screens where only a portion of the display changes per frame.
  */
+/*
+ * Draw the picture of a stacked display (display_set_stack()) into
+ * front->cbuf, front->cw x front->ch pixels of a hires interlaced screen.
+ * Returns false when the front screen is shown alone.
+ */
+static bool display_stack_render(display_t *front)
+{
+    int i, cw = 0, ch = 0;
+
+    if (!display_stack_active(front))
+        return false;
+
+    for (i = 0; i < g_stack_count; i++)
+    {
+        display_t *d = g_stack[i];
+        int xmul, xdiv, ymul, w, b;
+
+        if (d != front)
+            display_sync_from_amiga(d);
+        display_stack_scale(d, &xmul, &xdiv, &ymul);
+        w = (d->width * xmul) / xdiv;
+        b = (d->scr_top + d->height) * ymul;
+        if (w > cw)
+            cw = w;
+        if (b > ch)
+            ch = b;
+    }
+    if (cw <= 0 || ch <= 0 || cw > 4096 || ch > 4096)
+        return false;
+
+    if (!front->cbuf || front->cw != cw || front->ch != ch)
+    {
+        free(front->cbuf);
+        front->cbuf = malloc((size_t)cw * (size_t)ch * sizeof(uint32_t));
+        if (!front->cbuf)
+            return false;
+        front->cw = cw;
+        front->ch = ch;
+    }
+
+    for (int y = 0; y < ch; y++)
+    {
+        uint32_t *dst = front->cbuf + (size_t)y * cw;
+        bool content;
+        display_t *d = display_stack_screen_at(y, &content);
+        int xmul, xdiv, ymul;
+
+        if (!d || !content)
+        {
+            uint32_t c0 = d ? display_palette_argb(d->palette, 0) : 0xFF000000;
+            for (int x = 0; x < cw; x++)
+                dst[x] = c0;
+            continue;
+        }
+        display_stack_scale(d, &xmul, &xdiv, &ymul);
+        {
+            size_t base = (size_t)((y - d->scr_top * ymul) / ymul) * d->width;
+            const uint8_t *src = d->pixels + base;
+            const uint32_t *rgb = d->rgb_valid ? d->rgb + base : NULL;
+
+            for (int x = 0; x < cw; x++)
+            {
+                int sx = (x * xdiv) / xmul;
+                dst[x] = sx < d->width ? display_px_argb(src, rgb, d->palette, (size_t)sx)
+                                       : display_palette_argb(d->palette, 0);
+            }
+        }
+    }
+    return true;
+}
+
+#if HAS_SDL2
+/* show or hide the host windows of the screens behind a stacked front screen */
+static void display_stack_hide_others(display_t *front, bool hide)
+{
+    int i;
+
+    for (i = 0; i < g_stack_count; i++)
+    {
+        display_t *d = g_stack[i];
+        if (d == front || !d->window || d->hidden_by_stack == hide)
+            continue;
+        if (hide)
+            SDL_HideWindow(d->window);
+        else
+            SDL_ShowWindow(d->window);
+        d->hidden_by_stack = hide;
+    }
+}
+
+/* present a stacked display in the front screen's host window */
+static bool display_stack_compose(display_t *front)
+{
+    if (!display_stack_render(front))
+    {
+        if (front->composed)
+        {
+            front->composed = false;
+            front->aspect_x = 0;    /* display_update_aspect() fits the window again */
+        }
+        display_stack_hide_others(front, false);
+        if (front->hidden_by_stack && front->window)
+        {
+            SDL_ShowWindow(front->window);
+            front->hidden_by_stack = false;
+        }
+        return false;
+    }
+
+    if (front->ctex)
+    {
+        int tw = 0, th = 0;
+        SDL_QueryTexture(front->ctex, NULL, NULL, &tw, &th);
+        if (tw != front->cw || th != front->ch)
+        {
+            SDL_DestroyTexture(front->ctex);
+            front->ctex = NULL;
+            front->composed = false;
+        }
+    }
+    if (!front->ctex)
+    {
+        front->ctex = SDL_CreateTexture(front->renderer, SDL_PIXELFORMAT_ARGB8888,
+                                        SDL_TEXTUREACCESS_STREAMING, front->cw, front->ch);
+        if (!front->ctex)
+            return false;
+    }
+    if (!front->composed)
+    {
+        front->composed = true;
+        display_fit_host_window(front->window, front->renderer, front->cw, front->ch);
+    }
+    display_stack_hide_others(front, true);
+
+    SDL_UpdateTexture(front->ctex, NULL, front->cbuf, front->cw * (int)sizeof(uint32_t));
+    SDL_RenderClear(front->renderer);
+    SDL_RenderCopy(front->renderer, front->ctex, NULL, NULL);
+    SDL_RenderPresent(front->renderer);
+    return true;
+}
+#endif
+
 void display_refresh(display_t *display)
 {
     if (!display)
@@ -1443,9 +1757,16 @@ void display_refresh(display_t *display)
 
 #if HAS_SDL2
     if (g_sdl_available && display->texture)
-    {
         display_apply_viewmode(display);
-
+    if (g_sdl_available && display->texture && display_stack_compose(display))
+    {
+        display->dirty = false;
+        display->dirty_row_min = display->height;
+        display->dirty_row_max = -1;
+        return;
+    }
+    if (g_sdl_available && display->texture)
+    {
         /* Phase 128: clamp dirty rows to valid range */
         int row_min = display->dirty_row_min;
         int row_max = display->dirty_row_max;
@@ -3405,6 +3726,26 @@ bool display_capture_screen(display_t *display, const char *filename)
             display->width, display->height, filename);
     
     return true;
+}
+
+/*
+ * Capture the display as a monitor shows it: the front screen, and when it
+ * starts below the top of the display the screens behind it above it, in
+ * the pixels of a hires interlaced screen (display_set_stack()).  A front
+ * screen shown alone is captured as display_capture_screen() does.
+ */
+bool display_capture_view(const char *filename)
+{
+    display_t *display = g_active_display;
+
+    if (!display || !filename)
+        return false;
+    display_sync_from_amiga(display);
+    if (!display_stack_render(display))
+        return display_capture_screen(display, filename);
+    return display_write_png_file(filename, display->cw, display->ch,
+                                  (const uint8_t *)display->cbuf, display->cbuf,
+                                  display->palette);
 }
 
 /*

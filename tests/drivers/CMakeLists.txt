@@ -110,6 +110,11 @@ if(BUILD_GTESTS AND GTEST_FOUND)
             TIMEOUT 180)
     endif()
     
+    # ScreenStack - a short screen in front of the Workbench (screen stacking)
+    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/screenstack_gtest.cpp)
+        add_gtest_driver(screenstack_gtest)
+    endif()
+
     # CustomPointer - custom pointer test (GTest version)
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/custompointer_gtest.cpp)
         add_gtest_driver(custompointer_gtest)

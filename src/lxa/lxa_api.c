@@ -1609,6 +1609,13 @@ bool lxa_capture_screen(const char *filename)
     return display_capture_screen(disp, filename);
 }
 
+bool lxa_capture_view(const char *filename)
+{
+    if (!g_api_initialized) return false;
+    if (s_display_dirty) lxa_flush_display();
+    return display_capture_view(filename);
+}
+
 bool lxa_capture_window(int window_index, const char *filename)
 {
     if (!g_api_initialized || !filename)

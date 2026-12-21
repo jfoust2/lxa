@@ -675,7 +675,7 @@
   "lib": "intuition",
   "function": "MoveScreen",
   "kind": "partial",
-  "detail": "partial: screen position changes, display does not (Phase 256)",
+  "detail": "partial: screens taller than the display (autoscroll) not checked against 3.1 (Phase 256)",
   "file": "src/rom/lxa_intuition.c",
   "symbol": "_intuition_MoveScreen"
  },
@@ -771,7 +771,7 @@
   "lib": "intuition",
   "function": "ScreenPosition",
   "kind": "partial",
-  "detail": "partial: SPOS_MAKEVISIBLE ignored, display not updated (Phase 256)",
+  "detail": "partial: SPOS_MAKEVISIBLE ignored (Phase 256)",
   "file": "src/rom/lxa_intuition.c",
   "symbol": "_intuition_ScreenPosition"
  },

@@ -88,6 +88,7 @@ set(SAMPLES_LIST
     "intuition|propgadget|PropGadget"
     "intuition|gadgetdisabled|GadgetDisabled"
     "intuition|setwindowtitles|SetWindowTitles"
+    "intuition|screenstack|ScreenStack"
     "devices|simpletimer|SimpleTimer"
     "devices|askkeymap|AskKeymap"
     "utility|tag1|Tag1"

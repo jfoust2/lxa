@@ -1,0 +1,57 @@
+wb 0,0 -> top=0 left=0 vp=0,0
+  move 0,-200 -> top=0 left=0 vp=0,0
+  move 0,50 -> top=50 left=0 vp=0,50
+  move 0,30 -> top=80 left=0 vp=0,80
+  move 0,1000 -> top=1080 left=0 vp=0,1080
+  move 0,-1000 -> top=80 left=0 vp=0,80
+  move 0,5 -> top=85 left=0 vp=0,85
+  move 0,-3 -> top=82 left=0 vp=0,82
+  move 40,0 -> top=82 left=0 vp=0,82
+  abs 0,120 -> top=120 left=0 vp=0,120
+  abs 0,900 -> top=900 left=0 vp=0,900
+  abs 0,-50 -> top=0 left=0 vp=0,0
+  rel 0,70 -> top=70 left=0 vp=0,70
+hires200 0,0 -> top=0 left=0 vp=0,0
+  move 0,-200 -> top=0 left=0 vp=0,0
+  move 0,50 -> top=50 left=0 vp=0,50
+  move 0,30 -> top=80 left=0 vp=0,80
+  move 0,1000 -> top=1080 left=0 vp=0,1080
+  move 0,-1000 -> top=80 left=0 vp=0,80
+  move 0,5 -> top=85 left=0 vp=0,85
+  move 0,-3 -> top=82 left=0 vp=0,82
+  move 40,0 -> top=82 left=0 vp=0,82
+  abs 0,120 -> top=120 left=0 vp=0,120
+  abs 0,900 -> top=900 left=0 vp=0,900
+  abs 0,-50 -> top=0 left=0 vp=0,0
+  rel 0,70 -> top=70 left=0 vp=0,70
+lace400 0,0 -> top=0 left=0 vp=0,0
+  move 0,-200 -> top=0 left=0 vp=0,0
+  move 0,50 -> top=50 left=0 vp=0,50
+  move 0,30 -> top=80 left=0 vp=0,80
+  move 0,1000 -> top=1080 left=0 vp=0,1080
+  move 0,-1000 -> top=80 left=0 vp=0,80
+  move 0,5 -> top=85 left=0 vp=0,85
+  move 0,-3 -> top=82 left=0 vp=0,82
+  move 40,0 -> top=82 left=0 vp=0,82
+  abs 0,120 -> top=120 left=0 vp=0,120
+  abs 0,900 -> top=900 left=0 vp=0,900
+  abs 0,-50 -> top=0 left=0 vp=0,0
+  rel 0,70 -> top=70 left=0 vp=0,70
+lores60 0,0 -> top=150 left=0 vp=0,150
+  move 0,-200 -> top=0 left=0 vp=0,0
+  move 0,50 -> top=50 left=0 vp=0,50
+  move 0,30 -> top=80 left=0 vp=0,80
+  move 0,1000 -> top=1080 left=0 vp=0,1080
+  move 0,-1000 -> top=80 left=0 vp=0,80
+  move 0,5 -> top=85 left=0 vp=0,85
+  move 0,-3 -> top=82 left=0 vp=0,82
+  move 40,0 -> top=82 left=0 vp=0,82
+  abs 0,120 -> top=120 left=0 vp=0,120
+  abs 0,900 -> top=900 left=0 vp=0,900
+  abs 0,-50 -> top=0 left=0 vp=0,0
+  rel 0,70 -> top=70 left=0 vp=0,70
+opened at 300 0,0 -> top=255 left=0 vp=0,255
+hires opened at 300 0,0 -> top=255 left=0 vp=0,255
+lace opened at 600 0,0 -> top=511 left=0 vp=0,511
+opened at 256 0,0 -> top=255 left=0 vp=0,255
+opened at -40 0,0 -> top=-40 left=0 vp=0,-40

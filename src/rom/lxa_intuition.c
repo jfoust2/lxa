@@ -5326,6 +5326,12 @@ static VOID _intuition_process_input_events(struct IntuitionBase *IntuitionBase,
 
         screen = _intuition_resolve_input_screen(IntuitionBase, &current_event, mouseX, mouseY);
         _intuition_update_input_snapshot(IntuitionBase, mouseX, mouseY);
+        /* windows, gadgets and menus work in the coordinates of the screen */
+        if (screen)
+        {
+            mouseX -= screen->LeftEdge;
+            mouseY -= screen->TopEdge;
+        }
         window = _intuition_resolve_input_window(IntuitionBase, screen, mouseX, mouseY);
 
         switch (current_event.ie_Class)
@@ -5487,11 +5493,23 @@ struct Screen * _intuition_OpenScreen_lvo ( register struct IntuitionBase * Intu
     return screen;
 }
 
-/* The host shows (and captures) the front screen */
+/* The host shows (and captures) the front screen; it also learns the order
+ * and place of every screen, so that it can show the screens behind above
+ * one that does not start at the top of the display, as a monitor does */
 static void _intuition_host_show_front(struct IntuitionBase *IntuitionBase, BOOL raise)
 {
+    struct Screen *s;
+    ULONG count = 0, index = 0;
+
     if (IntuitionBase->FirstScreen)
         emucall2(EMU_CALL_INT_FRONT_SCREEN, (ULONG)IntuitionBase->FirstScreen->ExtData, raise);
+    for (s = IntuitionBase->FirstScreen; s; s = s->NextScreen)
+        if (s->ExtData)
+            count++;
+    for (s = IntuitionBase->FirstScreen; s; s = s->NextScreen)
+        if (s->ExtData)
+            emucall3(EMU_CALL_INT_SCREEN_STACK, (count << 16) | index++, (ULONG)s->ExtData,
+                     ((ULONG)(UWORD)s->TopEdge << 16) | (UWORD)s->LeftEdge);
 }
 
 LONG _intuition_CloseScreen ( register struct IntuitionBase * IntuitionBase __asm("a6"),
@@ -9115,6 +9133,22 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
         screen = NULL;
         if (IntuitionBase)
         {
+            /* a stacked display knows the screen under the pointer (the
+             * screen the button went down on while it is held), and gives
+             * the position in that screen's coordinates */
+            ULONG handle = emucall0(EMU_CALL_INT_GET_EVENT_SCREEN);
+            struct Screen *s;
+
+            if (handle)
+                for (s = IntuitionBase->FirstScreen; s; s = s->NextScreen)
+                    if ((ULONG)s->ExtData == handle)
+                    {
+                        screen = s;
+                        break;
+                    }
+        }
+        if (!screen && IntuitionBase)
+        {
             struct Screen *s;
             for (s = IntuitionBase->FirstScreen; s; s = s->NextScreen)
             {
@@ -9148,6 +9182,11 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
          * current mouse position, and the timestamp (Cluster2 polls
          * Screen->MouseX/Y to find the toolbar button it is released on) */
         _intuition_update_input_snapshot(IntuitionBase, mouseX, mouseY);
+
+        /* the pointer position is the display's; windows, gadgets and
+         * menus work in the coordinates of the screen under it */
+        mouseX -= screen->LeftEdge;
+        mouseY -= screen->TopEdge;
         
         /* Find the window at the mouse position */
         window = _find_window_at_pos(screen, mouseX, mouseY);
@@ -10096,18 +10135,22 @@ VOID _intuition_MoveScreen ( register struct IntuitionBase * IntuitionBase __asm
                                                         register WORD dx __asm("d0"),
                                                         register WORD dy __asm("d1"))
 {
-    LXA_UNIMPLEMENTED("intuition", "MoveScreen", "partial: screen position changes, display does not (Phase 256)");
+    LXA_UNIMPLEMENTED("intuition", "MoveScreen", "partial: screens taller than the display (autoscroll) not checked against 3.1 (Phase 256)");
 
     DPRINTF (LOG_DEBUG, "_intuition: MoveScreen() screen=0x%08lx dx=%d dy=%d\n", (ULONG)screen, dx, dy);
     
     if (!screen) return;
     
-    /* AmigaOS 3.1 reference: screens move vertically; a horizontal delta
-     * leaves LeftEdge unchanged (no autoscroll/overscan model yet). */
+    /* AmigaOS 3.1 reference: screens move vertically, never above the top
+     * of the display and without a limit below it; a horizontal delta
+     * leaves LeftEdge unchanged; the ViewPort follows (probe
+     * intuition/movescreen: VideoScape 3D moves the Workbench by -200) */
     (void)dx;
-    screen->TopEdge += dy;
-    
-    /* TODO: Update display hardware/host window if applicable */
+    screen->TopEdge = (WORD)(screen->TopEdge + dy) < 0 ? 0 : screen->TopEdge + dy;
+    screen->ViewPort.DyOffset = screen->TopEdge;
+
+    /* the host shows the screen at its new place */
+    _intuition_host_show_front(IntuitionBase, FALSE);
 }
 
 static VOID _intuition_move_window_impl(struct IntuitionBase *IntuitionBase, struct Window *window,
@@ -10741,6 +10784,14 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
             screen->Flags |= LXA_SCREEN_RTG_HIDDEN;
         }
     }
+    else if (screen->TopEdge > ((screen->ViewPort.Modes & LACE) ? 511 : 255))
+    {
+        /* a screen opened below the display starts on its last line
+         * (AmigaOS 3.1, probe intuition/movescreen) */
+        screen->TopEdge = (screen->ViewPort.Modes & LACE) ? 511 : 255;
+    }
+    /* the ViewPort follows TopEdge (MoveScreen() too) */
+    screen->ViewPort.DyOffset = screen->TopEdge;
     screen->WBorLeft = 4;
     screen->WBorRight = 4;
     screen->WBorBottom = 2;
@@ -10821,6 +10872,7 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
     IntuitionBase->FirstScreen = screen;
     if (!(screen->ViewPort.Modes & VP_HIDE))
         _intuition_rtg_show_front(IntuitionBase, screen);
+    _intuition_host_show_front(IntuitionBase, FALSE);
     /* ... and its ViewPort into Intuition's View (ViewAddress()): newest
      * screen first, the order does not follow depth arrangement (AmigaOS
      * 3.1, probe intuition/viewaddress; Fish EOMS reads ViewPort->ColorMap) */
@@ -17807,7 +17859,7 @@ VOID _intuition_ScreenPosition ( register struct IntuitionBase * IntuitionBase _
                                                         register LONG x2 __asm("d3"),
                                                         register LONG y2 __asm("d4"))
 {
-    LXA_UNIMPLEMENTED("intuition", "ScreenPosition", "partial: SPOS_MAKEVISIBLE ignored, display not updated (Phase 256)");
+    LXA_UNIMPLEMENTED("intuition", "ScreenPosition", "partial: SPOS_MAKEVISIBLE ignored (Phase 256)");
 
     /* GCC m68k move.w fix: sign-extend d-register LONG coordinate params */
     x1 = (LONG)(WORD)x1;
@@ -17825,17 +17877,19 @@ VOID _intuition_ScreenPosition ( register struct IntuitionBase * IntuitionBase _
     if (flags & SPOS_ABSOLUTE)
     {
         /* x1, y1 are new coordinates */
-        screen->TopEdge = y1;
+        screen->TopEdge = y1 < 0 ? 0 : y1;
     }
     else /* SPOS_RELATIVE (default) */
     {
         /* x1, y1 are deltas */
-        screen->TopEdge += y1;
+        screen->TopEdge = screen->TopEdge + y1 < 0 ? 0 : screen->TopEdge + y1;
     }
+    /* never above the top of the display (probe intuition/movescreen) */
+    screen->ViewPort.DyOffset = screen->TopEdge;
 
-    
+
     /* TODO: SPOS_MAKEVISIBLE logic */
-    /* TODO: Update display */
+    _intuition_host_show_front(IntuitionBase, FALSE);
 }
 
 VOID _intuition_ScrollWindowRaster ( register struct IntuitionBase * IntuitionBase __asm("a6"),

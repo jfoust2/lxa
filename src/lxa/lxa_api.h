@@ -857,6 +857,13 @@ void lxa_clear_text_hook(void);
 bool lxa_capture_screen(const char *filename);
 
 /*
+ * Capture the display as a monitor shows it: a front screen that starts
+ * below the top of the display with the screens behind it above it, in the
+ * pixels of a hires interlaced screen.  Otherwise as lxa_capture_screen().
+ */
+bool lxa_capture_view(const char *filename);
+
+/*
  * Capture a tracked rootless window to a file.
  *
  * @param window_index  Window index (0-based)

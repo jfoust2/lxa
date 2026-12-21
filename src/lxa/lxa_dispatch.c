@@ -2744,6 +2744,25 @@ int op_illg(int level)
             break;
         }
 
+        case EMU_CALL_INT_GET_EVENT_SCREEN:
+        {
+            m68k_set_reg(M68K_REG_D0, g_last_event.screen ? display_handle_of(g_last_event.screen) : 0);
+            break;
+        }
+
+        case EMU_CALL_INT_SCREEN_STACK:
+        {
+            /* d1: (count << 16) | index, d2: display_handle, d3: (TopEdge << 16) | LeftEdge */
+            uint32_t d1 = m68k_get_reg(NULL, M68K_REG_D1);
+            uint32_t d3 = m68k_get_reg(NULL, M68K_REG_D3);
+            display_t *disp = (display_t *)display_handle_ptr(m68k_get_reg(NULL, M68K_REG_D2));
+
+            if (disp)
+                display_set_stack((int)(d1 >> 16), (int)(d1 & 0xFFFF), disp,
+                                  (int16_t)(d3 >> 16), (int16_t)(d3 & 0xFFFF));
+            break;
+        }
+
         case EMU_CALL_INT_GET_EVENT_WIN:
         {
             /* Returns display handle for window that received the event */

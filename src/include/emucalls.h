@@ -169,6 +169,7 @@
 #define EMU_CALL_INT_CLOSE_SCREEN  3001  /* CloseScreen: (display_handle) -> success */
 #define EMU_CALL_INT_REFRESH_SCREEN 3002 /* RefreshScreen: (display_handle, planes_ptr, bpr, depth) */
 #define EMU_CALL_INT_FRONT_SCREEN  3004  /* The front screen changed: (display_handle, raise host window) */
+#define EMU_CALL_INT_SCREEN_STACK  3005  /* Screen order and place: ((count << 16) | index from the front, display_handle, (TopEdge << 16) | LeftEdge) */
 #define EMU_CALL_INT_SET_SCREEN_BITMAP 3003 /* SetScreenBitmap: (display_handle, planes_ptr, bpr_depth) */
 
 /* Input Handling (Phase 14) */
@@ -177,6 +178,7 @@
 #define EMU_CALL_INT_GET_MOUSE_BTN 3012  /* Get mouse button state: () -> button_code (IECODE_LBUTTON, etc) */
 #define EMU_CALL_INT_GET_KEY       3013  /* Get key event: () -> rawkey | (qualifier << 16) */
 #define EMU_CALL_INT_GET_EVENT_WIN 3014  /* Get window for last event: () -> window_id (display_handle) */
+#define EMU_CALL_INT_GET_EVENT_SCREEN 3015 /* Screen under the pointer of a stacked display: () -> display_handle or 0 */
 
 /* Rootless Windowing (Phase 15) */
 #define EMU_CALL_INT_OPEN_WINDOW   3020  /* Open window: (screen_handle, x, y, w, h, title_ptr) -> window_handle */

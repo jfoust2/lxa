@@ -205,6 +205,7 @@ class Lxa:
             "lxa_clear_output": (None, []),
             "lxa_dump_tree_json": (ctypes.c_int, [ctypes.c_char_p]),
             "lxa_capture_screen_indexed": (ctypes.c_bool, [ctypes.c_char_p]),
+            "lxa_capture_view": (ctypes.c_bool, [ctypes.c_char_p]),
             "lxa_capture_window_indexed": (ctypes.c_bool, [ctypes.c_int, ctypes.c_char_p]),
             "lxa_text_log_start": (None, []),
             "lxa_text_log_stop": (None, []),
@@ -412,6 +413,11 @@ class Lxa:
               else self.lib.lxa_capture_window_indexed(window, path.encode()))
         if not ok:
             raise RuntimeError("indexed capture failed")
+
+    def capture_view(self, path):
+        """PNG of the display as a monitor shows it (stacked screens)."""
+        if not self.lib.lxa_capture_view(path.encode()):
+            raise RuntimeError("view capture failed")
 
     def text_start(self):
         self.lib.lxa_text_log_start()
