@@ -13,6 +13,7 @@
 
 #include "lxa_test.h"
 
+#include <chrono>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -216,6 +217,29 @@ TEST_F(RealtimeClockTest, RealtimeClockIsOptIn)
     }
     EXPECT_EQ(checks, 4) << out;
     EXPECT_TRUE(rc == 0 || rc == 10) << out;
+}
+
+/* A host stepping liblxa one frame at a time (pylxa, an interactive
+ * launcher) must see Amiga time follow the wall clock.  The idle loop
+ * sleeps 1 ms per pass and used to run until a whole frame's worth of
+ * cycles had gone by, so after the first busy frames each lxa_run_frames(1)
+ * took seconds and a 2 s Wait needed minutes. */
+TEST_F(RealtimeClockTest, OneFrameStepsKeepPace)
+{
+    ASSERT_EQ(lxa_load_program("SYS:C/Wait", "2"), 0);
+    auto t0 = std::chrono::steady_clock::now();
+    int frames = 0;
+    while (lxa_is_running() && frames < 500) {
+        RunFrames(1);
+        frames++;
+        if (std::chrono::steady_clock::now() - t0 > std::chrono::seconds(30))
+            break;
+    }
+    double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    EXPECT_FALSE(lxa_is_running()) << "Wait 2 still running after " << frames
+                                   << " one-frame steps, " << secs << " s";
+    /* 2 s at 50 Hz is 100 VBlanks; allow load to make frames late */
+    EXPECT_LT(frames, 300) << secs << " s";
 }
 
 int main(int argc, char **argv) {

@@ -6,6 +6,7 @@
 
 #include <sys/time.h>
 #include <unistd.h>
+#include <signal.h>
 
 #include "lxa_vclock.h"
 #include "m68k.h"
@@ -177,7 +178,17 @@ void vclock_idle(bool system_idle)
 {
     if (!s_deterministic)
     {
+        extern volatile sig_atomic_t g_pending_irq;
+
         usleep(1000);   /* 1ms - avoid busy-waiting */
+        /* An idle pass costs few cycles, so a slice of a whole frame (liblxa
+         * runs those) would sleep for seconds: hand the VBlank that came
+         * due meanwhile to the caller at once. */
+#ifdef _WIN32
+        lxa_win32_poll_alarm();
+#endif
+        if ((g_pending_irq & (1 << 3)) && s_in_execute)
+            vclock_end_timeslice();
         return;
     }
 
