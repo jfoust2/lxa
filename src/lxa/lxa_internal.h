@@ -245,6 +245,7 @@
 #define ERROR_LOCK_COLLISION     241
 #define ERROR_LOCK_TIMEOUT       242
 #define ERROR_BUFFER_OVERFLOW    303
+#define ERROR_NOT_IMPLEMENTED    236
 
 #define DVP_DVP_PORT     0
 #define DVP_DVP_LOCK     4

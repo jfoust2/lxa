@@ -616,6 +616,11 @@ int lxa_closedir(lxa_dir_t *d)
 
 /* ------------------------------------------------------------------ files */
 
+/* Files opened here, by CRT descriptor: renaming a directory needs them
+ * (lxa_w32_rename) */
+#define OPEN_TRACK 1024
+static struct { HANDLE h; int flags; } g_open_track[OPEN_TRACK];
+
 int lxa_w32_open(const char *path, int flags, ...)
 {
     wchar_t w[WPATH];
@@ -660,6 +665,11 @@ int lxa_w32_open(const char *path, int flags, ...)
     fd = _open_osfhandle((intptr_t)h, (flags & (O_APPEND | O_RDONLY | O_WRONLY | O_RDWR)) | _O_BINARY | _O_NOINHERIT);
     if (fd < 0)
         CloseHandle(h);
+    else if (fd < OPEN_TRACK)
+    {
+        g_open_track[fd].h = h;
+        g_open_track[fd].flags = flags & (O_APPEND | O_RDONLY | O_WRONLY | O_RDWR);
+    }
     return fd;
 }
 
@@ -750,12 +760,124 @@ int lxa_w32_unlink(const char *path)
     return fail(e);
 }
 
+/* the normalized path of an open handle, without the \\?\ prefix */
+static bool handle_wpath(HANDLE h, wchar_t *out)
+{
+    DWORD l = GetFinalPathNameByHandleW(h, out, WPATH, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    if (!l || l >= WPATH)
+        return false;
+    if (!wcsncmp(out, L"\\\\?\\UNC\\", 8))
+        memmove(out + 2, out + 8, (wcslen(out + 8) + 1) * sizeof(wchar_t));
+    else if (!wcsncmp(out, L"\\\\?\\", 4))
+        memmove(out, out + 4, (wcslen(out + 4) + 1) * sizeof(wchar_t));
+    return true;
+}
+
+/*
+ * NTFS refuses to rename a directory while a file inside it is open, even
+ * with FILE_SHARE_DELETE; AmigaOS 3.1 allows it and the open file stays
+ * usable (test dos/rename_open).  Close lxa's own files under the
+ * directory, rename it, and reopen them at the new place on the same
+ * descriptor and position.
+ */
+static int rename_dir_with_open_files(const wchar_t *a, const wchar_t *b)
+{
+    static struct { int fd; int flags; int64_t pos; size_t rest; wchar_t path[WPATH]; } moved[32];
+    wchar_t dir[WPATH], dest[WPATH];
+    int n = 0, ok;
+    size_t dl;
+    DWORD e;
+    HANDLE h;
+
+    h = CreateFileW(a, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                    OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (h == INVALID_HANDLE_VALUE)
+        return 0;
+    ok = handle_wpath(h, dir);
+    CloseHandle(h);
+    if (!ok || !GetFullPathNameW(b, WPATH, dest, NULL))
+        return 0;
+    dl = wcslen(dir);
+
+    for (int fd = 0; fd < OPEN_TRACK && n < 32; fd++)
+    {
+        h = g_open_track[fd].h;
+        if (!h || (HANDLE)_get_osfhandle(fd) != h || !handle_wpath(h, moved[n].path))
+            continue;
+        if (_wcsnicmp(moved[n].path, dir, dl) || moved[n].path[dl] != L'\\')
+            continue;
+        moved[n].fd = fd;
+        moved[n].flags = g_open_track[fd].flags;
+        moved[n].pos = _lseeki64(fd, 0, SEEK_CUR);
+        moved[n].rest = dl;
+        n++;
+    }
+    if (!n)
+        return 0;
+    for (int i = 0; i < n; i++)
+    {
+        g_open_track[moved[i].fd].h = NULL;
+        _close(moved[i].fd);
+    }
+
+    ok = MoveFileExW(a, b, 0);
+    e = GetLastError();
+
+    for (int i = 0; i < n; i++)
+    {
+        wchar_t p[WPATH];
+        int f = moved[i].flags, nfd;
+        DWORD access = (f & O_ACCMODE) == O_WRONLY ? GENERIC_WRITE
+                     : (f & O_ACCMODE) == O_RDWR ? GENERIC_READ | GENERIC_WRITE : GENERIC_READ;
+
+        if (ok)
+            swprintf(p, WPATH, L"%ls%ls", dest, moved[i].path + moved[i].rest);
+        else
+            wcscpy(p, moved[i].path);
+        h = CreateFileW(p, access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h == INVALID_HANDLE_VALUE)
+            continue;                   /* the descriptor stays closed */
+        nfd = _open_osfhandle((intptr_t)h, f | _O_BINARY | _O_NOINHERIT);
+        if (nfd < 0)
+        {
+            CloseHandle(h);
+            continue;
+        }
+        if (nfd != moved[i].fd)
+        {
+            _dup2(nfd, moved[i].fd);
+            _close(nfd);
+        }
+        g_open_track[moved[i].fd].h = (HANDLE)_get_osfhandle(moved[i].fd);
+        g_open_track[moved[i].fd].flags = f;
+        _lseeki64(moved[i].fd, moved[i].pos, SEEK_SET);
+    }
+    if (!ok)
+    {
+        fail(e);
+        return -1;
+    }
+    return 1;
+}
+
 int lxa_w32_rename(const char *from, const char *to)
 {
     wchar_t a[WPATH], b[WPATH];
+    DWORD attr, e;
     if (!to_wide(from, a) || !to_wide(to, b))
         return -1;
-    return MoveFileExW(a, b, MOVEFILE_REPLACE_EXISTING) ? 0 : fail_last();
+    if (MoveFileExW(a, b, MOVEFILE_REPLACE_EXISTING))
+        return 0;
+    e = GetLastError();
+    attr = GetFileAttributesW(a);
+    if (e == ERROR_ACCESS_DENIED && attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY))
+    {
+        int r = rename_dir_with_open_files(a, b);
+        if (r)
+            return r > 0 ? 0 : -1;
+    }
+    return fail(e);
 }
 
 int lxa_w32_chmod(const char *path, int mode)
@@ -1018,7 +1140,17 @@ int lxa_w32_fcntl(int fd, int cmd, ...)
     va_end(ap);
     for (int n = min; n < 8192; n++)
         if (_get_osfhandle(n) == -1)
-            return _dup2(fd, n) == 0 ? n : -1;
+        {
+            if (_dup2(fd, n) != 0)
+                return -1;
+            if (fd >= 0 && fd < OPEN_TRACK && n < OPEN_TRACK &&
+                g_open_track[fd].h && (HANDLE)_get_osfhandle(fd) == g_open_track[fd].h)
+            {
+                g_open_track[n].h = (HANDLE)_get_osfhandle(n);
+                g_open_track[n].flags = g_open_track[fd].flags;
+            }
+            return n;
+        }
     errno = EMFILE;
     return -1;
 }

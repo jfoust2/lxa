@@ -7,6 +7,11 @@
 
 #include "lxa_test.h"
 
+#include <filesystem>
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 using namespace lxa::testing;
 
 class DosTest : public LxaTest {
@@ -133,6 +138,25 @@ TEST_F(DosTest, FileIOAdvanced) {
 }
 
 TEST_F(DosTest, SoftLink) {
+    // Soft links are host symbolic links.  Windows creates them only with
+    // Developer Mode or admin rights; without them MakeLink(LINK_SOFT) fails
+    // with ERROR_NOT_IMPLEMENTED, like a 3.1 handler without soft links.
+    if (!ram_dir_path.empty()) {
+        std::error_code ec;
+        std::filesystem::path dir(ram_dir_path), link = dir / "symlink_probe.lnk";
+#ifdef _WIN32
+        // MinGW's std::filesystem has no create_symlink
+        if (!CreateSymbolicLinkW(link.wstring().c_str(), (dir / "symlink_probe.target").wstring().c_str(),
+                                 0x2 /* SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE */))
+            GTEST_SKIP() << "host cannot create symbolic links (Windows error " << GetLastError()
+                         << "; Developer Mode allows them)";
+#else
+        std::filesystem::create_symlink(dir / "symlink_probe.target", link, ec);
+        if (ec)
+            GTEST_SKIP() << "host cannot create symbolic links: " << ec.message();
+#endif
+        std::filesystem::remove(link, ec);
+    }
     RunDosTest("SoftLink");
 }
 

@@ -19,7 +19,17 @@ protected:
      * Helper to run a command test binary and check for PASS/FAIL
      */
     void RunCommandTest(const char* name, int timeout_ms = 5000) {
+        // The programs create and delete files in their current directory
+        // (their own), and the ref_expected_outputs shards run the same
+        // programs in parallel: run a private copy in this test's RAM:.
         std::string path = "SYS:Tests/Commands/" + std::string(name);
+        const char *samples = FindSamplesPath();
+        if (samples && !ram_dir_path.empty()) {
+            std::string cmd = "mkdir -p '" + ram_dir_path + "/Tests/Commands' && cp '" + std::string(samples) +
+                              "/Tests/Commands/" + name + "' '" + ram_dir_path + "/Tests/Commands/'";
+            ASSERT_EQ(system(cmd.c_str()), 0) << cmd;
+            path = "RAM:Tests/Commands/" + std::string(name);
+        }
         int result = RunProgram(path.c_str(), "", timeout_ms);
         
         std::string output = GetOutput();

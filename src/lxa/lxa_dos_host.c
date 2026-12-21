@@ -3626,7 +3626,13 @@ int _dos_makelink(uint32_t name68k, uint32_t dest_param, int32_t soft, uint32_t 
 
     if (result != 0)
     {
-        m68k_write_memory_32(err68k, errno2Amiga());
+        /* A host filesystem without soft links (FAT, or Windows without
+         * Developer Mode or admin rights) is a handler that does not
+         * implement them, as 3.1's ram-handler answers. */
+        if (soft == LINK_SOFT && (errno == EPERM || errno == ENOTSUP))
+            m68k_write_memory_32(err68k, ERROR_NOT_IMPLEMENTED);
+        else
+            m68k_write_memory_32(err68k, errno2Amiga());
         return 0;
     }
 
