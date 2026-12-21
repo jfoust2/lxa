@@ -6586,6 +6586,9 @@ void lxa_dos_fh_set_port(struct FileHandle *fh);
 /*
  * AmigaOS 3.1 leaves a1 = the IORequest after these calls, and d1 = 0
  * after OpenDevice()/CloseDevice() (tests/probes/exec/scratchregs.c).
+ * WaitIO() replaces the low byte of the caller's d1: the reply port's
+ * signal bit when the request was already replied, 0 when it had to
+ * sleep; DoIO() likewise after waiting (measured on 3.1).
  * 1.x programs rely on it (Fred Fish settime: CloseDevice(a1) right after
  * DoIO(a1)) - the C implementations clobber both.
  */
@@ -6611,8 +6614,16 @@ asm(
 "        rts                                         \n"
 "__exec_DoIO_regs:                                   \n"
 "        move.l  a1,-(sp)                            \n"
+"        move.l  d1,-(sp)                            \n"
 "        jsr     __exec_DoIO                         \n"
+"        move.l  4(sp),a1                            \n"
+"        btst    #0,30(a1)                           | IOF_QUICK: done in BeginIO \n"
+"        bne.s   1f                                  \n"
+"        move.l  (sp),d1                             \n"
+"        clr.b   d1                                  | WaitIO() slept \n"
+"1:      addq.l  #4,sp                               \n"
 "        move.l  (sp)+,a1                            \n"
+"        tst.l   d0                                  | flags of the result (exec/retflags) \n"
 "        rts                                         \n"
 "__exec_SendIO_regs:                                 \n"
 "        move.l  a1,-(sp)                            \n"
@@ -6621,9 +6632,19 @@ asm(
 "        move.l  20(a1),d1                           | io_Device, not the request \n"
 "        rts                                         \n"
 "__exec_WaitIO_regs:                                 \n"
-"        move.l  a1,-(sp)                            \n"
+"        move.l  d1,-(sp)                            \n"
+"        btst    #0,30(a1)                           | IOF_QUICK \n"
+"        bne.s   2f                                  \n"
+"        clr.b   3(sp)                               | it sleeps: low byte 0 \n"
+"        cmp.b   #7,8(a1)                            | NT_REPLYMSG already? \n"
+"        bne.s   2f                                  \n"
+"        move.l  14(a1),a0                           | mn_ReplyPort \n"
+"        move.b  15(a0),3(sp)                        | its mp_SigBit \n"
+"2:      move.l  a1,-(sp)                            \n"
 "        jsr     __exec_WaitIO                       \n"
 "        move.l  (sp)+,a1                            \n"
+"        move.l  (sp)+,d1                            \n"
+"        tst.l   d0                                  | flags of the result (exec/retflags) \n"
 "        rts                                         \n"
 );
 

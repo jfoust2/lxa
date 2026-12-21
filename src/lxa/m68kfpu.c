@@ -1271,6 +1271,10 @@ static void fbcc32(void)
 
 void m68040_fpu_op0()
 {
+	/* lxa: moves into the control registers leave the FPU in its reset
+	   (null) state: on the AmigaOS 3.1 reference FSAVE still saves a null
+	   frame after libnix's startup has set FPCR (probe exec/fpu) */
+	int was_reset = m68ki_cpu.fpu_just_reset;
 	m68ki_cpu.fpu_just_reset = 0;
 
 	switch ((REG_IR >> 6) & 0x3)
@@ -1296,6 +1300,8 @@ void m68040_fpu_op0()
 				case 0x4:	// FMOVEM ea, FPCR
 				case 0x5:	// FMOVEM FPCR, ea
 				{
+					if (((w2 >> 13) & 0x7) == 0x4)
+						m68ki_cpu.fpu_just_reset = was_reset;
 					fmove_fpcr(w2);
 					break;
 				}

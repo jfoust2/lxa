@@ -478,6 +478,7 @@ static int stat_handle(HANDLE h, struct lxa_stat *st)
     st->st_atim = ft_to_ts(i.ftLastAccessTime);
     st->st_mtim = ft_to_ts(i.ftLastWriteTime);
     st->st_ctim = st->st_mtim;
+    st->st_birthtim = ft_to_ts(i.ftCreationTime);
     return 0;
 }
 

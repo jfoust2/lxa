@@ -7,6 +7,7 @@
  * Phase 125: extracted from lxa.c.
  */
 
+#define _GNU_SOURCE    /* statx() */
 #include "lxa_internal.h"
 #include "lxa_hostpath.h"
 #include "lxa_memory.h"
@@ -441,16 +442,25 @@ typedef struct {
     bool done;
     int lock;
     uint32_t fib;
-    DIR *dir;
+    char **names;       /* the directory, read when the scan starts */
+    int count, pos;
     uint32_t age;
 } exscan_t;
 static exscan_t g_exscans[MAX_EXSCANS];
 static uint32_t g_exscan_age;
 
+static void exscan_free_names(exscan_t *x)
+{
+    for (int i = 0; i < x->count; i++)
+        free(x->names[i]);
+    free(x->names);
+    x->names = NULL;
+    x->count = x->pos = 0;
+}
+
 static void exscan_close(exscan_t *x)
 {
-    if (x->dir)
-        closedir(x->dir);
+    exscan_free_names(x);
     memset(x, 0, sizeof(*x));
 }
 
@@ -486,6 +496,106 @@ static exscan_t *exscan_find(int lock, uint32_t fib)
     return fresh;
 }
 
+static bool is_uae_sidecar(const char *dir, const char *name);
+
+/* creation time of a host file (Linux without statx btime: change time) */
+static struct timespec host_birth_time(const char *path)
+{
+    struct timespec ts = { 0, 0 };
+#if defined(_WIN32)
+    struct stat st;
+    if (stat(path, &st) == 0)
+        ts = st.st_birthtim;
+#elif defined(__APPLE__)
+    struct stat st;
+    if (stat(path, &st) == 0)
+        ts = st.st_birthtimespec;
+#else
+#if defined(STATX_BTIME)
+    struct statx sx;
+    if (statx(AT_FDCWD, path, 0, STATX_BTIME, &sx) == 0 && (sx.stx_mask & STATX_BTIME)) {
+        ts.tv_sec = sx.stx_btime.tv_sec;
+        ts.tv_nsec = sx.stx_btime.tv_nsec;
+        return ts;
+    }
+#endif
+    struct stat st;
+    if (stat(path, &st) == 0)
+        ts = st.st_ctim;
+#endif
+    return ts;
+}
+
+typedef struct { char *name; struct timespec born; } exscan_sort_t;
+
+/* AmigaOS 3.1's RAM disk lists a directory newest entry first
+ * (probe dos/exall: an ExAll() buffer for three entries gets the last
+ * three files created); equal times go by name */
+static int exscan_newest_first(const void *a, const void *b)
+{
+    const exscan_sort_t *x = a, *y = b;
+    if (x->born.tv_sec != y->born.tv_sec)
+        return x->born.tv_sec < y->born.tv_sec ? 1 : -1;
+    if (x->born.tv_nsec != y->born.tv_nsec)
+        return x->born.tv_nsec < y->born.tv_nsec ? 1 : -1;
+    return strcmp(x->name, y->name);
+}
+
+static bool path_in_ram_disk(const char *path)
+{
+    const char *ram = vfs_get_drive_path("RAM");
+    size_t n = ram ? strlen(ram) : 0;
+    while (n > 1 && ram[n - 1] == '/')
+        n--;
+    return n && strncmp(path, ram, n) == 0 && (path[n] == '/' || path[n] == 0);
+}
+
+/* the entries of the directory at path, in the order ExNext() returns them */
+static void exscan_read(exscan_t *x, const char *path)
+{
+    DIR *dir = opendir(path);
+    struct dirent *de;
+    int cap = 0;
+
+    x->names = NULL;
+    x->count = x->pos = 0;
+    if (!dir)
+        return;
+    while ((de = readdir(dir)) != NULL) {
+        if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0)
+            continue;
+        if (is_uae_sidecar(path, de->d_name))
+            continue;
+        if (x->count == cap) {
+            char **n = realloc(x->names, (cap ? cap * 2 : 32) * sizeof(char *));
+            if (!n)
+                break;
+            x->names = n;
+            cap = cap ? cap * 2 : 32;
+        }
+        x->names[x->count] = strdup(de->d_name);
+        if (x->names[x->count])
+            x->count++;
+    }
+    closedir(dir);
+
+    if (x->count > 1 && path_in_ram_disk(path)) {
+        exscan_sort_t *e = malloc(x->count * sizeof(*e));
+        if (e) {
+            char full[PATH_MAX];
+            for (int i = 0; i < x->count; i++) {
+                e[i].name = x->names[i];
+                snprintf(full, sizeof(full), "%s/%s", path, x->names[i]);
+                e[i].born = host_birth_time(full);
+            }
+            qsort(e, x->count, sizeof(*e), exscan_newest_first);
+            for (int i = 0; i < x->count; i++)
+                x->names[i] = e[i].name;
+            free(e);
+        }
+    }
+}
+
 static exscan_t *exscan_new(int lock, uint32_t fib, const char *path)
 {
     exscan_t *x = NULL;
@@ -503,7 +613,7 @@ static exscan_t *exscan_new(int lock, uint32_t fib, const char *path)
     x->fresh = true;
     x->lock = lock;
     x->fib = fib;
-    x->dir = opendir(path);
+    exscan_read(x, path);
     x->age = ++g_exscan_age;
     return x;
 }
@@ -2815,32 +2925,17 @@ int _dos_exnext(uint32_t lock_id, uint32_t fib68k)
     x->fresh = false;
     if (x->done)
         return 0; /* ERROR_NO_MORE_ENTRIES, until the next Examine() */
-    if (!x->dir) {
-        DPRINTF(LOG_DEBUG, "lxa: _dos_exnext(): opendir failed: %s\n", strerror(errno));
-        return 0;
-    }
-    
-    /* Read next entry, skipping . and .. */
-    struct dirent *de;
-    while ((de = readdir(x->dir)) != NULL) {
-        if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0)
-            continue;
-        if (is_uae_sidecar(lock->linux_path, de->d_name))
-            continue;
-        break;
-    }
-    
-    if (!de) {
+    if (x->pos >= x->count) {
         DPRINTF(LOG_DEBUG, "lxa: _dos_exnext(): no more entries\n");
-        closedir(x->dir);
-        x->dir = NULL;
+        exscan_free_names(x);
         x->done = true;
         return 0; /* ERROR_NO_MORE_ENTRIES */
     }
+    const char *d_name = x->names[x->pos++];
     
     /* Build full path to get stat info */
     char fullpath[PATH_MAX];
-    int n = snprintf(fullpath, sizeof(fullpath), "%s/%s", lock->linux_path, de->d_name);
+    int n = snprintf(fullpath, sizeof(fullpath), "%s/%s", lock->linux_path, d_name);
     if (n >= (int)sizeof(fullpath)) {
         /* Path too long, skip this entry */
         DPRINTF(LOG_DEBUG, "lxa: _dos_exnext(): path too long, skipping\n");
@@ -2867,10 +2962,10 @@ int _dos_exnext(uint32_t lock_id, uint32_t fib68k)
     m68k_write_memory_32(fib68k + FIB_fib_EntryType, type);
     
     /* Write filename (null-terminated C string, NOT BSTR) */
-    int namelen = strlen(de->d_name);
+    int namelen = strlen(d_name);
     if (namelen > 107) namelen = 107;  /* Leave room for null terminator */
     for (int i = 0; i < namelen; i++) {
-        m68k_write_memory_8(fib68k + FIB_fib_FileName + i, de->d_name[i]);
+        m68k_write_memory_8(fib68k + FIB_fib_FileName + i, d_name[i]);
     }
     m68k_write_memory_8(fib68k + FIB_fib_FileName + namelen, 0);  /* Null terminator */
     
@@ -2885,7 +2980,7 @@ int _dos_exnext(uint32_t lock_id, uint32_t fib68k)
     
     _write_owner_info(fib68k, 0);
     
-    DPRINTF(LOG_DEBUG, "lxa: _dos_exnext(): success, name=%s, type=%d\n", de->d_name, type);
+    DPRINTF(LOG_DEBUG, "lxa: _dos_exnext(): success, name=%s, type=%d\n", d_name, type);
     return 1;
 }
 

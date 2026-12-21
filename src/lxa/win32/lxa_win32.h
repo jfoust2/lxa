@@ -67,6 +67,7 @@ struct lxa_stat {
     unsigned int st_nlink;
     int64_t  st_size;
     struct timespec st_atim, st_mtim, st_ctim;
+    struct timespec st_birthtim;    /* creation time */
 };
 int lxa_stat(const char *path, struct lxa_stat *st);
 int lxa_lstat(const char *path, struct lxa_stat *st);
