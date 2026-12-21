@@ -12408,11 +12408,17 @@ VOID _intuition_SetWindowTitles ( register struct IntuitionBase * IntuitionBase 
             emucall2(EMU_CALL_INT_SET_TITLE, handle, (ULONG)windowTitle);
     }
 
-    /* Update screen title if requested */
-    if (screenTitle != (CONST_STRPTR)-1 && window->WScreen) {
-        window->WScreen->Title = (UBYTE *)screenTitle;
-        if (window->WScreen->Flags & SHOWTITLE)
-            _render_screen_title_bar(window->WScreen);
+    /* The screen title belongs to the window (Window->ScreenTitle, NULL
+     * allowed, AmigaOS 3.1 probe intuition/livefields); the screen bar
+     * shows it while the window is active */
+    if (screenTitle != (CONST_STRPTR)-1) {
+        window->ScreenTitle = (UBYTE *)screenTitle;
+        if (window->WScreen && IntuitionBase->ActiveWindow == window) {
+            window->WScreen->Title = screenTitle ? (UBYTE *)screenTitle
+                                                 : window->WScreen->DefaultTitle;
+            if (window->WScreen->Flags & SHOWTITLE)
+                _render_screen_title_bar(window->WScreen);
+        }
     }
 }
 
@@ -12688,15 +12694,30 @@ LONG _intuition_WindowLimits ( register struct IntuitionBase * IntuitionBase __a
             
     if (!window) return FALSE;
 
-    if (widthMin) window->MinWidth = widthMin;
-    if (heightMin) window->MinHeight = heightMin;
-    if (widthMax) window->MaxWidth = widthMax;
-    if (heightMax) window->MaxHeight = heightMax;
+    /* AmigaOS 3.1 (probe intuition/livefields): 0 keeps a limit; each
+     * limit that would exclude the window's current size is ignored, the
+     * others are set, and the result is FALSE if any was ignored */
+    {
+        BOOL ok = TRUE;
 
-    /* Calling SizeWindow with 0,0 will enforce new limits */
-    _intuition_SizeWindow(IntuitionBase, window, 0, 0);
-
-    return TRUE;
+        if (widthMin)
+        {
+            if (widthMin <= window->Width) window->MinWidth = widthMin; else ok = FALSE;
+        }
+        if (heightMin)
+        {
+            if (heightMin <= window->Height) window->MinHeight = heightMin; else ok = FALSE;
+        }
+        if (widthMax)
+        {
+            if (widthMax >= (ULONG)window->Width) window->MaxWidth = widthMax; else ok = FALSE;
+        }
+        if (heightMax)
+        {
+            if (heightMax >= (ULONG)window->Height) window->MaxHeight = heightMax; else ok = FALSE;
+        }
+        return ok;
+    }
 }
 
 struct Preferences  * _intuition_SetPrefs ( register struct IntuitionBase * IntuitionBase __asm("a6"),

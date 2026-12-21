@@ -1,0 +1,13 @@
+-- LoadView(NULL)
+ActiView after LoadView(NULL) = NULL
+WaitTOF returns with no view = TRUE
+ActiView restored = TRUE
+-- AllocRaster / FreeMem
+AllocRaster(320,200) = non-NULL
+in chip memory = TRUE
+word aligned = TRUE
+chip used = 8000
+FreeMem(RASSIZE) gives it all back = TRUE
+AllocMem(RASSIZE) + FreeRaster gives it all back = TRUE
+AllocRaster(17,3) chip used = 16
+FreeRaster(17,3) gives it all back = TRUE

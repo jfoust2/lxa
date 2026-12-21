@@ -6647,13 +6647,16 @@ struct Process * _dos_CreateNewProc ( register struct DosLibrary * __dos_a6 __as
     LONG   userExitData =       GetTagData(NP_ExitData, 0                      , tags);
     struct lxa_dos_exit_cleanup *cleanup = NULL;
 
-    // Enforce minimum stack size
+    /* The child sees the size it asked for (rounded up to 4) in
+     * tc_SPLower/tc_SPUpper and pr_StackSize, as on AmigaOS 3.1 (probe
+     * dos/childproc); lxa still allocates at least MIN_STACK_SIZE, because
+     * its ROM routines may need more than a small request, and keeps the
+     * rest below tc_SPLower. */
+    ULONG requestedStack = (stackSize + 3) & ~3UL;
     if (stackSize < MIN_STACK_SIZE)
-    {
-        DPRINTF (LOG_WARNING, "_dos: CreateNewProc() stack size %lu too small, using minimum %d\n",
-                 stackSize, MIN_STACK_SIZE);
         stackSize = MIN_STACK_SIZE;
-    }
+    if (!requestedStack)
+        requestedStack = stackSize;
 
     if (!initpc)
     {
@@ -6703,7 +6706,9 @@ struct Process * _dos_CreateNewProc ( register struct DosLibrary * __dos_a6 __as
     if (!process)
         return NULL;
 
-    U_prepareProcess (process, initpc, 0, stackSize, args);
+    if (requestedStack < stackSize)
+        process->pr_Task.tc_SPLower = (APTR)((ULONG)process->pr_Task.tc_SPUpper - requestedStack);
+    U_prepareProcess (process, initpc, 0, requestedStack, args);
 
     /* the child finds its segment at pr_SegList[3]; for NP_Entry 3.1 has
        a non-zero entry there too (tests/probes/dos/seglist.c) */
@@ -6983,6 +6988,10 @@ LONG _dos_RunCommand ( register struct DosLibrary * __dos_a6 __asm("a6"),
     injected = in ? lxa_dos_inject_input(in, (CONST_STRPTR)args, len) : FALSE;
     me->pr_Task.tc_SPLower = stack_mem;
     me->pr_Task.tc_SPUpper = stack_mem + stack;
+
+    /* the command starts with IoErr() 0: one that never sets it returns 0
+     * there, not the caller's value (AmigaOS 3.1, probe dos/childproc) */
+    me->pr_Result2 = 0;
 
     /* a0 is the caller's own buffer on 3.1; pr_Arguments keeps the copy */
     result = lxa_dos_rc_call(BADDR(seg) + sizeof(BPTR), stack_mem + stack, req_stack,

@@ -1952,6 +1952,37 @@ void _exec_Deallocate ( register struct ExecBase  *SysBase     __asm("a6"),
     _exec_dump_memh (freeList);
 }
 
+/* MEMF_REVERSE: the top end of the highest free chunk that fits, as on
+ * AmigaOS 3.1 - reverse allocations grow down from the top and stay apart
+ * from normal ones (probe exec/memreverse) */
+static APTR exec_allocate_reverse (struct MemHeader *mh, ULONG size)
+{
+    struct MemChunk *prev = (struct MemChunk *)&mh->mh_First, *mc;
+    struct MemChunk *best = NULL, *best_prev = NULL;
+
+    size = ALIGN (size, 8);
+    if (!size || mh->mh_Free < size)
+        return NULL;
+    for (mc = mh->mh_First; mc; prev = mc, mc = mc->mc_Next)
+    {
+        if (mc->mc_Bytes >= size)
+        {
+            best = mc;
+            best_prev = prev;
+        }
+    }
+    if (!best)
+        return NULL;
+    mh->mh_Free -= size;
+    if (best->mc_Bytes == size)
+    {
+        best_prev->mc_Next = best->mc_Next;
+        return best;
+    }
+    best->mc_Bytes -= size;
+    return (UBYTE *)best + best->mc_Bytes;
+}
+
 static APTR exec_alloc_from_memlist (struct ExecBase *SysBase, ULONG byteSize, ULONG requirements)
 {
     struct MemHeader *mhCur = (struct MemHeader *)SysBase->MemList.lh_Head;
@@ -1961,7 +1992,8 @@ static APTR exec_alloc_from_memlist (struct ExecBase *SysBase, ULONG byteSize, U
     {
         if ((mhCur->mh_Attributes & req) == req && mhCur->mh_Free >= byteSize)
         {
-            APTR mem = Allocate (mhCur, byteSize);
+            APTR mem = (requirements & MEMF_REVERSE) ? exec_allocate_reverse (mhCur, byteSize)
+                                                     : Allocate (mhCur, byteSize);
             if (mem)
                 return mem;
         }

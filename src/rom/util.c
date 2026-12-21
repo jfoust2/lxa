@@ -957,7 +957,8 @@ void U_prepareProcess (struct Process *process, APTR initPC, APTR finalPC, ULONG
     /* the system BCPL global vector (Phase 239) */
     process->pr_GlobVec                 = DOSBase ? DOSBase->dl_GV : NULL;
     process->pr_TaskNum					= 0;
-    process->pr_StackBase				= MKBADDR(process->pr_Task.tc_SPUpper);
+    /* the lower end of the stack, as on AmigaOS 3.1 (probe dos/childproc) */
+    process->pr_StackBase				= MKBADDR(process->pr_Task.tc_SPLower);
     process->pr_Result2				    = 0;
     process->pr_CurrentDir				= 0;
     process->pr_CIS					    = 0;

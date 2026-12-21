@@ -1,0 +1,6 @@
+reverse above normal = TRUE
+second reverse below first = TRUE
+second reverse right below first = TRUE
+normal allocations stay low = TRUE
+chip reverse above chip normal = TRUE
+chip reverse is chip memory = TRUE

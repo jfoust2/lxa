@@ -1,0 +1,39 @@
+-- ModifyIDCMP
+IDCMPFlags at open = 0x00000200
+UserPort at open = non-NULL
+IDCMPFlags after ModifyIDCMP = 0x00000308
+IDCMPFlags after ModifyIDCMP(0) = 0x00000000
+UserPort after ModifyIDCMP(0) = NULL
+IDCMPFlags after ModifyIDCMP(RAWKEY) = 0x00000400
+UserPort again = non-NULL
+-- menus
+MenuStrip at open = NULL
+MenuStrip after SetMenuStrip = TRUE
+MenuStrip after ClearMenuStrip = NULL
+MenuStrip after ResetMenuStrip = TRUE
+-- titles and limits
+Title is the new string = TRUE
+ScreenTitle is the new string = TRUE
+Title unchanged by ~0 = TRUE
+ScreenTitle after NULL = NULL
+WindowLimits = TRUE
+MinWidth = 100
+MinHeight = 40
+MaxWidth = 400
+MaxHeight = 200
+WindowLimits min above size = FALSE
+MinWidth after failed = 100
+MinHeight after failed = 50
+WindowLimits 0 keeps, 120 min = TRUE
+MinWidth = 120
+MinHeight = 50
+MaxWidth = 400
+WindowLimits max below size = FALSE
+MaxWidth after = 400
+MaxHeight after = 300
+WindowLimits max height below size = FALSE
+MaxHeight after = 300
+WindowLimits max below min = FALSE
+MaxWidth after = 400
+Width = 200
+Height = 80

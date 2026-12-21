@@ -1,0 +1,8 @@
+-- CreateNewProc
+NP_StackSize 4000: SPUpper-SPLower 4000, pr_StackSize 4000, pr_StackBase = SPLower, SP at entry within 64 bytes of SPUpper yes
+NP_StackSize 10000: SPUpper-SPLower 10000, pr_StackSize 10000, pr_StackBase = SPLower, SP at entry within 64 bytes of SPUpper yes
+NP_StackSize 4002: SPUpper-SPLower 4004, pr_StackSize 4004, pr_StackBase = SPLower, SP at entry within 64 bytes of SPUpper yes
+-- RunCommand
+RunCommand "ioerr 77" with IoErr 123: rc 5, IoErr 77
+RunCommand "ioerr 0" with IoErr 123: rc 5, IoErr 0
+RunCommand "ioerr 0" with IoErr 0: rc 5, IoErr 0
