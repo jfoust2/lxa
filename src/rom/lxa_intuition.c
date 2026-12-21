@@ -1663,6 +1663,20 @@ static void _prop_screen_layout(struct Window *window, struct Gadget *gad, struc
     g_prop_range_top = (WORD)(window->TopEdge + t + pl->tb);
 }
 
+/* the Pot of a knob at offset k of the max pixels it can move: (k << 16) /
+ * max as on AmigaOS 3.1 (probe intuition/propclick) */
+static UWORD _prop_pot(WORD k, WORD max)
+{
+    ULONG p;
+
+    if (max <= 0 || k <= 0)
+        return 0;
+    if (k > max)
+        k = max;
+    p = ((ULONG)k << 16) / (ULONG)max;
+    return (UWORD)(p > MAXPOT ? MAXPOT : p);
+}
+
 /* move the knob so that its corner lies at kx, ky of the knob range */
 static BOOL _prop_move_knob(struct PropInfo *pi, const struct PropLayout *pl, WORD kx, WORD ky)
 {
@@ -1670,26 +1684,18 @@ static BOOL _prop_move_knob(struct PropInfo *pi, const struct PropLayout *pl, WO
     WORD mx = pl->rw - pl->kw, my = pl->rh - pl->kh;
 
     if (pi->Flags & FREEHORIZ)
-    {
-        if (kx < 0) kx = 0;
-        if (kx > mx) kx = mx;
-        pi->HorizPot = mx > 0 ? (UWORD)(((ULONG)kx * MAXPOT) / (ULONG)mx) : 0;
-    }
+        pi->HorizPot = _prop_pot(kx, mx);
     if (pi->Flags & FREEVERT)
-    {
-        if (ky < 0) ky = 0;
-        if (ky > my) ky = my;
-        pi->VertPot = my > 0 ? (UWORD)(((ULONG)ky * MAXPOT) / (ULONG)my) : 0;
-    }
+        pi->VertPot = _prop_pot(ky, my);
     return pi->HorizPot != oh || pi->VertPot != ov;
 }
 
 /* the Pot step of one page: the knob moves by its own size, Body of the
  * whole range, which is Body / (MAXBODY - Body) of the range it moves in
- * (Kickstart 1.3: a 6-of-22 list scrolls by 6 lines) */
+ * (Kickstart 1.3: a 6-of-22 list scrolls by 6 lines; probe intuition/propclick) */
 static UWORD _prop_page_pot(UWORD pot, UWORD body, BOOL up)
 {
-    LONG p, step = body >= MAXBODY ? 0 : (LONG)(((ULONG)body * MAXPOT) / (ULONG)(MAXBODY - body));
+    LONG p, step = body >= MAXBODY ? 0 : (LONG)(((ULONG)body << 16) / (ULONG)(MAXBODY - body));
 
     p = up ? (LONG)pot - step : (LONG)pot + step;
     return (UWORD)(p < 0 ? 0 : p > MAXPOT ? MAXPOT : p);
@@ -1802,6 +1808,12 @@ static BOOL _prop_drag(struct Window *window, struct Gadget *gad, WORD mouseX, W
     if (!_prop_move_knob(pi, &pl, mouseX - range_left - g_prop_click_offset,
                          mouseY - g_prop_range_top - g_prop_click_offy))
         return FALSE;
+    /* 3.1 moves the knob along the fixed axis too: it fills that range,
+     * which gives a Pot of MAXPOT there */
+    if (!(pi->Flags & FREEHORIZ))
+        pi->HorizPot = MAXPOT;
+    if (!(pi->Flags & FREEVERT))
+        pi->VertPot = MAXPOT;
     _render_gadget(window, NULL, gad);
     return TRUE;
 }

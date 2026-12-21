@@ -1,0 +1,45 @@
+-- vertical
+start hpot=0x0000 vpot=0x0000 knobhit=0
+  idcmp:
+page fwd hpot=0x0000 vpot=0x5fff knobhit=0
+  idcmp: down up
+page fwd hpot=0x0000 vpot=0xbffe knobhit=0
+  idcmp: down up
+page back hpot=0x0000 vpot=0x5fff knobhit=0
+  idcmp: down up
+held hpot=0x0000 vpot=0x5fff knobhit=1
+dragged hpot=0xffff vpot=0x8946 knobhit=1
+released hpot=0xffff vpot=0x8946 knobhit=1
+  idcmp: down up
+past end hpot=0xffff vpot=0xffff knobhit=1
+  idcmp: down up
+-- vertical newlook
+start hpot=0x0000 vpot=0x0000 knobhit=0
+  idcmp:
+page fwd hpot=0x0000 vpot=0x5fff knobhit=0
+  idcmp: down up
+page fwd hpot=0x0000 vpot=0xbffe knobhit=0
+  idcmp: down up
+page back hpot=0x0000 vpot=0x5fff knobhit=0
+  idcmp: down up
+held hpot=0x0000 vpot=0x5fff knobhit=1
+dragged hpot=0xffff vpot=0x8903 knobhit=1
+released hpot=0xffff vpot=0x8903 knobhit=1
+  idcmp: down up
+past end hpot=0xffff vpot=0xffff knobhit=1
+  idcmp: down up
+-- horizontal
+start hpot=0x0000 vpot=0x0000 knobhit=0
+  idcmp:
+page fwd hpot=0x5554 vpot=0x0000 knobhit=0
+  idcmp: down up
+page fwd hpot=0xaaa8 vpot=0x0000 knobhit=0
+  idcmp: down up
+page back hpot=0x5554 vpot=0x0000 knobhit=0
+  idcmp: down up
+held hpot=0x5554 vpot=0x0000 knobhit=1
+dragged hpot=0x6e08 vpot=0xffff knobhit=1
+released hpot=0x6e08 vpot=0xffff knobhit=1
+  idcmp: down up
+past end hpot=0xffff vpot=0xffff knobhit=1
+  idcmp: down up
