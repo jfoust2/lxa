@@ -17816,6 +17816,9 @@ static struct Resident __aligned ROMTag =
     &__g_lxa_intuition_InitTab      // APTR  rt_Init;                    22
 };
 
+/* ItemAddress() == NULL sets Z (probe exec/retflags) */
+LXA_FLAGS_FROM_D0(_intuition_ItemAddress)
+
 APTR __g_lxa_intuition_EndResident;
 struct Resident *__lxa_intuition_ROMTag = &ROMTag;
 
@@ -17869,7 +17872,7 @@ APTR __g_lxa_intuition_FuncTab [] =
     _intuition_GetDefPrefs, // offset = -126
     _intuition_GetPrefs, // offset = -132
     _intuition_InitRequester, // offset = -138
-    _intuition_ItemAddress, // offset = -144
+    _intuition_ItemAddress_Tst, // offset = -144
     _intuition_ModifyIDCMP, // offset = -150
     _intuition_ModifyProp, // offset = -156
     _intuition_MoveScreen, // offset = -162

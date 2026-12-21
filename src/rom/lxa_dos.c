@@ -12305,6 +12305,7 @@ void lxa_dos_io_settle(void)
         "movem.l d0-d1/a0-a1,-(sp)\n\t"                         \
         "jsr _lxa_dos_io_settle\n\t"                            \
         "movem.l (sp)+,d0-d1/a0-a1\n\t"                         \
+        "tst.l d0\n\t"                                          \
         "rts\n");
 #define DOS_OTHER_IN_D1(fn)                                    \
     extern void fn##_D1(void);                                 \
@@ -12313,6 +12314,7 @@ void lxa_dos_io_settle(void)
         "jsr _" #fn "\n\t"                                      \
         "move.l d0,d1\n\t"                                      \
         "not.l d1\n\t"                                          \
+        "tst.l d0\n\t"           /* flags from the result */    \
         "rts\n");
 DOS_IO_RESULT_IN_D1(_dos_Open)
 DOS_IO_RESULT_IN_D1(_dos_Read)

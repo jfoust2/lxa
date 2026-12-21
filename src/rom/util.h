@@ -44,6 +44,21 @@ void  lprintf  (int level, const char *format, ...);
 #define STRORNULL(s) ((s) ? (const char*)(s) : "(null)")
 
 /*
+ * Condition codes after a library call: code written in assembler
+ * branches on Z/N right after the jsr (`jsr _LVOReadPixel(a6); bmi.s`),
+ * and AmigaOS returns from most functions with the flags set from D0.
+ * A C function returns with whatever its last instruction left, so its
+ * vector points to this thunk instead (probe exec/retflags).
+ */
+#define LXA_FLAGS_FROM_D0(fn)                                  \
+    extern void fn##_Tst(void);                                \
+    asm(".text\n\t.even\n"                                     \
+        "_" #fn "_Tst:\n\t"                                    \
+        "jsr _" #fn "\n\t"                                     \
+        "tst.l d0\n\t"                                         \
+        "rts\n");
+
+/*
  * Phase 203: stub telemetry.  EVERY stub, partial implementation and
  * unfilled LVO slot in a system library must report through this macro,
  * so the host can count hits, fail runs in --strict-unimplemented mode and

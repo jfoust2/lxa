@@ -517,7 +517,7 @@ static LONG _graphics_WritePixel ( register struct GfxBase * GfxBase __asm("a6")
                                    register struct RastPort * rp __asm("a1"),
                                    register WORD x __asm("d0"),
                                    register WORD y __asm("d1"));
-static ULONG _graphics_ReadPixel ( register struct GfxBase * GfxBase __asm("a6"),
+ULONG _graphics_ReadPixel ( register struct GfxBase * GfxBase __asm("a6"),
                                    register struct RastPort * rp __asm("a1"),
                                    register WORD x __asm("d0"),
                                    register WORD y __asm("d1"));
@@ -5636,7 +5636,7 @@ static VOID _graphics_BltPattern ( register struct GfxBase * GfxBase __asm("a6")
     }
 }
 
-static ULONG _graphics_ReadPixel ( register struct GfxBase * GfxBase __asm("a6"),
+ULONG _graphics_ReadPixel ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct RastPort * rp __asm("a1"),
                                                         register WORD x __asm("d0"),
                                                         register WORD y __asm("d1"))
@@ -12315,6 +12315,9 @@ static struct Resident __aligned ROMTag =
     &__g_lxa_graphics_InitTab      // APTR  rt_Init;                    22
 };
 
+/* ReadPixel's pen or -1 sets N/Z (probe exec/retflags) */
+LXA_FLAGS_FROM_D0(_graphics_ReadPixel)
+
 APTR __g_lxa_graphics_EndResident;
 struct Resident *__lxa_graphics_ROMTag = &ROMTag;
 
@@ -12398,7 +12401,7 @@ APTR __g_lxa_graphics_FuncTab [] =
     _graphics_BltClear_Regs, // offset = -300
     _graphics_RectFill, // offset = -306
     _graphics_BltPattern, // offset = -312
-    _graphics_ReadPixel, // offset = -318
+    _graphics_ReadPixel_Tst, // offset = -318
     _graphics_WritePixel, // offset = -324
     _graphics_Flood, // offset = -330
     _graphics_PolyDraw, // offset = -336

@@ -1,0 +1,68 @@
+format: call: d0 class, flags NZ with CCR 00 / 1f before the call
+-- exec
+AllocMem 64: d0 >0, flags -- / --
+AllocMem huge: d0 =0, flags -Z / -Z
+AvailMem: d0 >0, flags -- / --
+FindTask NULL: d0 >0, flags -- / --
+FindName found: d0 >0, flags -- / --
+FindName missing: d0 =0, flags -Z / -Z
+FindPort missing: d0 =0, flags -Z / -Z
+FindResident missing: d0 =0, flags -Z / -Z
+OpenLibrary dos: d0 >0, flags -- / --
+OpenLibrary missing: d0 =0, flags -Z / -Z
+OpenLibrary version too high: d0 =0, flags -Z / -Z
+OldOpenLibrary dos: d0 >0, flags -- / --
+AllocSignal -1: d0 >0, flags -- / --
+AllocSignal taken: d0 <0, flags N- / N-
+SetSignal one set: d0 <0, flags N- / N-
+SetTaskPri 0: d0 =0, flags -Z / -Z
+SetTaskPri -1 back: d0 =0, flags -Z / -Z
+AllocTrap -1: d0 >0, flags N- / N-
+OpenDevice timer: d0 =0, flags -Z / -Z
+OpenDevice missing: d0 <0, flags -Z / -Z
+DoIO addrequest: d0 =0, flags -Z / -Z
+DoIO bad command: d0 <0, flags N- / N-
+CheckIO done: d0 >0, flags -- / --
+WaitIO done: d0 <0, flags N- / N-
+-- dos
+Open NIL:: d0 >0, flags -- / --
+Open missing: d0 =0, flags -Z / -Z
+IoErr after failure: d0 =0, flags -Z / -Z
+Write 5: d0 >0, flags -- / --
+Write 0: d0 =0, flags -Z / -Z
+Seek to start: d0 >0 (varies), flags -- / -Z
+Seek beyond end: d0 <0, flags N- / N-
+Read 3: d0 >0, flags -- / --
+Read at end: d0 =0, flags -Z / -Z
+Close: d0 <0, flags N- / N-
+Input: d0 >0, flags -- / --
+Output: d0 >0, flags -- / --
+Lock RAM:: d0 >0, flags -- / --
+Lock missing: d0 =0, flags -Z / -Z
+DupLock: d0 >0, flags -- / --
+ParentDir file: d0 >0, flags -- / --
+ParentDir root: d0 =0, flags -Z / -Z
+CurrentDir: d0 >0, flags -- / --
+SetProtection: d0 <0, flags N- / N-
+Rename missing: d0 =0, flags -Z / -Z
+CreateDir: d0 >0, flags -- / --
+DeleteFile missing: d0 =0, flags -Z / -Z
+DeleteFile: d0 <0, flags N- / N-
+LoadSeg missing: d0 =0, flags -Z / -Z
+DateStamp: d0 >0, flags -- / --
+-- graphics
+OpenFont missing: d0 =0, flags -Z / -Z
+AllocRaster 32x8: d0 >0, flags -- / --
+TextLength abc: d0 >0, flags -- / --
+TextLength empty: d0 =0, flags -Z / -Z
+WritePixel inside: d0 =0, flags -Z / -Z
+ReadPixel set: d0 >0, flags -- / --
+ReadPixel clear: d0 =0, flags -Z / -Z
+-- intuition
+AllocRemember: d0 >0, flags -- / --
+IntuiTextLength: d0 >0, flags -- / --
+DoubleClick yes: d0 >0, flags -- / --
+ItemAddress NULL strip: d0 =0, flags -Z / -Z
+ViewAddress: d0 >0, flags -- / --
+OpenWindow: d0 >0, flags -- / --
+ModifyIDCMP: d0 >0, flags -- / --
