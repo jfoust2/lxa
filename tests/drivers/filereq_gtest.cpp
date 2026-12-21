@@ -117,6 +117,49 @@ TEST_F(FileReqTest, OKBuildsArgList) {
         << output;
 }
 
+/* A requester opened without a drawer lists the current directory, as on
+ * 3.1 (Fred Fish MuchMore showed an empty list).  FileReqCwd starts in its
+ * own drawer, the samples, so the list has many entries. */
+class FileReqCwdTest : public LxaUITest {
+protected:
+    std::vector<std::string> text_log_;
+
+    void TearDown() override {
+        lxa_clear_text_hook();
+        LxaUITest::TearDown();
+    }
+};
+
+TEST_F(FileReqCwdTest, EmptyDrawerListsCurrentDirectory) {
+    lxa_set_text_hook([](const char *s, int n, int, int, void *ud) {
+        ((std::vector<std::string>*)ud)->push_back(std::string(s, n));
+    }, &text_log_);
+    ASSERT_EQ(lxa_load_program("SYS:FileReqCwd", ""), 0);
+    ASSERT_TRUE(WaitForWindows(1, 5000)) << "File requester did not open";
+    WaitForEventLoop(100, 10000);
+
+    /* everything drawn besides the requester's own labels is a list entry;
+     * the list is drawn entry by entry, so wait (in emulated frames) */
+    static const char *labels[] = { "Select File", "Drawer:", "File:", "OK", "Cancel",
+                                    "Workbench Screen" };
+    auto count_entries = [&]() {
+        int entries = 0;
+        for (const auto &s : text_log_) {
+            bool label = s.find_first_not_of(' ') == std::string::npos;
+            for (const char *l : labels)
+                label = label || s == l;
+            entries += !label;
+        }
+        return entries;
+    };
+    for (int f = 0; f < 250 && count_entries() < 3; f += 5)
+        RunFrames(5);
+    std::string all;
+    for (const auto &s : text_log_)
+        all += "[" + s + "] ";
+    EXPECT_GE(count_entries(), 3) << all;
+}
+
 int main(int argc, char **argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();

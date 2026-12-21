@@ -101,6 +101,7 @@ set(SAMPLES_LIST
     "iffparse|sift|Sift"
     "expansion|findboards|FindBoards"
     "asl|filereq|FileReq"
+    "asl|filereqcwd|FileReqCwd"
     "asl|fontreq|FontReq"
     "asl|screenmodereq|ScreenModeReq"
 )

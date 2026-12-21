@@ -812,7 +812,7 @@ static BOOL do_file_request(struct LXAFileRequester *fr)
     
     /* Read and display directory contents */
     fib = AllocMem(sizeof(struct FileInfoBlock), MEMF_PUBLIC);
-    if (fib && drawerBuf[0]) {
+    if (fib) {          /* "" is the current directory */
         lock = Lock(drawerBuf, ACCESS_READ);
         if (lock) {
             if (Examine(lock, fib)) {
