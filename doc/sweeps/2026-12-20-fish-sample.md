@@ -45,3 +45,27 @@ code: Arp break and chmod (1), MagicClip (20, "failed!" on both), VirusX/kv (D0 
 
 - MuchMore's asl file requester: lxa draws its own simplified requester (no Volumes/Parent buttons, no
   sizes and dates) - roadmap Phase 258.
+
+## Second sample: 12 early disks (2026-12-21)
+
+Disks 20, 23, 26, 37, 41, 70, 95, 119, 141, 157, 189 and 198 (random, 1986-1989), 102 hunk files
+run the same way on the Windows build, after the fixes of `exec/fpu`, `exec/scratchregs` and
+`dos/exall`:
+
+| status | count |
+|---|---|
+| window open | 34 |
+| exit 0 | 32 |
+| exit 1-40 (usage message, missing argument or file) | 18 |
+| CPU exception | 13 |
+| running without a window (Mackie, lrecv, cpuhog, GOMF) | 4 |
+| exit with a non-0..40 code (DiskSalv) | 1 |
+
+None of the CPU exceptions is an lxa bug:
+
+- `c/less` (6 disks, 3 builds) jumps to address 0 after opening its RAW: window; on 3.1 (Copperline
+  A4000) it ends in "Software Failure 8000 0006" too.
+- SetKey's `clikeys`, `edkeys` and `zorkkeys` (disk 70) are keymaps SetKeyDemo loads, not programs.
+- GOMF's `Err3` and `Hey!` (disk 95) are the crash demonstrations of a guru catcher.
+- `PortHandler` (disk 20) is a DOS handler; `MultiTasking/example.manx` needs its partner program
+  ("Can't find SUB_PORT.").
