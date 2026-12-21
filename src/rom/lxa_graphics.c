@@ -4417,6 +4417,29 @@ static VOID _graphics_SetRast ( register struct GfxBase * GfxBase __asm("a6"),
     BOOL interleaved = gfx_bm_interleaved(bm);
     UWORD rowbytes = gfx_bm_rowbytes(bm);
 
+    /* a layered RastPort: only the layer is cleared (AmigaOS 3.1, probe
+     * intuition/closeuncover); the pens and pattern stay as they were */
+    if (rp->Layer)
+    {
+        struct Layer *l = rp->Layer;
+        UBYTE oldfg = rp->FgPen, olddm = rp->DrawMode;
+        UWORD *oldpat = rp->AreaPtrn;
+        BYTE oldsz = rp->AreaPtSz;
+
+        _graphics_SetAPen(GfxBase, rp, pen);
+        _graphics_SetDrMd(GfxBase, rp, JAM1);
+        rp->AreaPtrn = NULL;
+        rp->AreaPtSz = 0;
+        _graphics_RectFill(GfxBase, rp, l->Scroll_X, l->Scroll_Y,
+                           l->Scroll_X + l->bounds.MaxX - l->bounds.MinX,
+                           l->Scroll_Y + l->bounds.MaxY - l->bounds.MinY);
+        rp->AreaPtrn = oldpat;
+        rp->AreaPtSz = oldsz;
+        _graphics_SetDrMd(GfxBase, rp, olddm);
+        _graphics_SetAPen(GfxBase, rp, oldfg);
+        return;
+    }
+
     if (lxa_rtg_is(bm))
     {
         graphics_rtg_render(RTG_R_FILL, bm, 0, 0, gfx_bm_width(bm), bm->Rows, pen, 0,

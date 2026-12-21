@@ -141,6 +141,18 @@ static int g_event_queue_tail = 0;
 static int g_mouse_x = 0;
 static int g_mouse_y = 0;
 static int g_last_buttons = 0;  /* Track button state for inject release detection */
+static int g_sdl_buttons = 0;   /* buttons held on the host mouse (bit 0 left, 1 right, 2 middle) */
+
+/* Input qualifiers of the held mouse buttons (bit 0 left, 1 right, 2 middle) */
+static int button_qualifier(int buttons)
+{
+    int q = 0;
+
+    if (buttons & 0x01) q |= 0x4000;    /* IEQUALIFIER_LEFTBUTTON */
+    if (buttons & 0x02) q |= 0x2000;    /* IEQUALIFIER_RBUTTON */
+    if (buttons & 0x04) q |= 0x1000;    /* IEQUALIFIER_MIDBUTTON */
+    return q;
+}
 static int g_delivered_qualifier;
 
 typedef struct display_rect_t
@@ -1542,17 +1554,17 @@ static void queue_event(const display_event_t *event)
      * does not overflow.
      *
      * IMPORTANT: Do NOT coalesce when any mouse button qualifier is set
-     * (IEQUALIFIER_LEFTBUTTON, _RBUTTON, _MIDBUTTON = bits 13-15).
+     * (IEQUALIFIER_LEFTBUTTON, _RBUTTON, _MIDBUTTON = bits 12-14).
      * During button-held drags (e.g., RMB menu selection) the Intuition
      * menu tracker needs to see each intermediate position to correctly
      * highlight menu items. */
     if (event->type == DISPLAY_EVENT_MOUSEMOVE &&
-        (event->qualifier & 0xE000) == 0 &&
+        (event->qualifier & 0x7000) == 0 &&
         g_event_queue_head != g_event_queue_tail)
     {
         int prev = (g_event_queue_head - 1 + EVENT_QUEUE_SIZE) % EVENT_QUEUE_SIZE;
         if (g_event_queue[prev].type == DISPLAY_EVENT_MOUSEMOVE &&
-            (g_event_queue[prev].qualifier & 0xE000) == 0)
+            (g_event_queue[prev].qualifier & 0x7000) == 0)
         {
             g_event_queue[prev] = *event;
             DPRINTF(LOG_DEBUG, "display: queue_event COALESCED mousemove pos=(%d,%d)\n",
@@ -1826,7 +1838,8 @@ bool display_poll_events(void)
 
             case SDL_MOUSEMOTION:
                 disp_event.type = DISPLAY_EVENT_MOUSEMOVE;
-                disp_event.qualifier = sdl_mod_to_qualifier(SDL_GetModState());
+                disp_event.qualifier = sdl_mod_to_qualifier(SDL_GetModState()) |
+                                       button_qualifier(g_sdl_buttons);
 
                 display_event_set_rootless_coords(&disp_event,
                                                   event.motion.windowID,
@@ -1875,23 +1888,17 @@ bool display_poll_events(void)
                     disp_event.button_code |= 0x80;  /* IECODE_UP_PREFIX */
                 }
                 
-                /* Set qualifier bits for button state */
-                if (event.button.button == SDL_BUTTON_LEFT)
+                /* the qualifier holds every button still down after the event */
                 {
+                    int bit = event.button.button == SDL_BUTTON_RIGHT ? 0x02 :
+                              event.button.button == SDL_BUTTON_MIDDLE ? 0x04 : 0x01;
                     if (disp_event.button_down)
-                        disp_event.qualifier |= 0x8000;  /* IEQUALIFIER_LEFTBUTTON */
+                        g_sdl_buttons |= bit;
+                    else
+                        g_sdl_buttons &= ~bit;
                 }
-                else if (event.button.button == SDL_BUTTON_RIGHT)
-                {
-                    if (disp_event.button_down)
-                        disp_event.qualifier |= 0x4000;  /* IEQUALIFIER_RBUTTON */
-                }
-                else if (event.button.button == SDL_BUTTON_MIDDLE)
-                {
-                    if (disp_event.button_down)
-                        disp_event.qualifier |= 0x2000;  /* IEQUALIFIER_MIDBUTTON */
-                }
-                
+                disp_event.qualifier |= button_qualifier(g_sdl_buttons);
+
                 queue_event(&disp_event);
                 break;
 
@@ -1900,7 +1907,8 @@ bool display_poll_events(void)
                 disp_event.type = DISPLAY_EVENT_KEY;
                 disp_event.rawkey = sdl_key_to_rawkey(event.key.keysym.sym);
                 disp_event.button_down = (event.type == SDL_KEYDOWN);
-                disp_event.qualifier = sdl_mod_to_qualifier(event.key.keysym.mod);
+                disp_event.qualifier = sdl_mod_to_qualifier(event.key.keysym.mod) |
+                                       button_qualifier(g_sdl_buttons);
                 disp_event.mouse_x = g_mouse_x;
                 disp_event.mouse_y = g_mouse_y;
                 
@@ -3062,19 +3070,17 @@ bool display_inject_mouse(int x, int y, int buttons, display_event_type_t event_
             if (pressed & 0x01)
             {
                 event.button_code = 0x68;  /* IECODE_LBUTTON */
-                event.qualifier = 0x8000;   /* IEQUALIFIER_LEFTBUTTON */
             }
             else if (pressed & 0x02)
             {
                 event.button_code = 0x69;  /* IECODE_RBUTTON */
-                event.qualifier = 0x4000;   /* IEQUALIFIER_RBUTTON */
             }
             else if (pressed & 0x04)
             {
                 event.button_code = 0x6A;  /* IECODE_MBUTTON */
-                event.qualifier = 0x2000;   /* IEQUALIFIER_MIDBUTTON */
             }
             event.button_down = true;
+            event.qualifier = button_qualifier(buttons);
         }
         else if (released)
         {
@@ -3093,9 +3099,7 @@ bool display_inject_mouse(int x, int y, int buttons, display_event_type_t event_
             }
             event.button_down = false;
             /* Keep qualifier showing buttons still held */
-            if (buttons & 0x01) event.qualifier |= 0x8000;
-            if (buttons & 0x02) event.qualifier |= 0x4000;
-            if (buttons & 0x04) event.qualifier |= 0x2000;
+            event.qualifier |= button_qualifier(buttons);
         }
         
         /* Update button state tracking */
@@ -3107,9 +3111,7 @@ bool display_inject_mouse(int x, int y, int buttons, display_event_type_t event_
      * distinguish idle pointer movement from button-held drags. */
     if (event_type == DISPLAY_EVENT_MOUSEMOVE)
     {
-        if (g_last_buttons & 0x01) event.qualifier |= 0x8000;  /* IEQUALIFIER_LEFTBUTTON */
-        if (g_last_buttons & 0x02) event.qualifier |= 0x4000;  /* IEQUALIFIER_RBUTTON */
-        if (g_last_buttons & 0x04) event.qualifier |= 0x2000;  /* IEQUALIFIER_MIDBUTTON */
+        event.qualifier |= button_qualifier(g_last_buttons);
     }
 
     queue_event(&event);

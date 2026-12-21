@@ -1,0 +1,5 @@
+right alone: menupick code=0xffff qual=0x0000
+left, right, right up, left up: button code=0x0068 qual=0x4000 menupick code=0xffff qual=0x4000 button code=0x00e8 qual=0x0000
+left, right, left up, right up: button code=0x0068 qual=0x4000 menupick code=0xffff qual=0x0000
+left, right, move, right up, left up: button code=0x0068 qual=0x4000 menupick code=0xffff qual=0x4000 button code=0x00e8 qual=0x0000
+right, left, left up, right up: menupick code=0xffff qual=0x0000

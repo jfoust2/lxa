@@ -1625,6 +1625,7 @@ static void _render_menu_items(struct Window *window);
 static void _render_menu_items_in_place(struct Window *window);
 static void _enter_menu_mode(struct Window *window, struct Screen *screen, WORD mouseX, WORD mouseY);
 static void _exit_menu_mode(struct Window *window, WORD mouseX, WORD mouseY);
+static void _render_screen_title_bar(struct Screen *screen);
 static UWORD _find_menu_commkey(struct Menu *strip, char key);
 static void _menu_check_item(struct MenuItem *chain, struct MenuItem *item, BOOL mark_toggled);
 static void _menu_sync_drawn_flags(void);
@@ -4437,9 +4438,15 @@ static VOID _intuition_handle_mouse_button_event(struct IntuitionBase *Intuition
 
     DPRINTF(LOG_DEBUG, "_intuition: MouseButton code=0x%02x qual=0x%04x at (%d,%d)\n",
             code, qualifier, mouseX, mouseY);
+    g_current_qualifier = qualifier;
 
     /* an active BOOPSI gadget gets every button (GM_HANDLEINPUT) */
     if (g_cg_gad && _cg_handleinput(&input_event, mouseX, mouseY))
+        return;
+
+    /* while the menus are up the other buttons go nowhere (3.1, probe
+     * intuition/bothbuttons) */
+    if (g_menu_mode && (code & ~IECODE_UP_PREFIX) != IECODE_RBUTTON)
         return;
 
     if (!window)
@@ -4804,6 +4811,9 @@ static VOID _intuition_handle_mouse_button_event(struct IntuitionBase *Intuition
 
         /* a window with a requester up reports no select clicks (3.1) */
         if (window->FirstRequest && (code == SELECTDOWN || code == SELECTUP))
+            gadgetUsed = TRUE;
+        /* the menu button belongs to the menus unless the window traps it */
+        if ((code == MENUDOWN || code == MENUUP) && !(window->Flags & WFLG_RMBTRAP))
             gadgetUsed = TRUE;
 
         if (!gadgetUsed)
@@ -5668,6 +5678,14 @@ VOID _intuition_CloseWindow ( register struct IntuitionBase * IntuitionBase __as
     /* Dispose any pending and replied IDCMP messages, then remove both ports. */
     _dispose_window_idcmp_ports(window);
 
+    /* damage the title bar had before is not this window's (only new damage
+     * is repainted below, AmigaOS 3.1 probe intuition/showtitle) */
+    struct Layer *bar_layer = window->WScreen ? window->WScreen->BarLayer : NULL;
+    BOOL bar_old_damage = bar_layer && (bar_layer->Flags & LAYERREFRESH);
+
+    if (bar_old_damage)
+        bar_layer->Flags &= ~LAYERREFRESH;
+
     /* requesters still up: their layers go with the window */
     {
         struct Requester *rq;
@@ -5691,6 +5709,23 @@ VOID _intuition_CloseWindow ( register struct IntuitionBase * IntuitionBase __as
 
     if (border_layer && border_layer != content_layer)
         DeleteLayer(0, border_layer);
+
+    /* the screen's title bar keeps no contents of its own: Intuition draws
+     * what the window uncovered of it once the window is gone (AmigaOS 3.1,
+     * probe intuition/closeuncover; the windows behind got their
+     * IDCMP_REFRESHWINDOW from DeleteLayer) */
+    struct Screen *bar_screen = NULL;
+
+    if (bar_layer && (bar_layer->Flags & LAYERREFRESH))
+    {
+        bar_layer->Flags &= ~LAYERREFRESH;
+        if (bar_layer->DamageList)
+            ClearRegion(bar_layer->DamageList);
+        if (window->WScreen->Flags & SHOWTITLE)
+            bar_screen = window->WScreen;
+    }
+    else if (bar_old_damage)
+        bar_layer->Flags |= LAYERREFRESH;
 
     window->RPort = NULL;
     window->BorderRPort = NULL;
@@ -5731,6 +5766,9 @@ VOID _intuition_CloseWindow ( register struct IntuitionBase * IntuitionBase __as
 
     /* Free the Window structure */
     FreeMem(window, sizeof(struct Window));
+
+    if (bar_screen)
+        _render_screen_title_bar(bar_screen);
 
     if (reactivate && reactivate != window && !IntuitionBase->ActiveWindow &&
         _intuition_find_window_state((struct LXAIntuitionBase *)IntuitionBase, reactivate))
@@ -8083,8 +8121,9 @@ static void _exit_menu_mode(struct Window *window, WORD mouseX, WORD mouseY)
         }
     }
     
-    /* Post IDCMP_MENUPICK if we have a valid selection */
-    if (g_menu_window && menuCode != MENUNULL)
+    /* IDCMP_MENUPICK, MENUNULL when nothing was picked; the qualifier holds
+     * the buttons still down (AmigaOS 3.1, probe intuition/bothbuttons) */
+    if (g_menu_window)
     {
         WORD relX = mouseX - g_menu_window->LeftEdge;
         WORD relY = mouseY - g_menu_window->TopEdge;
@@ -8093,7 +8132,7 @@ static void _exit_menu_mode(struct Window *window, WORD mouseX, WORD mouseY)
                 (ULONG)g_menu_window->UserPort,
                 g_menu_window->UserPort ? (int)g_menu_window->UserPort->mp_SigBit : -1);
         _post_idcmp_message(g_menu_window, IDCMP_MENUPICK, menuCode,
-                           IEQUALIFIER_RBUTTON, NULL, relX, relY);
+                           g_current_qualifier, NULL, relX, relY);
     }
     
     /* Clear menu mode state (the drawn-state flags of the final state
@@ -9152,6 +9191,11 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                 
                 /* an active BOOPSI gadget gets every button (GM_HANDLEINPUT) */
                 if (g_cg_gad && _cg_handleinput(&input_event, mouseX, mouseY))
+                    break;
+
+                /* while the menus are up the other buttons go nowhere
+                 * (3.1, probe intuition/bothbuttons) */
+                if (g_menu_mode && (code & ~IECODE_UP_PREFIX) != IECODE_RBUTTON)
                     break;
 
                 DPRINTF(LOG_DEBUG, "_intuition: MouseButton code=0x%02x qual=0x%04x at (%d,%d)\n",
