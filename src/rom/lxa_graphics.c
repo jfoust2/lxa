@@ -7634,7 +7634,8 @@ static VOID _graphics_FreeCopList ( register struct GfxBase * GfxBase __asm("a6"
  * backing store (SMART_REFRESH) from it; parts without either are not
  * copied.  x/y are screen coordinates. */
 static void ClipBlitFromLayer(struct Layer *layer, struct BitMap *src_bm, LONG x, LONG y,
-                              struct BitMap *dst_bm, LONG dx, LONG dy, LONG w, LONG h, UBYTE minterm)
+                              struct BitMap *dst_bm, LONG dx, LONG dy, LONG w, LONG h, UBYTE minterm,
+                              UBYTE mask)
 {
     struct ClipRect *cr;
 
@@ -7651,10 +7652,10 @@ static void ClipBlitFromLayer(struct Layer *layer, struct BitMap *src_bm, LONG x
         if (cr->obscured)
             BltBitMapCore(cr->BitMap, (WORD)(x0 - cr->bounds.MinX), (WORD)(y0 - cr->bounds.MinY),
                           dst_bm, (WORD)(dx + x0 - x), (WORD)(dy + y0 - y),
-                          (WORD)(x1 - x0 + 1), (WORD)(y1 - y0 + 1), minterm, 0xFF, NULL, 0);
+                          (WORD)(x1 - x0 + 1), (WORD)(y1 - y0 + 1), minterm, mask, NULL, 0);
         else
             BltBitMapCore(src_bm, x0, y0, dst_bm, (WORD)(dx + x0 - x), (WORD)(dy + y0 - y),
-                          (WORD)(x1 - x0 + 1), (WORD)(y1 - y0 + 1), minterm, 0xFF, NULL, 0);
+                          (WORD)(x1 - x0 + 1), (WORD)(y1 - y0 + 1), minterm, mask, NULL, 0);
     }
 }
 
@@ -7703,6 +7704,10 @@ static VOID _graphics_ClipBlit ( register struct GfxBase * GfxBase __asm("a6"),
 
     srcLayer = srcRP->Layer;
     destLayer = destRP->Layer;
+
+    /* only the planes in the destination's write mask (destRP->Mask) are
+     * changed, also by BltBitMapRastPort() (AmigaOS 3.1, probe
+     * graphics/blitmask; Sculpt 3D draws its vertices this way) */
 
     /* Adjust coordinates for layers if present */
     if (srcLayer)
@@ -7756,7 +7761,8 @@ static VOID _graphics_ClipBlit ( register struct GfxBase * GfxBase __asm("a6"),
                 if (srcLayer)
                 {
                     ClipBlitFromLayer(srcLayer, srcRP->BitMap, srcClipX, srcClipY,
-                                      dest_bm, dest_x, dest_y, clipWidth, clipHeight, (UBYTE)minterm);
+                                      dest_bm, dest_x, dest_y, clipWidth, clipHeight, (UBYTE)minterm,
+                                      destRP->Mask);
                 }
                 else
                 {
@@ -7769,7 +7775,7 @@ static VOID _graphics_ClipBlit ( register struct GfxBase * GfxBase __asm("a6"),
                                   (WORD)clipWidth,
                                   (WORD)clipHeight,
                                   (UBYTE)minterm,
-                                  0xFF,
+                                  destRP->Mask,
                                   NULL,
                                   0);
                 }
@@ -7780,7 +7786,7 @@ static VOID _graphics_ClipBlit ( register struct GfxBase * GfxBase __asm("a6"),
     {
         /* no destination layer: only what the source layer has is copied */
         ClipBlitFromLayer(srcLayer, srcRP->BitMap, xSrc, ySrc, destRP->BitMap, xDest, yDest,
-                          xSize, ySize, (UBYTE)minterm);
+                          xSize, ySize, (UBYTE)minterm, destRP->Mask);
     }
     else
     {
@@ -7793,7 +7799,7 @@ static VOID _graphics_ClipBlit ( register struct GfxBase * GfxBase __asm("a6"),
                       (WORD)xSize,
                       (WORD)ySize,
                       (UBYTE)minterm,
-                      0xFF,
+                      destRP->Mask,
                       NULL,
                       0);
     }
@@ -8248,7 +8254,7 @@ static VOID _graphics_BltBitMapRastPort ( register struct GfxBase * GfxBase __as
                                   (WORD)(clipXMax - clipXMin + 1),
                                   (WORD)(clipYMax - clipYMin + 1),
                                   (UBYTE)minterm,
-                                  0xFF,
+                                  destRP->Mask,
                                   NULL,
                                   0);
                 }
@@ -8264,7 +8270,7 @@ static VOID _graphics_BltBitMapRastPort ( register struct GfxBase * GfxBase __as
                                   (WORD)(clipXMax - clipXMin + 1),
                                   (WORD)(clipYMax - clipYMin + 1),
                                   (UBYTE)minterm,
-                                  0xFF,
+                                  destRP->Mask,
                                   NULL,
                                   0);
                 }
@@ -8282,7 +8288,7 @@ static VOID _graphics_BltBitMapRastPort ( register struct GfxBase * GfxBase __as
                   (WORD)xSize,
                   (WORD)ySize,
                   (UBYTE)minterm,
-                  0xFF,
+                  destRP->Mask,
                   NULL,
                   0);
 }

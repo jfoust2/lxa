@@ -1,0 +1,8 @@
+ClipBlit, no layer: 0 0 7
+ClipBlit, no layer: 3 3 7
+BltBitMapRastPort, no layer: 0 0 7
+BltBitMapRastPort, no layer: 3 3 7
+ClipBlit, window: 0 0 7
+ClipBlit, window: 3 3 7
+BltBitMapRastPort, window: 0 0 7
+BltBitMapRastPort, window: 3 3 7
