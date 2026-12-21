@@ -1593,6 +1593,8 @@ static void _calculate_gadget_box(struct Window *window, struct Requester *req,
                                   LONG *left, LONG *top,
                                   LONG *width, LONG *height);
 static void _rerender_requester_stack(struct Window *window);
+static struct Requester *_gadget_requester(struct Window *window, struct Gadget *gad);
+static void _end_gadget_verify(struct Window *window, struct Gadget *gad);
 static struct Window * _find_window_at_pos(struct Screen *screen, WORD x, WORD y);
 static struct Gadget * _find_gadget_at_pos(struct Window *window, WORD relX, WORD relY);
 static BOOL _point_in_gadget(struct Window *window, struct Gadget *gad, WORD relX, WORD relY);
@@ -4465,7 +4467,7 @@ static VOID _intuition_handle_mouse_button_event(struct IntuitionBase *Intuition
                     gad ? gad->GadgetType : 0xFFFF);
             if (gad)
                 gadgetUsed = TRUE;
-            if (gad && _cg_goactive(window, NULL, gad, &input_event, mouseX, mouseY))
+            if (gad && _cg_goactive(window, _gadget_requester(window, gad), gad, &input_event, mouseX, mouseY))
             {
                 /* a BOOPSI custom gadget handles the click itself */
             }
@@ -4691,6 +4693,10 @@ static VOID _intuition_handle_mouse_button_event(struct IntuitionBase *Intuition
                         _complement_gadget_area(activeWin, NULL, gad);
                     }
 
+                    /* an end gadget ends its requester once drawn released */
+                    if (inside && !_gadtools_IsCycle(gad))
+                        _end_gadget_verify(activeWin, gad);
+
                     g_active_gadget = NULL;
                     g_active_window = NULL;
                 }
@@ -4795,6 +4801,10 @@ static VOID _intuition_handle_mouse_button_event(struct IntuitionBase *Intuition
                 _exit_menu_mode(g_menu_window, mouseX, mouseY);
             }
         }
+
+        /* a window with a requester up reports no select clicks (3.1) */
+        if (window->FirstRequest && (code == SELECTDOWN || code == SELECTUP))
+            gadgetUsed = TRUE;
 
         if (!gadgetUsed)
         {
@@ -6161,6 +6171,35 @@ static struct Window * _find_window_at_pos(struct Screen *screen, WORD x, WORD y
     return found;
 }
 
+/* the requester of the window whose gadget list holds gad, else NULL: input
+ * and rendering code that only knows the active gadget finds its requester
+ * here (Sculpt 3D asks every question in a window requester) */
+static struct Requester *_gadget_requester(struct Window *window, struct Gadget *gad)
+{
+    struct Requester *rq;
+    struct Gadget *g;
+
+    if (!window || !gad)
+        return NULL;
+    for (rq = window->FirstRequest; rq; rq = rq->OlderRequest)
+        for (g = rq->ReqGadget; g; g = g->NextGadget)
+            if (g == gad)
+                return rq;
+    return NULL;
+}
+
+/* a GACT_ENDGADGET of a requester ends it once released over it (RKRM) */
+static void _end_gadget_verify(struct Window *window, struct Gadget *gad)
+{
+    struct Requester *rq;
+
+    if (!gad || !(gad->Activation & GACT_ENDGADGET))
+        return;
+    rq = _gadget_requester(window, gad);
+    if (rq)
+        _intuition_EndRequest(IntuitionBase, rq, window);
+}
+
 /*
  * Find a gadget at a given position within a window
  * Coordinates are window-relative
@@ -6194,6 +6233,8 @@ static void _calculate_gadget_box(struct Window *window, struct Requester *req,
     calc_width = gad->Width;
     calc_height = gad->Height;
 
+    if (!req)
+        req = _gadget_requester(window, gad);
     if (req)
     {
         LONG req_left;
@@ -6360,7 +6401,8 @@ static void _clear_resized_window_exposed_areas(struct Window *window,
 static struct Gadget *_find_gadget_at_pos_in_list(struct Window *window,
                                                   struct Gadget *first_gadget,
                                                   WORD relX,
-                                                  WORD relY)
+                                                  WORD relY,
+                                                  BOOL sys_only)
 {
     struct Gadget *gad;
     LONG gx0, gy0, width, height;
@@ -6368,6 +6410,9 @@ static struct Gadget *_find_gadget_at_pos_in_list(struct Window *window,
     for (gad = first_gadget; gad; gad = gad->NextGadget)
     {
         if (gad->Flags & GFLG_DISABLED)
+            continue;
+
+        if (sys_only && !_is_sys_gadget(gad))
             continue;
 
         /* screen title bar gadgets are handled by the screen code */
@@ -6402,16 +6447,32 @@ static struct Gadget *_find_gadget_at_pos_in_list(struct Window *window,
 static struct Gadget * _find_gadget_at_pos(struct Window *window, WORD relX, WORD relY)
 {
     struct Gadget *gad;
+    struct Requester *rq;
 
     if (!window)
         return NULL;
 
-    gad = _find_gadget_at_pos_in_list(window, window->FirstGadget, relX, relY);
+    /* while a requester is up only its gadgets and the window's system
+     * gadgets take clicks (AmigaOS 3.1, probe intuition/reqgadget) */
+    for (rq = window->FirstRequest; rq; rq = rq->OlderRequest)
+    {
+        LONG rl, rt, rw, rh;
+
+        _calculate_requester_box(window, rq, &rl, &rt, &rw, &rh);
+        if (relX < rl || relX >= rl + rw || relY < rt || relY >= rt + rh)
+            continue;
+        gad = _find_gadget_at_pos_in_list(window, rq->ReqGadget, relX, relY, FALSE);
+        if (gad)
+            return gad;
+    }
+
+    gad = _find_gadget_at_pos_in_list(window, window->FirstGadget, relX, relY,
+                                      window->FirstRequest != NULL);
     if (gad)
         return gad;
 
     if (window->WScreen && window->WScreen->FirstGadget != window->FirstGadget)
-        return _find_gadget_at_pos_in_list(window, window->WScreen->FirstGadget, relX, relY);
+        return _find_gadget_at_pos_in_list(window, window->WScreen->FirstGadget, relX, relY, FALSE);
 
     return NULL;
 }
@@ -8178,6 +8239,7 @@ static BOOL _handle_string_gadget_key(struct Gadget *gad, struct Window *window,
                 _post_idcmp_message(window, IDCMP_GADGETUP, 0, qualifier, gad,
                                     window->MouseX, window->MouseY);
             }
+            _end_gadget_verify(window, gad);
             return FALSE;  /* Deactivate gadget */
             
         case 0x45: /* Escape key */
@@ -9176,7 +9238,7 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                         }
                         if (gad)
                             gadgetUsed = TRUE;
-                        if (gad && _cg_goactive(window, NULL, gad, &input_event, mouseX, mouseY))
+                        if (gad && _cg_goactive(window, _gadget_requester(window, gad), gad, &input_event, mouseX, mouseY))
                         {
                             /* a BOOPSI custom gadget handles the click itself */
                         }
@@ -9440,6 +9502,10 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                                 {
                                     _complement_gadget_area(activeWin, NULL, gad);
                                 }
+
+                                /* an end gadget ends its requester once drawn released */
+                                if (inside && !_gadtools_IsCycle(gad))
+                                    _end_gadget_verify(activeWin, gad);
                                 
                                 /* Clear active gadget */
                                 g_active_gadget = NULL;
@@ -9577,6 +9643,11 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                      * activated (MENUDOWN) or released (MENUUP), unless
                      * WFLG_RMBTRAP. The menu system consumes these events. */
                     BOOL postMouseBtn = !gadgetUsed;
+                    /* a window with a requester up reports no select
+                     * clicks (AmigaOS 3.1, probe intuition/reqgadget) */
+                    if (window && window->FirstRequest &&
+                        (code == SELECTDOWN || code == SELECTUP))
+                        postMouseBtn = FALSE;
                     if ((code == MENUDOWN || code == MENUUP) &&
                         !(window && (window->Flags & WFLG_RMBTRAP)))
                     {
@@ -13453,6 +13524,8 @@ static void _complement_gadget_area(struct Window *window, struct Requester *req
     LONG left, top, width, height;
     
     if (!window || !gad || !window->RPort) return;
+    if (!req)
+        req = _gadget_requester(window, gad);
 
     /* system gadgets show their IDS_SELECTED image instead */
     if (_is_sys_gadget(gad))
@@ -13477,7 +13550,17 @@ static void _complement_gadget_area(struct Window *window, struct Requester *req
     }
     
     _calculate_gadget_box(window, req, gad, &left, &top, &width, &height);
-    
+
+    /* a requester's gadgets live in the requester's own layer */
+    if (req && req->ReqLayer && req->ReqLayer != window->WLayer && req->ReqLayer->rp)
+    {
+        LONG rl, rt;
+        _calculate_requester_box(window, req, &rl, &rt, NULL, NULL);
+        rp = req->ReqLayer->rp;
+        left -= rl;
+        top -= rt;
+    }
+
     DPRINTF(LOG_DEBUG, "_intuition: _complement_gadget_area() gad=0x%08lx at (%ld,%ld) %ldx%ld flags=0x%04x\n",
             (ULONG)gad, left, top, width, height, (unsigned)gad->Flags);
     
@@ -13530,6 +13613,8 @@ static void _render_gadget(struct Window *window, struct Requester *req, struct 
 
     if (!window || !gad || !window->RPort)
         return;
+    if (!req)
+        req = _gadget_requester(window, gad);
     saved = *window->RPort;
     _render_gadget_impl(window, req, gad);
     *window->RPort = saved;

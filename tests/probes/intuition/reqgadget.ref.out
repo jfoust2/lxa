@@ -1,0 +1,10 @@
+Request = TRUE
+opened: reqset | reqcount=1 inrequest=1
+requester gadget 1: down id=1 up id=1 | reqcount=1 inrequest=1
+window gadget: | reqcount=1 inrequest=1
+window, beside the requester: | reqcount=1 inrequest=1
+requester, no gadget: | reqcount=1 inrequest=1
+string gadget, 7 and Return: up id=3 | reqcount=1 inrequest=1
+buffer=127
+end gadget: up id=2 reqclear | reqcount=0 inrequest=0
+window gadget after: up id=9 | reqcount=0 inrequest=0
