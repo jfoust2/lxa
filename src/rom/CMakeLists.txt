@@ -110,8 +110,20 @@ foreach(src ${ROM_ASM_SOURCES})
     list(APPEND ROM_OBJECTS ${obj})
 endforeach()
 
-# Sources compiled with -Os instead of -O2, for toolchains whose -O2 output
-# does not fit the 512 kB ROM region.  Empty by default.
+# Code outside the hot paths (requesters, prefs-style libraries, rarely used
+# devices) is compiled with -Os: 26 kB less ROM at no measurable emulated-time
+# cost (doc/rom-budget.md).  Rendering, layers, exec, dos, console, input,
+# timer and BCPL support stay at -O2.
+set(LXA_ROM_COLD_SOURCES
+    lxa_asl.c lxa_locale.c lxa_diskfont.c lxa_icon.c lxa_workbench.c
+    lxa_commodities.c lxa_iffparse.c lxa_expansion.c lxa_gadtools.c
+    lxa_dev_audio.c lxa_dev_clipboard.c lxa_dev_gameport.c lxa_dev_narrator.c
+    lxa_dev_parallel.c lxa_dev_printer.c lxa_dev_ramdrive.c lxa_dev_scsi.c
+    lxa_dev_serial.c lxa_dev_trackdisk.c
+)
+
+# Further sources to compile with -Os, for toolchains whose -O2 output does
+# not fit the 512 kB ROM region.  Empty by default.
 set(LXA_ROM_OS_SOURCES "" CACHE STRING "ROM C sources to compile with -Os (semicolon-separated)")
 
 # Extra flags for every ROM C source.  bebbo GCC of December 2026 inlines far
@@ -123,7 +135,7 @@ foreach(src ${ROM_C_SOURCES})
     get_filename_component(name ${src} NAME_WE)
     set(obj "${CMAKE_CURRENT_BINARY_DIR}/${name}.o")
     set(src_cflags ${ROM_CFLAGS} ${LXA_ROM_EXTRA_CFLAGS})
-    if(src IN_LIST LXA_ROM_OS_SOURCES)
+    if(src IN_LIST LXA_ROM_OS_SOURCES OR src IN_LIST LXA_ROM_COLD_SOURCES)
         list(APPEND src_cflags -Os)   # last -O option wins
     endif()
     add_custom_command(

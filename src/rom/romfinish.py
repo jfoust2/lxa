@@ -11,7 +11,9 @@ def main():
     src, dst, size = sys.argv[1], sys.argv[2], int(sys.argv[3])
     data = bytearray(open(src, 'rb').read())
     if len(data) > size - 20:
-        sys.exit('romfinish: ROM code (%d bytes) overlaps the ROM trailer' % len(data))
+        sys.exit('romfinish: ROM code (%d bytes) overlaps the ROM trailer by %d bytes;'
+                 ' see doc/rom-budget.md' % (len(data), len(data) - (size - 20)))
+    print('romfinish: %d bytes of ROM code, %d bytes free' % (len(data), size - 20 - len(data)))
     data.extend(b'\0' * (size - len(data)))
     data[size - 20:size - 16] = struct.pack('>I', size)
     open(dst, 'wb').write(data)
