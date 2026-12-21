@@ -7309,7 +7309,7 @@ static WORD _get_item_chain_index(struct MenuItem *firstItem, struct MenuItem *t
 }
 
 static void _get_menu_item_chain_box(struct Screen *screen, struct MenuItem *firstItem,
-                                     WORD originX, WORD originY, WORD extra,
+                                     WORD originX, WORD originY, WORD extra, BOOL sub,
                                      WORD *boxX, WORD *boxY,
                                      WORD *boxWidth, WORD *boxHeight)
 {
@@ -7329,7 +7329,16 @@ static void _get_menu_item_chain_box(struct Screen *screen, struct MenuItem *fir
         if (item->TopEdge + item->Height > maxy)
             maxy = item->TopEdge + item->Height;
     }
-    if (minx > 0)
+    /* a menu's item box reaches back to the menu's left edge, a sub-menu box
+     * covers only its sub-items (AmigaOS 3.1, probe intuition/subbox) */
+    if (sub)
+    {
+        maxx = minx;
+        for (item = firstItem; item; item = item->NextItem)
+            if (item->LeftEdge + item->Width > maxx)
+                maxx = item->LeftEdge + item->Width;
+    }
+    else if (minx > 0)
         minx = 0;
     if (miny > 0)
         miny = 0;
@@ -7375,7 +7384,7 @@ static BOOL _get_menu_submenu_box(struct Window *window,
     if (!_get_menu_submenu_origin(window, menu, item, &ox, &oy))
         return FALSE;
 
-    _get_menu_item_chain_box(window->WScreen, item->SubItem, ox, oy, 0,
+    _get_menu_item_chain_box(window->WScreen, item->SubItem, ox, oy, 0, TRUE,
                              boxX, boxY, boxWidth, boxHeight);
     return TRUE;
 }
@@ -7733,7 +7742,7 @@ static void _save_dropdown_for_menu(struct Window *window, struct Menu *menu)
 
     screen = window->WScreen;
     _menu_item_origin(screen, menu, &ox, &oy);
-    _get_menu_item_chain_box(screen, menu->FirstItem, ox, oy, 0,
+    _get_menu_item_chain_box(screen, menu->FirstItem, ox, oy, 0, FALSE,
                              &bx, &by, &bw, &bh);
     saveRight = bx + bw;
     saveBottom = by + bh;
@@ -7756,7 +7765,8 @@ static void _save_dropdown_for_menu(struct Window *window, struct Menu *menu)
 static void _render_menu_item_chain(struct Screen *screen, struct RastPort *rp,
                                     struct MenuItem *firstItem,
                                     struct MenuItem *highlightedItem,
-                                    WORD ox, WORD oy, struct Window *window, BOOL all_ghosted)
+                                    WORD ox, WORD oy, struct Window *window, BOOL all_ghosted,
+                                    BOOL sub)
 {
     struct MenuItem *item;
     UWORD pens[NUMDRIPENS + 1];
@@ -7769,7 +7779,7 @@ static void _render_menu_item_chain(struct Screen *screen, struct RastPort *rp,
     _menu_pens(window, pens);
     oldpen = rp->FgPen;
     olddm = rp->DrawMode;
-    _get_menu_item_chain_box(screen, firstItem, ox, oy, extra, &bx, &by, &bw, &bh);
+    _get_menu_item_chain_box(screen, firstItem, ox, oy, extra, sub, &bx, &by, &bw, &bh);
 
     /* box: BARBLOCKPEN inside, BARDETAILPEN frame (2 pixels left/right) */
     SetAPen(rp, pens[BARBLOCKPEN]);
@@ -7910,12 +7920,12 @@ static void _render_menu_items(struct Window *window)
     menu = g_active_menu;
     _menu_item_origin(screen, menu, &ox, &oy);
     _render_menu_item_chain(screen, &screen->RastPort, menu->FirstItem, g_active_item, ox, oy, window,
-                            !(menu->Flags & MENUENABLED));
+                            !(menu->Flags & MENUENABLED), FALSE);
 
     if (g_active_item && g_active_item->SubItem &&
         _get_menu_submenu_origin(window, menu, g_active_item, &sx, &sy))
         _render_menu_item_chain(screen, &screen->RastPort, g_active_item->SubItem,
-                                g_active_subitem, sx, sy, window, FALSE);
+                                g_active_subitem, sx, sy, window, FALSE, TRUE);
 }
 
 /*
