@@ -1,0 +1,3 @@
+GetSysTime x2000: repeated 0, backward 0, tv_micro out of range 0
+TR_GETSYSTIME x500: repeated 0, backward 0, tv_micro out of range 0
+ReadEClock x2000: repeated 0, backward 0, tv_micro out of range 0

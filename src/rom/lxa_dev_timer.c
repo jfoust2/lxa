@@ -62,6 +62,7 @@ struct TimerBase
     LONG           tb_TimeOffsetMicro;
     ULONG          tb_LastEClockHi;    /* Last returned E-Clock high word */
     ULONG          tb_LastEClockLo;    /* Last returned E-Clock low word */
+    struct timeval tb_LastSysTime;     /* last time GetSysTime() returned */
 };
 
 /* Timer unit structure (one per open) */
@@ -80,6 +81,8 @@ static void zero_request_time(struct timerequest *tr)
     tr->tr_time.tv_secs = 0;
     tr->tr_time.tv_micro = 0;
 }
+
+static void get_unique_time(struct TimerBase *timerbase, struct timeval *tv);
 
 static void get_current_time(struct TimerBase *timerbase, struct timeval *tv)
 {
@@ -447,6 +450,8 @@ static struct Library * __g_lxa_timer_InitDev  ( register struct Library    *dev
     timerbase->tb_TimeOffsetSecs = 0;
     timerbase->tb_TimeOffsetMicro = 0;
     timerbase->tb_LastEClockHi = 0;
+    timerbase->tb_LastSysTime.tv_secs = 0;
+    timerbase->tb_LastSysTime.tv_micro = 0;
     timerbase->tb_LastEClockLo = 0;
 
     /* Initialize system time */
@@ -561,7 +566,7 @@ static BPTR __g_lxa_timer_BeginIO ( register struct Library   *dev   __asm("a6")
     switch (command) {
         case TR_GETSYSTIME: {
             /* Get current system time */
-            get_current_time(timerbase, &tr->tr_time);
+            get_unique_time(timerbase, &tr->tr_time);
             
             DPRINTF (LOG_DEBUG, "_timer: TR_GETSYSTIME -> %lu.%06lu\n",
                      tr->tr_time.tv_secs, tr->tr_time.tv_micro);
@@ -596,6 +601,9 @@ static BPTR __g_lxa_timer_BeginIO ( register struct Library   *dev   __asm("a6")
             }
 
             timerbase->tb_SystemTime = tr->tr_time;
+            /* the clock may be set back: uniqueness starts again here */
+            timerbase->tb_LastSysTime.tv_secs = 0;
+            timerbase->tb_LastSysTime.tv_micro = 0;
             zero_request_time(tr);
             ioreq->io_Error = 0;
             break;
@@ -867,6 +875,34 @@ static ULONG __g_lxa_timer_ReadEClock (
 }
 
 /*
+ * The system time programs read is unique and never goes backwards, as on
+ * AmigaOS 3.1 (probe exec/systime): the host clock can return the same
+ * microsecond to consecutive calls (about 40% of them on Windows), which
+ * makes elapsed times 0.  A repeated or earlier value becomes the last
+ * one plus 1 us.
+ */
+static void get_unique_time(struct TimerBase *timerbase, struct timeval *tv)
+{
+    struct timeval *last = &timerbase->tb_LastSysTime;
+
+    Disable();
+    get_current_time(timerbase, tv);
+    if (tv->tv_secs < last->tv_secs ||
+        (tv->tv_secs == last->tv_secs && tv->tv_micro <= last->tv_micro))
+    {
+        tv->tv_secs = last->tv_secs;
+        tv->tv_micro = last->tv_micro + 1;
+        if (tv->tv_micro >= 1000000)
+        {
+            tv->tv_secs++;
+            tv->tv_micro = 0;
+        }
+    }
+    *last = *tv;
+    Enable();
+}
+
+/*
  * GetSysTime - Get current system time
  * LVO: -66
  */
@@ -874,7 +910,7 @@ static void __g_lxa_timer_GetSysTime (
     register struct Library   *dev   __asm("a6"),
     register struct timeval   *dest  __asm("a0"))
 {
-    get_current_time((struct TimerBase *)dev, dest);
+    get_unique_time((struct TimerBase *)dev, dest);
     
     DPRINTF(LOG_DEBUG, "_timer: GetSysTime -> %lu.%06lu\n", dest->tv_secs, dest->tv_micro);
 }
