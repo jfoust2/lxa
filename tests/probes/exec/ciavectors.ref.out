@@ -1,0 +1,30 @@
+-- ciab.resource
+lib_NegSize = 24
+lib_PosSize = 136
+ICR bit = 0
+AddICRVector result = NULL
+iv_Node at 64+12*bit+8 is NULL before = TRUE
+iv_Node is the Interrupt while installed = TRUE
+iv_Node is NULL after RemICRVector = TRUE
+-- ciab.resource
+lib_NegSize = 24
+lib_PosSize = 136
+ICR bit = 1
+AddICRVector result = NULL
+iv_Node at 64+12*bit+8 is NULL before = TRUE
+iv_Node is the Interrupt while installed = TRUE
+iv_Node is NULL after RemICRVector = TRUE
+-- ciaa.resource
+OpenResource = non-NULL
+timer A = "free"
+timer B = "timer.device"
+TOD alarm = "timer.device"
+serial = "keyboard.device"
+FLAG = "free"
+-- ciab.resource
+OpenResource = non-NULL
+timer A = "free"
+timer B = "free"
+TOD alarm = "graphics.library"
+serial = "free"
+FLAG = "disk.resource"

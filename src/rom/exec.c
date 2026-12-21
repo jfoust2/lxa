@@ -6,6 +6,7 @@
 #include <exec/types.h>
 #include <exec/memory.h>
 #include <exec/libraries.h>
+#include <hardware/cia.h>
 #include <exec/execbase.h>
 #include <exec/resident.h>
 #include <exec/initializers.h>
@@ -157,12 +158,17 @@ struct ExecIntVectorState
 
 static struct ExecIntVectorState g_IntVectorState[16];
 
+/* As on 3.1 (probe exec/ciavectors): one struct IntVector per ICR bit at
+ * offset 64, its iv_Node the vector's owner.  Programs read it directly:
+ * Fred Fish StopWatch takes a NULL at ciab.resource+72 for "timer A free". */
 struct LxaCIAResource
 {
     struct Library lib;
     UBYTE enable_mask;
     UBYTE active_mask;
-    struct Interrupt *vectors[5];
+    UBYTE pad[64 - sizeof(struct Library) - 2];
+    struct IntVector iv[5];
+    UBYTE pad2[136 - 64 - 5 * sizeof(struct IntVector)];   /* 3.1's lib_PosSize */
 };
 
 static struct Interrupt *_cia_AddICRVector(register struct Library *resource __asm("a6"),
@@ -249,10 +255,12 @@ static struct Interrupt *_cia_AddICRVector(register struct Library *resource __a
         return interrupt;
     }
 
-    old = cia->vectors[iCRBit];
+    old = (struct Interrupt *)cia->iv[iCRBit].iv_Node;
     if (!old)
     {
-        cia->vectors[iCRBit] = interrupt;
+        cia->iv[iCRBit].iv_Data = interrupt->is_Data;
+        cia->iv[iCRBit].iv_Code = interrupt->is_Code;
+        cia->iv[iCRBit].iv_Node = &interrupt->is_Node;
         cia->enable_mask |= (1U << iCRBit);
     }
 
@@ -272,9 +280,11 @@ static VOID _cia_RemICRVector(register struct Library *resource __asm("a6"),
         return;
     }
 
-    if (cia->vectors[iCRBit] == interrupt)
+    if (cia->iv[iCRBit].iv_Node == &interrupt->is_Node)
     {
-        cia->vectors[iCRBit] = NULL;
+        cia->iv[iCRBit].iv_Data = NULL;
+        cia->iv[iCRBit].iv_Code = NULL;
+        cia->iv[iCRBit].iv_Node = NULL;
         cia->enable_mask &= ~(1U << iCRBit);
     }
 }
@@ -323,7 +333,7 @@ static void cia_service(struct LxaCIAResource *cia)
     for (bit = 0; bit < 5; bit++)
     {
         UBYTE m = (UBYTE)(1U << bit);
-        struct Interrupt *irq = cia->vectors[bit];
+        struct Interrupt *irq = (struct Interrupt *)cia->iv[bit].iv_Node;
 
         if (!(cia->active_mask & cia->enable_mask & m))
             continue;
@@ -375,6 +385,24 @@ static WORD _cia_SetICR(register struct Library *resource __asm("a6"),
     return old_mask;
 }
 
+/* The vectors 3.1's own system components hold after boot (probe
+ * exec/ciavectors): a program asking for one of them is refused as there.
+ * lxa's devices do not run on CIA interrupts, so the owners do nothing. */
+static ULONG cia_system_owner(void) { return 0; }
+
+static const struct Interrupt g_cia_owners[4] = {
+    { { NULL, NULL, NT_INTERRUPT, 0, (char *)"timer.device" }, NULL, (VOID (*)())cia_system_owner },
+    { { NULL, NULL, NT_INTERRUPT, 0, (char *)"keyboard.device" }, NULL, (VOID (*)())cia_system_owner },
+    { { NULL, NULL, NT_INTERRUPT, 0, (char *)"graphics.library" }, NULL, (VOID (*)())cia_system_owner },
+    { { NULL, NULL, NT_INTERRUPT, 0, (char *)"disk.resource" }, NULL, (VOID (*)())cia_system_owner },
+};
+
+static void cia_set_owner(struct LxaCIAResource *cia, int bit, const struct Interrupt *irq)
+{
+    cia->iv[bit].iv_Code = irq->is_Code;
+    cia->iv[bit].iv_Node = (struct Node *)&irq->is_Node;
+}
+
 static struct Library *exec_create_cia_resource(struct ExecBase *SysBase,
                                                 CONST_STRPTR name)
 {
@@ -406,6 +434,18 @@ static struct Library *exec_create_cia_resource(struct ExecBase *SysBase,
     cia->lib.lib_Flags = LIBF_SUMUSED | LIBF_CHANGED;
     cia->lib.lib_NegSize = sizeof(struct JumpVec) * 4;
     cia->lib.lib_PosSize = sizeof(*cia);
+
+    if (name[3] == 'a')         /* ciaa: timer B, TOD alarm, serial port */
+    {
+        cia_set_owner(cia, CIAICRB_TB, &g_cia_owners[0]);
+        cia_set_owner(cia, CIAICRB_ALRM, &g_cia_owners[0]);
+        cia_set_owner(cia, CIAICRB_SP, &g_cia_owners[1]);
+    }
+    else                        /* ciab: TOD alarm, FLAG */
+    {
+        cia_set_owner(cia, CIAICRB_ALRM, &g_cia_owners[2]);
+        cia_set_owner(cia, CIAICRB_FLG, &g_cia_owners[3]);
+    }
 
     AddTail(&SysBase->ResourceList, (struct Node *)&cia->lib);
     return &cia->lib;
