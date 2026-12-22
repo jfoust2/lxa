@@ -2117,15 +2117,16 @@ bool display_poll_events(void)
             case SDL_KEYDOWN:
             case SDL_KEYUP:
             {
-                int keypad_qual;
+                int key_qual;
 
                 disp_event.type = DISPLAY_EVENT_KEY;
+                disp_event.button_down = (event.type == SDL_KEYDOWN);
                 disp_event.rawkey = sdl_key_event_to_rawkey(event.key.keysym.scancode,
                                                             event.key.keysym.sym,
-                                                            &keypad_qual);
-                disp_event.button_down = (event.type == SDL_KEYDOWN);
-                disp_event.qualifier = sdl_mod_to_qualifier(event.key.keysym.mod) |
-                                       button_qualifier(g_sdl_buttons) | keypad_qual;
+                                                            event.key.keysym.mod,
+                                                            disp_event.button_down,
+                                                            &key_qual);
+                disp_event.qualifier = key_qual | button_qualifier(g_sdl_buttons);
             }
                 disp_event.mouse_x = g_mouse_x;
                 disp_event.mouse_y = g_mouse_y;

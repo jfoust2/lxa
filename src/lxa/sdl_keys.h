@@ -13,8 +13,11 @@ int sdl_key_to_rawkey(int keycode);
 int sdl_scancode_to_rawkey(int scancode, bool *keypad);
 /* SDL_Keymod -> IEQUALIFIER bits */
 int sdl_mod_to_qualifier(int mod);
-/* a key event: raw key code (0xFF unknown); *qualifier gets
- * IEQUALIFIER_NUMERICPAD for keypad keys */
-int sdl_key_event_to_rawkey(int scancode, int keycode, int *qualifier);
+/* a key event: raw key code (0xFF unknown, no up prefix); *qualifier gets
+ * the keyboard qualifiers, IEQUALIFIER_NUMERICPAD for keypad keys.
+ * Control+Alt (Control+Option) with 0-9 - = . Return / \ [ ] stands in
+ * for the numeric keypad; a release is sent as the key its press was. */
+int sdl_key_event_to_rawkey(int scancode, int keycode, int mod, bool down,
+                            int *qualifier);
 
 #endif
