@@ -1,0 +1,70 @@
+handler port = TRUE
+-- DeviceProc of a relative name
+DeviceProc("pkt_a") = the handler = TRUE
+  IoErr = the current directory = TRUE
+GetDeviceProc = TRUE
+  dvp_Port = the handler = TRUE
+  dvp_Lock = the current directory = TRUE
+  dvp_Flags = 0x00000000
+DeviceProc("T:pkt_a") = the handler = TRUE
+-- ACTION_SET_DATE
+SET_DATE = TRUE
+  Lock = TRUE
+  fib_FileName = "pkt_a"
+  fib_DirEntryType = -3
+  fib_Protection = 0x00000000
+  ds_Days = 5000
+  ds_Minute = 61
+  ds_Tick = 1234
+  fib_Comment = ""
+SET_DATE missing = FALSE, IoErr = 205
+-- ACTION_SET_PROTECT
+SET_PROTECT = TRUE
+  Lock = TRUE
+  fib_FileName = "pkt_a"
+  fib_DirEntryType = -3
+  fib_Protection = 0x00000011
+  ds_Days = 5000
+  ds_Minute = 61
+  ds_Tick = 1234
+  fib_Comment = ""
+-- ACTION_SET_COMMENT
+SET_COMMENT = TRUE
+  Lock = TRUE
+  fib_FileName = "pkt_a"
+  fib_DirEntryType = -3
+  fib_Protection = 0x00000000
+  ds_Days = 5000
+  ds_Minute = 61
+  ds_Tick = 1234
+  fib_Comment = "a comment"
+-- locks
+LOCATE_OBJECT = TRUE
+EXAMINE_OBJECT = TRUE
+  fib_FileName = "pkt_a"
+  fib_Size = 6
+COPY_DIR = TRUE
+FREE_LOCK copy = TRUE
+PARENT = TRUE
+EXAMINE_OBJECT parent = TRUE
+  fib_DirEntryType > 0 = 1
+FREE_LOCK = TRUE
+EXAMINE_OBJECT dir = TRUE
+EXAMINE_NEXT found pkt_a as a BCPL string = TRUE
+EXAMINE_NEXT end IoErr = 0
+LOCATE_OBJECT missing = FALSE, IoErr = 205
+-- ACTION_CREATE_DIR / RENAME / DELETE
+CREATE_DIR = TRUE
+  Lock = TRUE
+  fib_FileName = "pkt_d"
+  fib_DirEntryType = 2
+  fib_Protection = 0x00000000
+  fib_Comment = ""
+RENAME_OBJECT = TRUE
+  pkt_b exists = TRUE
+DELETE_OBJECT = TRUE
+DELETE_OBJECT dir = TRUE
+DELETE_OBJECT missing = FALSE, IoErr = 205
+-- other
+FLUSH = TRUE
+unknown action = FALSE, IoErr = 209

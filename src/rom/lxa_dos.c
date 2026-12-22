@@ -380,6 +380,152 @@ static BPTR lxa_dos_alloc_temp_console_handle(LONG arg1, struct FileHandle **fh_
 
 static BOOL lxa_dos_con_port_packet(struct MsgPort *port, struct Message *message);
 
+/* a packet's BSTR name as a C string */
+static void lxa_dos_fs_bstr(BSTR b, char *buf, int size)
+{
+    const UBYTE *p = (const UBYTE *)BADDR(b);
+    int n = p ? p[0] : 0;
+
+    if (n > size - 1)
+        n = size - 1;
+    if (n > 0)
+        CopyMem((APTR)(p + 1), buf, n);
+    buf[n] = 0;
+}
+
+/* a C string in place into a BCPL string (length byte first), and back */
+static void lxa_dos_fs_b_from_c(char *s, int size)
+{
+    int n = 0, i;
+
+    while (n < size - 1 && s[n])
+        n++;
+    if (n > 255)
+        n = 255;
+    for (i = n; i > 0; i--)
+        s[i] = s[i - 1];
+    s[0] = (char)n;
+    if (n + 1 < size)
+        s[n + 1] = 0;
+}
+
+static void lxa_dos_fs_c_from_b(char *s, int size)
+{
+    int n = (UBYTE)s[0], i;
+
+    if (n > size - 1)
+        n = size - 1;
+    for (i = 0; i < n; i++)
+        s[i] = s[i + 1];
+    s[n] = 0;
+}
+
+/*
+ * The lock/name packets of a file system handler, for programs that send
+ * them themselves (LHArc 1.x sets each extracted file's date with
+ * ACTION_SET_DATE: before dos 2.0 there was no SetFileDate()).  lxa's
+ * file system has no handler process, so they run the DOS calls in the
+ * sender's context, relative to the packet's lock (probe dos/fspkt,
+ * captured on the RAM handler of 3.1).  Returns FALSE for other types.
+ */
+static BOOL lxa_dos_fs_name_packet(struct DosPacket *dp, LONG *res1, LONG *res2)
+{
+    char name[256], name2[256];
+    BPTR old;
+    LONG r = DOSFALSE;
+
+    switch (dp->dp_Type)
+    {
+        case ACTION_SET_DATE:      /* Arg2 lock, Arg3 name, Arg4 DateStamp */
+        case ACTION_SET_PROTECT:   /* Arg2 lock, Arg3 name, Arg4 bits */
+        case ACTION_SET_COMMENT:   /* Arg2 lock, Arg3 name, Arg4 BSTR comment */
+            lxa_dos_fs_bstr((BSTR)dp->dp_Arg3, name, sizeof(name));
+            old = CurrentDir((BPTR)dp->dp_Arg2);
+            if (dp->dp_Type == ACTION_SET_DATE)
+                r = SetFileDate((STRPTR)name, (struct DateStamp *)dp->dp_Arg4);
+            else if (dp->dp_Type == ACTION_SET_PROTECT)
+                r = SetProtection((STRPTR)name, dp->dp_Arg4);
+            else
+            {
+                lxa_dos_fs_bstr((BSTR)dp->dp_Arg4, name2, sizeof(name2));
+                r = SetComment((STRPTR)name, (STRPTR)name2);
+            }
+            CurrentDir(old);
+            break;
+        case ACTION_LOCATE_OBJECT: /* Arg1 lock, Arg2 name, Arg3 mode */
+        case ACTION_CREATE_DIR:    /* Arg1 lock, Arg2 name */
+        case ACTION_DELETE_OBJECT: /* Arg1 lock, Arg2 name */
+            lxa_dos_fs_bstr((BSTR)dp->dp_Arg2, name, sizeof(name));
+            old = CurrentDir((BPTR)dp->dp_Arg1);
+            if (dp->dp_Type == ACTION_LOCATE_OBJECT)
+                r = (LONG)Lock((STRPTR)name, dp->dp_Arg3);
+            else if (dp->dp_Type == ACTION_CREATE_DIR)
+                r = (LONG)CreateDir((STRPTR)name);
+            else
+                r = DeleteFile((STRPTR)name);
+            CurrentDir(old);
+            break;
+        case ACTION_RENAME_OBJECT: /* Arg1 lock, Arg2 name, Arg3 lock, Arg4 name */
+        {
+            char from[256], to[256];
+
+            from[0] = to[0] = 0;
+            lxa_dos_fs_bstr((BSTR)dp->dp_Arg2, name, sizeof(name));
+            lxa_dos_fs_bstr((BSTR)dp->dp_Arg4, name2, sizeof(name2));
+            if ((dp->dp_Arg1 && !NameFromLock((BPTR)dp->dp_Arg1, (STRPTR)from, sizeof(from))) ||
+                (dp->dp_Arg3 && !NameFromLock((BPTR)dp->dp_Arg3, (STRPTR)to, sizeof(to))) ||
+                !AddPart((STRPTR)from, (STRPTR)name, sizeof(from)) ||
+                !AddPart((STRPTR)to, (STRPTR)name2, sizeof(to)))
+                break;
+            r = Rename((STRPTR)from, (STRPTR)to);
+            break;
+        }
+        case ACTION_FREE_LOCK:
+            UnLock((BPTR)dp->dp_Arg1);
+            r = DOSTRUE;
+            break;
+        case ACTION_COPY_DIR:
+            r = (LONG)DupLock((BPTR)dp->dp_Arg1);
+            break;
+        case ACTION_PARENT:
+            r = (LONG)ParentDir((BPTR)dp->dp_Arg1);
+            break;
+        case ACTION_EXAMINE_OBJECT:
+        case ACTION_EXAMINE_NEXT:
+        {
+            /* at packet level fib_FileName and fib_Comment are BCPL
+             * strings (Examine()/ExNext() convert them) */
+            struct FileInfoBlock *fib = (struct FileInfoBlock *)BADDR(dp->dp_Arg2);
+
+            if (!fib)
+                break;
+            if (dp->dp_Type == ACTION_EXAMINE_NEXT)
+            {
+                lxa_dos_fs_c_from_b((char *)fib->fib_FileName, sizeof(fib->fib_FileName));
+                lxa_dos_fs_c_from_b((char *)fib->fib_Comment, sizeof(fib->fib_Comment));
+                r = ExNext((BPTR)dp->dp_Arg1, fib);
+            }
+            else
+                r = Examine((BPTR)dp->dp_Arg1, fib);
+            if (r)
+            {
+                lxa_dos_fs_b_from_c((char *)fib->fib_FileName, sizeof(fib->fib_FileName));
+                lxa_dos_fs_b_from_c((char *)fib->fib_Comment, sizeof(fib->fib_Comment));
+            }
+            break;
+        }
+        case ACTION_FLUSH:
+            *res1 = DOSTRUE;
+            *res2 = 0;
+            return TRUE;
+        default:
+            return FALSE;
+    }
+    *res1 = r;
+    *res2 = r ? 0 : IoErr();
+    return TRUE;
+}
+
 BOOL lxa_dos_try_handle_special_port(struct MsgPort *port, struct Message *message)
 {
     struct DosPacket *dp;
@@ -442,7 +588,8 @@ BOOL lxa_dos_try_handle_special_port(struct MsgPort *port, struct Message *messa
                 break;
             }
             default:
-                res2 = ERROR_ACTION_NOT_KNOWN;
+                if (!lxa_dos_fs_name_packet(dp, &res1, &res2))
+                    res2 = ERROR_ACTION_NOT_KNOWN;
                 break;
         }
         _dos_ReplyPkt(DOSBase, dp, res1, res2);
@@ -7902,6 +8049,27 @@ struct DevProc * _dos_GetDeviceProc ( register struct DosLibrary * __dos_a6 __as
             UnLock(dp->dvp_Lock);
         dp->dvp_Lock = 0;
         dp->dvp_Flags = 0;
+    }
+
+    const char *c = (const char *)name;
+
+    while (*c && *c != ':')
+        c++;
+    if (!*c)
+    {
+        /* a name without a device is relative to the current directory:
+         * its handler and its lock (AmigaOS 3.1, probe dos/fspkt; LHArc
+         * 1.x sends ACTION_SET_DATE to DeviceProc() of the name) */
+        struct Process *me = (struct Process *)FindTask(NULL);
+        BPTR cd = (me && me->pr_Task.tc_Node.ln_Type == NT_PROCESS) ? me->pr_CurrentDir : 0;
+        struct FileLock *fl = (struct FileLock *)BADDR(cd);
+
+        dp->dvp_Port = (fl && fl->fl_Task) ? fl->fl_Task : lxa_dos_fs_port();
+        dp->dvp_Lock = cd;
+        dp->dvp_Flags = 0;
+        dp->dvp_DevNode = NULL;
+        SetIoErr(0);
+        return dp;
     }
 
     result = (struct DevProc *)emucall3(EMU_CALL_DOS_GETDEVPROC, (ULONG)name, (ULONG)dp, (ULONG)&ioerr);
