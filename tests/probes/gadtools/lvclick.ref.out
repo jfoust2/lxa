@@ -1,0 +1,12 @@
+-- click Amiga
+  up:id=1,code=1
+  shown "Amiga"
+-- press DCTV, release Firecracker
+  up:id=1,code=4
+  shown "Firecracker"
+-- click EGS, selection reset while the button is down
+  up:id=1,code=3
+  shown "EGS"
+-- click DCTV
+  up:id=1,code=2
+  shown "DCTV"

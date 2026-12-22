@@ -424,6 +424,44 @@ static void gt_lv_update_prop(struct GTGadgetData *data)
                        &pi->VertPot, &pi->VertBody);
 }
 
+/* GTLV_ShowSelected with a string gadget: it shows the selected item's
+ * name (AmigaOS 3.1, probe gadtools/lvclick; LightRAVE's display list) */
+static void gt_lv_show_selected(struct GTGadgetData *data, struct Window *win)
+{
+    struct Gadget *sg = data->lv_string;
+    struct StringInfo *si = sg ? (struct StringInfo *)sg->SpecialInfo : NULL;
+    struct List *list = (struct List *)data->aux;
+    STRPTR name = NULL;
+    WORD len = 0;
+
+    if (!si || !si->Buffer || si->MaxChars < 1)
+        return;
+    if (data->value >= 0 && list && list != (struct List *)~0)
+    {
+        struct Node *n;
+        LONG k = 0;
+        for (n = list->lh_Head; n->ln_Succ; n = n->ln_Succ, k++)
+            if (k == data->value)
+            {
+                name = (STRPTR)n->ln_Name;
+                break;
+            }
+    }
+    if (!name)
+        return;
+    while (name[len] && len < si->MaxChars - 1)
+    {
+        si->Buffer[len] = name[len];
+        len++;
+    }
+    si->Buffer[len] = '\0';
+    si->NumChars = len;
+    si->BufferPos = 0;
+    si->DispPos = 0;
+    if (win)
+        RefreshGList(sg, win, NULL, 1);
+}
+
 static void gt_lv_clamp_top(struct GTGadgetData *data)
 {
     LONG max = gt_list_count((struct List *)data->aux) - gt_lv_visible(data);
@@ -1997,6 +2035,7 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
                 ((struct ExtGadget *)sg)->MoreFlags &= ~GMORE_GADGETHELP;
                 ((struct ExtGadget *)pub)->BoundsHeight += sdata->box_h;
                 data->lv_string = sg;
+                gt_lv_show_selected(data, NULL);
                 (void)sgg;
             }
             break;
@@ -2639,16 +2678,24 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
                 if (disp < 0 || disp > len)
                     disp = 0;
                 fit = lxa_text_fit(rp, si->Buffer + disp, len - disp, gw);
+                /* GTST_Justification / GACT_STRINGCENTER, GACT_STRINGRIGHT
+                 * (AmigaOS 3.1: LightRAVE's display list shows the
+                 * selected device centred) */
+                WORD tx = mgl, tw = fit > 0 ? TextLength(rp, si->Buffer + disp, fit) : 0;
+                if (mg->Activation & GACT_STRINGCENTER)
+                    tx = mgl + (gw - tw) / 2;
+                else if (mg->Activation & GACT_STRINGRIGHT)
+                    tx = mgl + gw - tw;
                 SetAPen(rp, pens[TEXTPEN]);
                 SetBPen(rp, pens[BACKGROUNDPEN]);
                 SetDrMd(rp, JAM2);
-                Move(rp, mgl, mgt + rp->TxBaseline);
+                Move(rp, tx, mgt + rp->TxBaseline);
                 if (fit > 0)
                     Text(rp, si->Buffer + disp, fit);
                 if (mg->Flags & GFLG_SELECTED)
                 {
                     WORD pos = si->BufferPos - disp;
-                    WORD cx = mgl + ((pos > 0) ? TextLength(rp, si->Buffer + disp, pos) : 0);
+                    WORD cx = tx + ((pos > 0) ? TextLength(rp, si->Buffer + disp, pos) : 0);
                     WORD cw = (si->BufferPos < len) ? TextLength(rp, si->Buffer + si->BufferPos, 1)
                                                     : TextLength(rp, (STRPTR)" ", 1);
                     SetDrMd(rp, COMPLEMENT);
@@ -3167,6 +3214,7 @@ void _gadtools_GT_SetGadgetAttrsA ( register struct GadToolsBase *GadToolsBase _
                 if (tag)
                 {
                     data->value = (LONG)tag->ti_Data;
+                    gt_lv_show_selected(data, win);
                     needs_refresh = TRUE;
                 }
                 tag = gt_find_tagitem(GTLV_MakeVisible, taglist);
@@ -4099,6 +4147,10 @@ static BOOL gt_translate_imsg(struct IntuiMessage *m)
         return TRUE;
     role = gt_gad(g) ? gt_gad(g)->role : GT_ROLE_MAIN;
 
+    /* a list reports its item on the GADGETUP only; the program never
+     * sees the GADGETDOWN (AmigaOS 3.1, probe gadtools/lvclick) */
+    if (data->kind == GT_KIND_LISTVIEW && role == GT_ROLE_MAIN && m->Class == IDCMP_GADGETDOWN)
+        return FALSE;
     if (data->kind == GT_KIND_LISTVIEW && role != GT_ROLE_MAIN)
     {
         if (role == GT_ROLE_LVPROP && data->lv_prop && data->lv_prop->SpecialInfo)
@@ -4124,8 +4176,19 @@ static BOOL gt_translate_imsg(struct IntuiMessage *m)
         }
         m->Code = (UWORD)data->value;
     }
-    else if (data->kind == GT_KIND_PALETTE ||
-             (data->kind == GT_KIND_LISTVIEW && m->Class == IDCMP_GADGETUP))
+    else if (data->kind == GT_KIND_LISTVIEW && m->Class == IDCMP_GADGETUP)
+    {
+        /* the item is the one under the pointer when the button goes up,
+         * taken from the message (AmigaOS 3.1, probe gadtools/lvclick:
+         * also when the program reset the selection or recreated its
+         * gadgets while the button was down) */
+        if (data->main)
+            _gadtools_HandleClick(data->main, (LONG)m->MouseX - data->main->LeftEdge,
+                                  (LONG)m->MouseY - data->main->TopEdge);
+        gt_lv_show_selected(data, m->IDCMPWindow);
+        m->Code = (UWORD)data->value;
+    }
+    else if (data->kind == GT_KIND_PALETTE)
         m->Code = (UWORD)data->value;
     m->IAddress = (APTR)data->pub;
     return TRUE;
