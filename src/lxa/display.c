@@ -2127,6 +2127,25 @@ bool display_poll_events(void)
                                                             disp_event.button_down,
                                                             &key_qual);
                 disp_event.qualifier = key_qual | button_qualifier(g_sdl_buttons);
+                if (event.key.repeat)
+                    disp_event.qualifier |= 0x0200;     /* IEQUALIFIER_REPEAT */
+                {
+                    /* LXA_KEYTRACE=1: what the host keyboard sends */
+                    static int keytrace = -1;
+                    if (keytrace < 0)
+                    {
+                        const char *e = getenv("LXA_KEYTRACE");
+                        keytrace = e && *e && *e != '0';
+                    }
+                    if (keytrace)
+                        fprintf(stderr, "key %s: scancode %d (%s) keycode 0x%x mod 0x%x%s -> raw 0x%02x qualifier 0x%04x\n",
+                                disp_event.button_down ? "down" : "up",
+                                (int)event.key.keysym.scancode,
+                                SDL_GetScancodeName(event.key.keysym.scancode),
+                                (unsigned)event.key.keysym.sym, (unsigned)event.key.keysym.mod,
+                                event.key.repeat ? " repeat" : "",
+                                disp_event.rawkey, disp_event.qualifier);
+                }
             }
                 disp_event.mouse_x = g_mouse_x;
                 disp_event.mouse_y = g_mouse_y;
