@@ -1626,6 +1626,25 @@ static void _render_menu_items_in_place(struct Window *window);
 static void _enter_menu_mode(struct Window *window, struct Screen *screen, WORD mouseX, WORD mouseY);
 static void _exit_menu_mode(struct Window *window, WORD mouseX, WORD mouseY);
 static void _render_screen_title_bar(struct Screen *screen);
+
+/* the screen bar shows the active window's screen title, or the screen's
+ * default title when the window has none (3.1: Professional Draw's error
+ * window, no screen title on a screen without a default title, blanks the
+ * bar; LightRAVE's window shows "Workbench Screen") */
+static void _intuition_show_window_screen_title(struct Window *window)
+{
+    struct Screen *screen = window ? window->WScreen : NULL;
+    UBYTE *title;
+
+    if (!screen)
+        return;
+    title = window->ScreenTitle ? window->ScreenTitle : screen->DefaultTitle;
+    if (screen->Title == title)
+        return;
+    screen->Title = title;
+    if (screen->Flags & SHOWTITLE)
+        _render_screen_title_bar(screen);
+}
 static UWORD _find_menu_commkey(struct Menu *strip, char key);
 static void _menu_check_item(struct MenuItem *chain, struct MenuItem *item, BOOL mark_toggled);
 static void _menu_sync_drawn_flags(void);
@@ -12128,6 +12147,7 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
         IntuitionBase->ActiveWindow = window;
         IntuitionBase->ActiveScreen = window->WScreen;  /* screen of the active window */
         window->Flags |= WFLG_WINDOWACTIVE;
+        _intuition_show_window_screen_title(window);
 
         if (window->IDCMPFlags & IDCMP_ACTIVEWINDOW)
         {
@@ -14638,6 +14658,7 @@ VOID _intuition_ActivateWindow ( register struct IntuitionBase * IntuitionBase _
     if (window->WScreen)
         IntuitionBase->ActiveScreen = window->WScreen;
     window->Flags |= WFLG_WINDOWACTIVE;
+    _intuition_show_window_screen_title(window);
     _post_idcmp_message(window, IDCMP_ACTIVEWINDOW, 0, 0,
                         window, 0, 0);
     /* Re-render frame to show active title bar colors */
