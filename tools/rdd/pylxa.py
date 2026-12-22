@@ -128,8 +128,9 @@ class Lxa:
         # of their files (System:C/List) resolve as before.
         root = os.path.join(self._tmp, "SYS")
         os.makedirs(root)
+        # S: is a private copy (installers append to S:user-startup)
         links = {"C": os.path.join(sysbuild, "C"), "Libs": os.path.join(system, "Libs"),
-                 "S": os.path.join(system, "S"), "System": os.path.join(sysbuild, "System"),
+                 "System": os.path.join(sysbuild, "System"),
                  "Fonts": os.path.join(system, "Fonts"), "Tests": os.path.join(samples, "Tests"),
                  "Rexxc": os.path.join(sysbuild, "Rexxc")}
         for name in ("C", "Classes", "Devs", "Expansion", "Fonts", "L", "Libs", "Locale", "Prefs",
@@ -139,6 +140,9 @@ class Lxa:
                 _link_dir(target, os.path.join(root, name))
             elif name != "Tests":
                 os.makedirs(os.path.join(root, name))
+        if os.path.isdir(os.path.join(system, "S")):
+            shutil.rmtree(os.path.join(root, "S"))
+            shutil.copytree(os.path.join(system, "S"), os.path.join(root, "S"), symlinks=True)
         # the drawers of a Workbench 3.1 DEVS: (Fish KeyMapEd locks DEVS:Keymaps)
         for sub in ("DataTypes", "DOSDrivers", "Keymaps", "Monitors", "Printers"):
             os.makedirs(os.path.join(root, "Devs", sub))
@@ -147,12 +151,17 @@ class Lxa:
             shutil.copytree(os.path.join(system, "Prefs", "Env-Archive"), envarc, symlinks=True)
         else:
             os.makedirs(envarc)
+        os.makedirs(os.path.join(envarc, "Sys"), exist_ok=True)
         self.assign("SYS", root)
         self.assign_add("SYS", samples)
         self.assign_add("SYS", system)
         if os.path.isdir(sysbuild):
             self.assign_add("SYS", sysbuild)
-        self.assign("LIBS", os.path.join(system, "Libs"))
+        # a private drawer first: libraries an installer copies to LIBS:
+        # land there, never in the checked-in share/lxa/System/Libs
+        self.assign("LIBS", os.path.join(self._tmp, "Libs"))
+        os.makedirs(os.path.join(self._tmp, "Libs"))
+        self.assign_add("LIBS", os.path.join(system, "Libs"))
         disklibs = os.path.join(sysbuild, "Libs")   # lxa's disk libraries
         if os.path.isdir(disklibs):
             self.assign_add("LIBS", disklibs)
@@ -165,10 +174,15 @@ class Lxa:
         gadgets = os.path.join(system, "Libs", "gadgets")
         if os.path.isdir(gadgets):
             self.assign("GADGETS", gadgets)
-        # RAM: is the volume "Ram Disk"; T: and ENV: are drawers in it (3.1)
+        # RAM: is the volume "Ram Disk"; T: and ENV: are drawers in it.  The
+        # 3.1 Startup-Sequence: "MakeDir RAM:T RAM:Clipboards RAM:ENV
+        # RAM:ENV/Sys", "Copy ENVARC: RAM:ENV ALL" (Caligari24 creates
+        # ENV:sys/Pointer.prefs and gives up when it cannot)
         ram = os.path.join(self._tmp, "RAM")
-        for d in ("T", "ENV"):
+        for d in ("T", "Clipboards"):
             os.makedirs(os.path.join(ram, d))
+        shutil.copytree(envarc, os.path.join(ram, "ENV"), symlinks=True)
+        os.makedirs(os.path.join(ram, "ENV", "Sys"), exist_ok=True)
         self.drive("RAM", ram)
         self.assign("T", os.path.join(ram, "T"))
         self.assign("ENV", os.path.join(ram, "ENV"))

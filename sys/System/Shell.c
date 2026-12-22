@@ -448,16 +448,23 @@ static BPTR find_command(const char *name, struct Segment **res, BPTR *home,
             return 0;
     }
 
+    /* "C:name", not Lock("C:"): C: may be a multi-directory assign (the
+     * Assign ADD of a user, or lxa's program-local c/ drawer in front of
+     * SYS:C) and every one of its directories is searched, as on 3.1.
+     * Commodore's Installer runs "copy" with C: = its disk's c/ + SYS:C. */
     {
-        BPTR c = Lock((STRPTR)"C:", SHARED_LOCK);
-        if (c) {
-            seg = load_from(c, name, home);
-            if (!seg)
-                is_script(c, name, script, slen);
-            UnLock(c);
-            if (seg)
-                return seg;
-        }
+        char cname[256];
+        int n = 0;
+        const char *p;
+
+        cname[n++] = 'C';
+        cname[n++] = ':';
+        for (p = name; *p && n < (int)sizeof(cname) - 1; p++)
+            cname[n++] = *p;
+        cname[n] = '\0';
+        if ((seg = load_from(me->pr_CurrentDir, cname, home)))
+            return seg;
+        is_script(me->pr_CurrentDir, cname, script, slen);
     }
     return 0;
 }

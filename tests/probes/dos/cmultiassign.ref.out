@@ -1,0 +1,6 @@
+assign C: empty drawer = TRUE
+add SYS:C = TRUE
+System copy rc = 0
+copied = 1
+unknown command rc = 10
+restore C: = TRUE

@@ -1127,6 +1127,8 @@ bool vfs_setup_environment(void)
         if (make_path(path, sizeof(path), "/System/Fonts")) ensure_dir(path);
         if (make_path(path, sizeof(path), "/System/Prefs")) ensure_dir(path);
         if (make_path(path, sizeof(path), "/System/Prefs/Env-Archive")) ensure_dir(path);
+        /* ENV:Sys exists on AmigaOS (3.1 Startup-Sequence: MakeDir RAM:ENV/Sys) */
+        if (make_path(path, sizeof(path), "/System/Prefs/Env-Archive/Sys")) ensure_dir(path);
 
         /* Check for and apply any updates to system binaries */
         update_system_binaries();
@@ -1183,6 +1185,10 @@ bool vfs_setup_environment(void)
 
     if (!make_path(path, sizeof(path), "/System/Prefs/Env-Archive")) return false;
     if (!ensure_dir(path)) return false;
+    {
+        char sys_path[PATH_MAX];
+        if (make_path(sys_path, sizeof(sys_path), "/System/Prefs/Env-Archive/Sys")) ensure_dir(sys_path);
+    }
     
     /* Try to copy system files from installation or build directory */
     const char *data_dir = get_data_dir();

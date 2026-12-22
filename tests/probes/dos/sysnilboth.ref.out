@@ -1,0 +1,9 @@
+same handle, user shell rc = 0
+  copied = 1
+same handle, boot shell rc = 0
+  copied = 1
+two handles, user shell rc = 0
+  copied = 1
+same handle, Execute rc = 0
+  copied = 1
+same handle, unknown command rc = 10
