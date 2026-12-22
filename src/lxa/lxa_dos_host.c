@@ -9,6 +9,7 @@
 
 #define _GNU_SOURCE    /* statx() */
 #include "lxa_internal.h"
+#include "lxa_missing.h"
 #include "lxa_hostpath.h"
 #include "lxa_memory.h"
 #include "lxa_vclock.h"
@@ -1109,6 +1110,37 @@ char *_mgetstr (uint32_t address)
  * ERROR_DEVICE_NOT_MOUNTED, as AmigaOS does */
 static bool g_path_unknown_device = false;
 
+/* a path whose device, volume or assign name lxa does not know goes to
+ * the log of missing things (lxa_missing.c): an install folder lacks it */
+static void _dos_note_unknown_device (const char *amiga_path)
+{
+    static const char *const handlers[] = { "NIL", "CON", "RAW", "PIPE", "PRT", "PAR", "SER",
+                                            "AUX", "SPEAK", "PROGDIR", "CONSOLE", "*", NULL };
+    const char *colon = strchr (amiga_path, ':');
+    char dev[64];
+    size_t dlen;
+    int i;
+
+    if (!colon || colon == amiga_path)
+        return;
+    dlen = (size_t)(colon - amiga_path);
+    if (dlen >= sizeof(dev))
+        return;
+    memcpy (dev, amiga_path, dlen);
+    dev[dlen] = '\0';
+    for (i = 0; handlers[i]; i++)
+        if (!strcasecmp (dev, handlers[i]))
+            return;
+    if (vfs_get_drive_path (dev) || vfs_assign_exists (dev) || vfs_device_of_volume (dev))
+        return;
+    {
+        uint32_t sysbase = m68k_read_memory_32 (4);
+        uint32_t task = sysbase ? m68k_read_memory_32 (sysbase + EXECBASE_THISTASK) : 0;
+        uint32_t tname = task ? m68k_read_memory_32 (task + 10) : 0;
+        lxa_missing_record (LXA_MISSING_VOLUME, dev, 0, 0, tname ? _mgetstr (tname) : "");
+    }
+}
+
 static void _dos_path2linux (const char *amiga_path, char *linux_path, int buf_len)
 {
     g_path_unknown_device = false;
@@ -1119,6 +1151,7 @@ static void _dos_path2linux (const char *amiga_path, char *linux_path, int buf_l
         DPRINTF (LOG_DEBUG, "lxa: _dos_path2linux: VFS resolved %s -> %s\n", amiga_path, linux_path);
         return;
     }
+    _dos_note_unknown_device (amiga_path);
     
     // Fallback to legacy behavior for backward compatibility
     if (!strncasecmp (amiga_path, "NIL:", 4))

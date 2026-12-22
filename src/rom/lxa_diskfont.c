@@ -1482,8 +1482,22 @@ static struct TextFont *_df_designed_font(CONST_STRPTR dir, CONST_STRPTR name, s
     return _df_load_font_file(dir, (CONST_STRPTR)c->file[idx], name);
 }
 
+static struct TextFont *_df_open_disk_font(struct DiskfontBase *DiskfontBase, struct TextAttr *textAttr);
+
+/* OpenDiskFont(): a font that is not there, or not in the size asked for,
+ * goes to lxa's log of missing things (src/lxa/lxa_missing.c) */
 struct TextFont * _diskfont_OpenDiskFont ( register struct DiskfontBase *DiskfontBase __asm("a6"),
                                            register struct TextAttr     *textAttr     __asm("a0"))
+{
+    struct TextFont *font = _df_open_disk_font(DiskfontBase, textAttr);
+
+    if (textAttr && textAttr->ta_Name && (!font || font->tf_YSize != textAttr->ta_YSize))
+        emucall4(EMU_CALL_MISSING, font ? LXA_MISS_FONT_SIZE : LXA_MISS_FONT,
+                 (ULONG)textAttr->ta_Name, textAttr->ta_YSize, font ? font->tf_YSize : 0);
+    return font;
+}
+
+static struct TextFont *_df_open_disk_font(struct DiskfontBase *DiskfontBase, struct TextAttr *textAttr)
 {
     struct TTextAttr *tta = (struct TTextAttr *)textAttr;
     CONST_STRPTR name;

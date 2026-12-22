@@ -45,6 +45,18 @@ class LxaWindowInfo(ctypes.Structure):
                 ("height", ctypes.c_int), ("title", ctypes.c_char * 256)]
 
 
+class LxaMissing(ctypes.Structure):
+    _fields_ = [
+        ("kind", ctypes.c_int),
+        ("name", ctypes.c_char * 108),
+        ("a", ctypes.c_int32),
+        ("b", ctypes.c_int32),
+        ("text", ctypes.c_char * 160),
+        ("first_task", ctypes.c_char * 64),
+        ("count", ctypes.c_int),
+    ]
+
+
 class LxaUnimplemented(ctypes.Structure):
     _fields_ = [("lib", ctypes.c_char * 32), ("function", ctypes.c_char * 48),
                 ("detail", ctypes.c_char * 128), ("first_task", ctypes.c_char * 64),
@@ -211,6 +223,7 @@ class Lxa:
             "lxa_text_log_stop": (None, []),
             "lxa_text_log_dump": (ctypes.c_int, [ctypes.c_char_p]),
             "lxa_get_unimplemented_log": (ctypes.c_int, [ctypes.POINTER(LxaUnimplemented), ctypes.c_int]),
+            "lxa_get_missing_log": (ctypes.c_int, [ctypes.POINTER(LxaMissing), ctypes.c_int]),
             "lxa_get_emulated_cycles": (ctypes.c_uint64, []),
             "lxa_get_time_us": (ctypes.c_uint64, []),
         }
@@ -435,6 +448,17 @@ class Lxa:
         n = self.lib.lxa_get_exception_log(arr, n)
         return [{"vector": e.vector, "pc": e.pc, "task": e.task.decode("latin-1"), "count": e.count}
                 for e in arr[:n]]
+
+    def missing(self):
+        """What programs asked for and did not get: libraries, devices,
+        fonts, volumes/assigns.  A list of dicts with kind, name, a, b,
+        text (one-line description), task and count."""
+        n = self.lib.lxa_get_missing_log(None, 0)
+        arr = (LxaMissing * max(n, 1))()
+        n = self.lib.lxa_get_missing_log(arr, n)
+        return [{"kind": e.kind, "name": e.name.decode("latin-1"), "a": e.a, "b": e.b,
+                 "text": e.text.decode("latin-1"), "task": e.first_task.decode("latin-1"),
+                 "count": e.count} for e in arr[:n]]
 
     def unimplemented(self):
         n = self.lib.lxa_get_unimplemented_log(None, 0)

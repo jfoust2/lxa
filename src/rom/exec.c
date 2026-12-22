@@ -3881,12 +3881,17 @@ LONG _exec_OpenDevice ( register struct ExecBase  *SysBase    __asm("a6"),
         exec_call_vector((APTR)openfn, &ioRequest->io_Device->dd_Library, unit, flags, ioRequest);
 
         if (ioRequest->io_Error)
+        {
             ioRequest->io_Device = NULL;
+            emucall4(EMU_CALL_MISSING, LXA_MISS_DEV_REFUSED, (ULONG)devName, unit,
+                     (LONG)(BYTE)ioRequest->io_Error);
+        }
     }
     else
     {
         ioRequest->io_Error = IOERR_OPENFAIL;
         LPRINTF (LOG_ERROR, "_exec: OpenDevice() couldn't find device '%s'\n", devName);
+        emucall4(EMU_CALL_MISSING, LXA_MISS_DEV, (ULONG)devName, unit, 0);
     }
 
     Permit();
@@ -4700,6 +4705,7 @@ struct Library * _exec_OpenLibrary ( register struct ExecBase *SysBase __asm("a6
         if ((WORD)lib->lib_Version < (WORD)version)
         {
             DPRINTF (LOG_DEBUG, "_exec: OpenLibrary version is too old: lib->lib_Version=%ld, version=%ld\n", lib->lib_Version, version);
+            emucall4(EMU_CALL_MISSING, LXA_MISS_LIB_OLD, (ULONG)libName, (WORD)version, lib->lib_Version);
             return NULL;
         }
 
@@ -4707,6 +4713,8 @@ struct Library * _exec_OpenLibrary ( register struct ExecBase *SysBase __asm("a6
         libOpenFn_t openfn = (libOpenFn_t)jv->vec;
 
         lib = (struct Library *)exec_call_vector((APTR)openfn, lib, version, 0, NULL);
+        if (!lib)
+            emucall4(EMU_CALL_MISSING, LXA_MISS_LIB_REFUSED, (ULONG)libName, (WORD)version, 0);
 
         DPRINTF (LOG_DEBUG, "_exec: OpenLibrary done libName=%s, version=%ld -> lib=0x%08lx\n", libName, version, lib);
     }
@@ -4715,6 +4723,9 @@ struct Library * _exec_OpenLibrary ( register struct ExecBase *SysBase __asm("a6
         /* Library not found in resident list - try to load from disk */
         DPRINTF (LOG_DEBUG, "_exec: OpenLibrary: %s not resident, trying disk\n", libName);
         
+        /* what to report if it fails: not found, unless a file was loaded */
+        ULONG miss = LXA_MISS_LIB, have = 0;
+
         /* Build path to library file */
         char libPath[256];
         libPath[0] = '\0';
@@ -4843,6 +4854,7 @@ struct Library * _exec_OpenLibrary ( register struct ExecBase *SysBase __asm("a6
                 seg = *((BPTR *)BADDR(seg));
             }
             
+            miss = LXA_MISS_LIB_REFUSED;
             if (res)
             {
                 /* Initialize the library using InitResident */
@@ -4878,6 +4890,8 @@ struct Library * _exec_OpenLibrary ( register struct ExecBase *SysBase __asm("a6
                 {
                     DPRINTF (LOG_DEBUG, "_exec: OpenLibrary: loaded library version %ld < requested %ld\n",
                              lib->lib_Version, version);
+                    miss = LXA_MISS_LIB_OLD;
+                    have = lib->lib_Version;
                     RemLibrary(lib);
                     lib = NULL;
                 }
@@ -4885,6 +4899,7 @@ struct Library * _exec_OpenLibrary ( register struct ExecBase *SysBase __asm("a6
             else
             {
                 LPRINTF (LOG_ERROR, "_exec: OpenLibrary: no RomTag found in %s\n", libPath);
+                miss = LXA_MISS_LIB_BAD;
                 UnLoadSeg(segList);
             }
         }
@@ -4892,6 +4907,7 @@ struct Library * _exec_OpenLibrary ( register struct ExecBase *SysBase __asm("a6
         if (!lib)
         {
             LPRINTF (LOG_ERROR, "_exec: OpenLibrary: *** ERROR: requested library %s was not found.\n", libName);
+            emucall4(EMU_CALL_MISSING, miss, (ULONG)libName, (WORD)version, have);
         }
     }
 

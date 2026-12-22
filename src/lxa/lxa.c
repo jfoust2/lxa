@@ -6,6 +6,7 @@
 #include "lxa_coverage.h"
 #include "lxa_relay.h"
 #include "lxa_override.h"
+#include "lxa_missing.h"
 #include "lxa_unimpl.h"
 #include "lxa_rtg_host.h"
 #include <unistd.h>
@@ -1777,6 +1778,7 @@ int main(int argc, char **argv, char **envp)
     lxa_coverage_flush();
     lxa_relay_stop();
     lxa_unimpl_summary();
+    lxa_missing_summary();
 
     if (profile_path)
         lxa_profile_write_json(profile_path);

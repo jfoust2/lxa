@@ -335,6 +335,17 @@
 /* Phase 203: stub telemetry.  d1=lib name, d2=function name, d3=detail
  * (all C strings in emulated memory).  Reported by LXA_UNIMPLEMENTED(). */
 #define EMU_CALL_UNIMPLEMENTED       5200
+/* d1=kind (LXA_MISS_*), d2=name (C string), d3, d4: numbers of the kind.
+ * Something a program asked for and did not get (src/lxa/lxa_missing.c) */
+#define EMU_CALL_MISSING             5206
+#define LXA_MISS_LIB          1     /* d3 = version wanted */
+#define LXA_MISS_LIB_OLD      2     /* d3 = wanted, d4 = found */
+#define LXA_MISS_LIB_REFUSED  3
+#define LXA_MISS_LIB_BAD      4
+#define LXA_MISS_DEV          5
+#define LXA_MISS_DEV_REFUSED  6     /* d3 = unit, d4 = io_Error */
+#define LXA_MISS_FONT         7     /* d3 = size */
+#define LXA_MISS_FONT_SIZE    8     /* d3 = wanted, d4 = used */
 /* Phase 235: d1=library name -> d0=1 if LXA_OVERRIDE loads it from disk */
 #define EMU_CALL_LIB_OVERRIDDEN      5201
 /* Phase 238: Workbench backdrop window of the harness (LXA_WB_WINDOW=1, as

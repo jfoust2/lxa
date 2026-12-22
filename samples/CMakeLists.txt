@@ -126,6 +126,7 @@ set(TESTS_LIST
     "../tests/exec/exec_verify|main|Tests/Exec/ExecVerify"
     "../tests/exec/interrupts|main|Tests/Exec/Interrupts"
     "../tests/exec/stub_probe|main|Tests/Exec/StubProbe"
+    "../tests/exec/missing_probe|main|Tests/Exec/MissingProbe"
     "../tests/exec/traps|main|Tests/Exec/Traps"
     "../tests/exec/libident|main|Tests/Exec/LibIdent"
     "../tests/exec/classic|main|Tests/Exec/Classic"

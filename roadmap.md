@@ -242,7 +242,11 @@ The order below is provisional. After Phase 231/232 it is re-sorted by how often
 ### Phase 260 — Launch UX & app prefixes
 - [ ] Register `binfmt_misc` for hunk executables (magic `0x000003F3`), so `./MyAmigaApp` just runs.
 - [ ] `.desktop` launcher generation.
-- [ ] Per-app "prefixes" (the counterpart of `WINEPREFIX`) built from manifests: assigns, libs and prefs overlays.
+- [ ] Layered environments (decided 2026-12-22): a shared base of standard Amiga files (Workbench fonts, the 3.1 disk libraries a user owns, prefs) used by every program, plus a per-app overlay - the app's folder, optionally with a manifest - that adds or overrides fonts, libraries, assigns, devices and prefs and can preserve a complete original environment (e.g. a whole Video Toaster tree for LightWave). The overlay is searched first. This is the per-app "prefix" (the counterpart of `WINEPREFIX`) built from manifests.
+- [x] Log of missing things: libraries (not found, too old, refused to open, not a library), devices (not found, unit refused), fonts (not found, other size used) and unknown volumes/assigns are recorded with a count and the task that asked first, the first time in `lxa.log`, as a summary at the end of the run, and through `lxa_get_missing_log()` / pylxa `Lxa.missing()` (`src/lxa/lxa_missing.c`, `EMU_CALL_MISSING`; test `MissingLogTest`, sample `Tests/Exec/MissingProbe`). Use it to build an app's install folder iteratively.
+- [x] A program's own `fonts/` drawer is added to `FONTS:` like its `libs/`, `c/`, `s/`, `devs/`, `l/`, `gadgets/` drawers.
+- [ ] Repair help from the missing log: offer to point FONTS:/LIBS: at a folder that has the missing file, copy it into the app's overlay, or continue. Fonts only: an optional substitute or a scaled topaz, always reported. Third-party libraries are never imitated (AGENTS.md section 1): the log names them and the user supplies the real file.
+- [ ] Missing files that are not libraries, fonts or volumes (a drawer such as `VT35:TIO/Converters`, a prefs file): report the failed Open/Lock of names inside known assigns without flooding the log with the probes programs make on purpose.
 - [ ] Volume model: every host path must belong to a volume. Today `ParentDir()` from an assign that lies outside all drives walks up to a bogus `home:` volume (FinalWriter builds its font path this way), so `HOME:` cannot simply be pointed elsewhere. Add a fallback root volume and isolate `HOME:` in test prefixes.
 
 ### Phase 261 — Host clipboard bridge

@@ -48,6 +48,18 @@ Each application includes a manifest describing its requirements and how to exec
 }
 ```
 
+## Finding What an Application Is Missing
+lxa records every library, device, font and volume/assign that a program asks for and does not get (`src/lxa/lxa_missing.c`):
+
+```
+lxa: MISSING library rexxapp.library not found (asked by 'Lightwave.FP')
+...
+lxa: 2 thing(s) the programs asked for were missing:
+lxa:       1 x library vilintuisup.library not found (first asked by 'Lightwave.FP')
+```
+
+The first hit is logged when it happens, the summary at the end of the run (`lxa.log`). Tests and scripts read the records with `lxa_get_missing_log()` (liblxa) or `Lxa.missing()` (pylxa). Kinds: library not found, too old, refused to open, not a library; device not found, unit refused; font not found, other size used; unknown volume or assign. To build an install folder for an application: run it, supply what the log names (a program's own `libs/`, `fonts/`, `devs/`, `c/`, `s/`, `l/` drawers are added to the assigns automatically), and run it again. Third-party libraries must be the real files.
+
 ## Integration Testing Workflow
 A dedicated test runner (`tests/run_apps.py`) will:
 1. Scan the `../lxa-apps/` directory.

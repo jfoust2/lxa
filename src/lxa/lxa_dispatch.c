@@ -12,6 +12,7 @@
 #include "lxa_memory.h"
 #include "config.h"
 #include "lxa_vclock.h"
+#include "lxa_missing.h"
 #include "lxa_unimpl.h"
 #include "lxa_override.h"
 #include "lxa_rtg_host.h"
@@ -358,6 +359,21 @@ int op_illg(int level)
 
             lputs (lvl, s);
 
+            break;
+        }
+
+        case EMU_CALL_MISSING:
+        {
+            uint32_t name68k = m68k_get_reg(NULL, M68K_REG_D2);
+            uint32_t sysbase = m68k_read_memory_32(4);
+            uint32_t task = sysbase ? m68k_read_memory_32(sysbase + EXECBASE_THISTASK) : 0;
+            uint32_t tname = task ? m68k_read_memory_32(task + 10) : 0;
+
+            lxa_missing_record((int)m68k_get_reg(NULL, M68K_REG_D1),
+                               name68k ? _mgetstr(name68k) : "",
+                               (long)(int32_t)m68k_get_reg(NULL, M68K_REG_D3),
+                               (long)(int32_t)m68k_get_reg(NULL, M68K_REG_D4),
+                               tname ? _mgetstr(tname) : "");
             break;
         }
 
@@ -822,6 +838,9 @@ int op_illg(int level)
                          * LIBS:gadgets/... is not found. */
                         {"gadgets", "GADGETS"},
                         {"Gadgets", "GADGETS"},
+                        /* the program's own fonts (FONTS:) */
+                        {"fonts", "FONTS"},
+                        {"Fonts", "FONTS"},
                         {"c", "C"},
                         {"C", "C"},
                         {"devs", "DEVS"},

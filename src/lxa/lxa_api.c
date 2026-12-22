@@ -22,6 +22,7 @@ void lxa_reset_held_tasks(void);   /* lxa_dos_host.c */
 extern bool g_program_exited;      /* lxa_dispatch.c */
 extern bool g_program_loaded;      /* lxa_dispatch.c */
 extern uint32_t g_wb_window;       /* lxa.c: harness Workbench backdrop (Phase 238) */
+#include "lxa_missing.h"
 #include "lxa_unimpl.h"
 #include "lxa_rtg_host.h"
 
@@ -516,6 +517,7 @@ int lxa_init(const lxa_config_t *config)
 
     /* Phase 203: stub telemetry */
     lxa_unimpl_reset();
+    lxa_missing_reset();
     lxa_reset_held_tasks();
     g_program_exited = false;
     g_program_loaded = false;
@@ -584,6 +586,7 @@ void lxa_shutdown(void)
     lxa_coverage_flush();
     lxa_relay_stop();
     lxa_unimpl_summary();
+    lxa_missing_summary();
 
     /* Shutdown display */
     display_shutdown();
@@ -854,6 +857,23 @@ int lxa_get_unimplemented_log(lxa_unimplemented_t *entries, int max)
     return total;
 }
 
+int lxa_get_missing_log(lxa_missing_t *entries, int max)
+{
+    static lxa_missing_entry_t all[256];
+    int total = lxa_missing_get(all, 256);
+
+    for (int i = 0; entries && i < total && i < max && i < 256; i++) {
+        entries[i].kind = all[i].kind;
+        snprintf(entries[i].name, sizeof(entries[i].name), "%s", all[i].name);
+        entries[i].a = (int32_t)all[i].a;
+        entries[i].b = (int32_t)all[i].b;
+        lxa_missing_describe(&all[i], entries[i].text, sizeof(entries[i].text));
+        snprintf(entries[i].first_task, sizeof(entries[i].first_task), "%s", all[i].first_task);
+        entries[i].count = all[i].count;
+    }
+    return total;
+}
+
 int lxa_get_exception_log(lxa_exception_t *entries, int max)
 {
     int total = lxa_exception_log_count();
@@ -866,6 +886,7 @@ int lxa_get_exception_log(lxa_exception_t *entries, int max)
 void lxa_clear_unimplemented_log(void)
 {
     lxa_unimpl_reset();
+    lxa_missing_reset();
 }
 
 uint64_t lxa_get_time_us(void)

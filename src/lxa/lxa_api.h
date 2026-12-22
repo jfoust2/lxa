@@ -195,6 +195,27 @@ typedef struct lxa_unimplemented {
  */
 int lxa_get_unimplemented_log(lxa_unimplemented_t *entries, int max);
 
+/* ========== Missing resources ========== */
+
+typedef struct lxa_missing {
+    int     kind;           /* 1 library, 2 library too old, 3 library refused,
+                             * 4 not a library, 5 device, 6 device unit refused,
+                             * 7 font, 8 font size, 9 volume/assign */
+    char    name[108];      /* "tio.library", "topaz.font", "VT35", ... */
+    int32_t a, b;           /* version wanted/found, unit/error, size wanted/used */
+    char    text[160];      /* one-line description */
+    char    first_task[64]; /* task that asked first */
+    int     count;          /* number of times */
+} lxa_missing_t;
+
+/*
+ * Libraries, devices, fonts and volumes/assigns that programs asked for
+ * since lxa_init() and did not get.  Same contract as
+ * lxa_get_unimplemented_log(): returns the number of distinct records.
+ * The list is also printed at the end of the run in lxa.log.
+ */
+int lxa_get_missing_log(lxa_missing_t *entries, int max);
+
 /* ========== CPU exception log (Phase 232) ========== */
 
 typedef struct lxa_exception {

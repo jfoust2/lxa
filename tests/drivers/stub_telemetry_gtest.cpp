@@ -12,6 +12,8 @@
 #include "lxa_test.h"
 
 #include <algorithm>
+#include <cstring>
+#include <strings.h>
 
 using namespace lxa::testing;
 
@@ -93,6 +95,77 @@ TEST_F(StrictUnimplementedTest, StrictModeIgnoresCleanPrograms)
 {
     EXPECT_EQ(RunProgram("SYS:Tests/Dos/HelloWorld", "", 5000), 0);
     EXPECT_NE(GetOutput().find("Hello"), std::string::npos);
+}
+
+/* ---- log of missing things (lxa_get_missing_log) ---- */
+
+static std::vector<lxa_missing_t> GetMissing()
+{
+    int n = lxa_get_missing_log(nullptr, 0);
+    std::vector<lxa_missing_t> v(n > 0 ? n : 0);
+    if (n > 0)
+        lxa_get_missing_log(v.data(), n);
+    return v;
+}
+
+static const lxa_missing_t *FindMissing(const std::vector<lxa_missing_t> &log, int kind, const char *name)
+{
+    for (const auto &e : log)
+        if (e.kind == kind && strcasecmp(e.name, name) == 0)
+            return &e;
+    return nullptr;
+}
+
+static std::string Dump(const std::vector<lxa_missing_t> &log)
+{
+    std::string s;
+    for (const auto &e : log)
+        s += std::string(e.text) + " [" + e.first_task + "]\n";
+    return s;
+}
+
+class MissingLogTest : public LxaTest {
+};
+
+TEST_F(MissingLogTest, CleanProgramRecordsNothing)
+{
+    ASSERT_EQ(RunProgram("SYS:Tests/Dos/HelloWorld", "", 5000), 0);
+    auto log = GetMissing();
+    EXPECT_TRUE(log.empty()) << Dump(log);
+}
+
+TEST_F(MissingLogTest, EveryKindIsRecorded)
+{
+    ASSERT_EQ(RunProgram("SYS:Tests/Exec/MissingProbe", "", 5000), 0) << GetOutput();
+    std::string out = GetOutput();
+    ASSERT_NE(out.find("missing_probe: done"), std::string::npos) << out;
+    auto log = GetMissing();
+    std::string all = Dump(log);
+
+    const lxa_missing_t *e = FindMissing(log, 1, "lxa_nosuch.library");
+    ASSERT_NE(e, nullptr) << all;
+    EXPECT_EQ(e->a, 3);
+    EXPECT_EQ(e->count, 1);
+    EXPECT_STREQ(e->first_task, "exec bootstrap") << all;
+
+    e = FindMissing(log, 2, "exec.library");
+    ASSERT_NE(e, nullptr) << all;
+    EXPECT_EQ(e->a, 999);
+    EXPECT_GT(e->b, 0);
+
+    EXPECT_NE(FindMissing(log, 5, "lxa_nosuch.device"), nullptr) << all;
+
+    e = FindMissing(log, 7, "lxa_nosuch.font");
+    ASSERT_NE(e, nullptr) << all;
+    EXPECT_EQ(e->a, 11);
+
+    e = FindMissing(log, 8, "topaz.font");
+    ASSERT_NE(e, nullptr) << all;
+    EXPECT_EQ(e->a, 13);
+    EXPECT_NE(e->b, 13);
+
+    EXPECT_NE(FindMissing(log, 9, "LxaNoSuchVolume"), nullptr) << all;
+    EXPECT_NE(std::string(log[0].text).find("not found"), std::string::npos) << all;
 }
 
 int main(int argc, char **argv) {

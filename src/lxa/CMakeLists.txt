@@ -88,6 +88,7 @@ set(LXA_CORE_SOURCES
     lxa_relay.c
     lxa_override.c
     lxa_unimpl.c
+    lxa_missing.c
     lxa_rtg.c
 )
 
