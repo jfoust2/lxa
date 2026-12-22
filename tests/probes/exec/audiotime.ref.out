@@ -1,0 +1,11 @@
+OpenDevice = 0
+-- 800 samples, period 500, 20 cycles
+io_Error = 0
+took 2.0 to 2.6 s = TRUE
+-- 2 samples, period 124, cycles 0 (forever)
+Delay(25) returned after 0.4 to 1 s = TRUE
+still playing = TRUE
+queued write waiting = TRUE
+queued write: io_Error after AbortIO = -2
+still playing after aborting the queued write = TRUE
+playing write: io_Error after AbortIO = 0

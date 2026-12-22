@@ -139,10 +139,29 @@ target_compile_definitions(test_util PRIVATE
 
 add_test(NAME unit_util COMMAND test_util)
 
+# === SDL Key Mapping Unit Tests ===
+# Only the SDL headers are needed: the tables are plain switch statements.
+set(LXA_UNIT_TARGETS test_vfs test_config test_memory test_rootless_layout test_util)
+if(LXA_SDL2_INCLUDE_DIRS)
+    add_executable(test_sdl_keys
+        test_sdl_keys.c
+        ${LXA_SRC_DIR}/sdl_keys.c
+    )
+    target_include_directories(test_sdl_keys PRIVATE
+        ${UNITY_DIR}
+        ${LXA_SRC_DIR}
+        ${LXA_SDL2_INCLUDE_DIRS}
+    )
+    target_link_libraries(test_sdl_keys unity)
+    target_compile_definitions(test_sdl_keys PRIVATE UNIT_TESTING=1 SDL2_FOUND SDL_MAIN_HANDLED)
+    add_test(NAME unit_sdl_keys COMMAND test_sdl_keys)
+    list(APPEND LXA_UNIT_TARGETS test_sdl_keys)
+endif()
+
 # === Custom target to run all unit tests ===
 add_custom_target(test-unit
     COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure
-    DEPENDS test_vfs test_config test_memory test_rootless_layout test_util
+    DEPENDS ${LXA_UNIT_TARGETS}
     COMMENT "Running unit tests..."
 )
 

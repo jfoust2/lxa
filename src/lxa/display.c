@@ -27,6 +27,7 @@
 #include "display.h"
 #include "config.h"
 #include "rootless_layout.h"
+#include "sdl_keys.h"
 #include "util.h"
 #include "m68k.h"
 #include "lxa_rtg_host.h"
@@ -2012,116 +2013,6 @@ void display_get_mouse_pos(int *x, int *y)
     if (y) *y = g_mouse_y;
 }
 
-/*
- * Convert SDL keycode to Amiga rawkey code
- * This is a simplified mapping for common keys
- */
-#if HAS_SDL2
-static int sdl_key_to_rawkey(SDL_Keycode key)
-{
-    /* Amiga rawkey codes (from devices/rawkeycodes.h) */
-    switch (key)
-    {
-        /* Letters */
-        case SDLK_a: return 0x20;
-        case SDLK_b: return 0x35;
-        case SDLK_c: return 0x33;
-        case SDLK_d: return 0x22;
-        case SDLK_e: return 0x12;
-        case SDLK_f: return 0x23;
-        case SDLK_g: return 0x24;
-        case SDLK_h: return 0x25;
-        case SDLK_i: return 0x17;
-        case SDLK_j: return 0x26;
-        case SDLK_k: return 0x27;
-        case SDLK_l: return 0x28;
-        case SDLK_m: return 0x37;
-        case SDLK_n: return 0x36;
-        case SDLK_o: return 0x18;
-        case SDLK_p: return 0x19;
-        case SDLK_q: return 0x10;
-        case SDLK_r: return 0x13;
-        case SDLK_s: return 0x21;
-        case SDLK_t: return 0x14;
-        case SDLK_u: return 0x16;
-        case SDLK_v: return 0x34;
-        case SDLK_w: return 0x11;
-        case SDLK_x: return 0x32;
-        case SDLK_y: return 0x15;
-        case SDLK_z: return 0x31;
-        
-        /* Numbers */
-        case SDLK_0: return 0x0A;
-        case SDLK_1: return 0x01;
-        case SDLK_2: return 0x02;
-        case SDLK_3: return 0x03;
-        case SDLK_4: return 0x04;
-        case SDLK_5: return 0x05;
-        case SDLK_6: return 0x06;
-        case SDLK_7: return 0x07;
-        case SDLK_8: return 0x08;
-        case SDLK_9: return 0x09;
-        
-        /* Function keys */
-        case SDLK_F1: return 0x50;
-        case SDLK_F2: return 0x51;
-        case SDLK_F3: return 0x52;
-        case SDLK_F4: return 0x53;
-        case SDLK_F5: return 0x54;
-        case SDLK_F6: return 0x55;
-        case SDLK_F7: return 0x56;
-        case SDLK_F8: return 0x57;
-        case SDLK_F9: return 0x58;
-        case SDLK_F10: return 0x59;
-        
-        /* Special keys */
-        case SDLK_SPACE: return 0x40;
-        case SDLK_BACKSPACE: return 0x41;
-        case SDLK_TAB: return 0x42;
-        case SDLK_RETURN: return 0x44;
-        case SDLK_ESCAPE: return 0x45;
-        case SDLK_DELETE: return 0x46;
-        
-        /* Cursor keys */
-        case SDLK_UP: return 0x4C;
-        case SDLK_DOWN: return 0x4D;
-        case SDLK_RIGHT: return 0x4E;
-        case SDLK_LEFT: return 0x4F;
-        
-        /* Modifiers */
-        case SDLK_LSHIFT: return 0x60;
-        case SDLK_RSHIFT: return 0x61;
-        case SDLK_CAPSLOCK: return 0x62;
-        case SDLK_LCTRL: return 0x63;
-        case SDLK_LALT: return 0x64;
-        case SDLK_RALT: return 0x65;
-        case SDLK_LGUI: return 0x66;  /* Left Amiga */
-        case SDLK_RGUI: return 0x67;  /* Right Amiga */
-        
-        default: return 0xFF;  /* Unknown key */
-    }
-}
-
-/*
- * Convert SDL key modifiers to Amiga qualifier bits
- */
-static int sdl_mod_to_qualifier(uint16_t mod)
-{
-    int qual = 0;
-    
-    /* IEQUALIFIER bits from devices/inputevent.h */
-    if (mod & KMOD_LSHIFT) qual |= 0x0001;  /* IEQUALIFIER_LSHIFT */
-    if (mod & KMOD_RSHIFT) qual |= 0x0002;  /* IEQUALIFIER_RSHIFT */
-    if (mod & KMOD_CAPS)   qual |= 0x0004;  /* IEQUALIFIER_CAPSLOCK */
-    if (mod & KMOD_CTRL)   qual |= 0x0008;  /* IEQUALIFIER_CONTROL */
-    if (mod & KMOD_LALT)   qual |= 0x0010;  /* IEQUALIFIER_LALT */
-    if (mod & KMOD_RALT)   qual |= 0x0020;  /* IEQUALIFIER_RALT */
-    if (mod & KMOD_LGUI)   qual |= 0x0040;  /* IEQUALIFIER_LCOMMAND */
-    if (mod & KMOD_RGUI)   qual |= 0x0080;  /* IEQUALIFIER_RCOMMAND */
-    
-    return qual;
-}
-#endif
 
 /*
  * Process SDL events.
@@ -2225,11 +2116,17 @@ bool display_poll_events(void)
 
             case SDL_KEYDOWN:
             case SDL_KEYUP:
+            {
+                int keypad_qual;
+
                 disp_event.type = DISPLAY_EVENT_KEY;
-                disp_event.rawkey = sdl_key_to_rawkey(event.key.keysym.sym);
+                disp_event.rawkey = sdl_key_event_to_rawkey(event.key.keysym.scancode,
+                                                            event.key.keysym.sym,
+                                                            &keypad_qual);
                 disp_event.button_down = (event.type == SDL_KEYDOWN);
                 disp_event.qualifier = sdl_mod_to_qualifier(event.key.keysym.mod) |
-                                       button_qualifier(g_sdl_buttons);
+                                       button_qualifier(g_sdl_buttons) | keypad_qual;
+            }
                 disp_event.mouse_x = g_mouse_x;
                 disp_event.mouse_y = g_mouse_y;
                 

@@ -28,6 +28,7 @@
 #define EXDEVVER   " 37.2 (2026/03/10)"
 
 #define AUDIO_CHANNELS 4
+#define AUDIO_COLOUR_CLOCK 3546895UL   /* PAL colour clock, Hz */
 #define AUDIO_MAX_MASK 0x0f
 #define AUDIO_INT_VECTOR(ch) (INTB_AUD0 + (ch))
 
@@ -221,8 +222,17 @@ static ULONG audio_compute_cycle_micros(struct IOAudio *io)
         length = 2;
     }
 
+    /* one cycle is length samples of period colour clocks (PAL, as the
+     * reference A4000): seconds, then the remainder in microseconds */
     audio_mul_u32_u32_to_u64(length, period, &product_hi, &product_lo);
-    audio_divmod_u64_u32(product_hi, product_lo, 3579545UL, &micros, &remainder);
+    audio_divmod_u64_u32(product_hi, product_lo, AUDIO_COLOUR_CLOCK, &micros, &remainder);
+    micros *= 1000000UL;
+    audio_mul_u32_u32_to_u64(remainder, 1000000UL, &product_hi, &product_lo);
+    {
+        ULONG frac;
+        audio_divmod_u64_u32(product_hi, product_lo, AUDIO_COLOUR_CLOCK, &frac, &remainder);
+        micros += frac;
+    }
     if (remainder != 0)
     {
         micros++;
@@ -1277,8 +1287,10 @@ static ULONG __g_lxa_audio_AbortIO(register struct Library *dev __asm("a6"),
             continue;
         }
 
+        /* 3.1: the write that is playing is stopped and returns 0; one
+         * still queued returns IOERR_ABORTED (probe exec/audiotime) */
         Remove((struct Node *)io);
-        audio_reply_request(io, IOERR_ABORTED);
+        audio_reply_request(io, head == io ? 0 : IOERR_ABORTED);
 
         if (head == io)
         {
