@@ -13885,6 +13885,16 @@ static void _render_gadget(struct Window *window, struct Requester *req, struct 
     saved = *window->RPort;
     _render_gadget_impl(window, req, gad);
     *window->RPort = saved;
+
+    /* a selected GADGHCOMP gadget is drawn complemented, each time it is
+     * drawn (AmigaOS 3.1, probe intuition/selcomp: Professional Draw's
+     * current tool) */
+    if (!_is_sys_gadget(gad) &&
+        (gad->GadgetType & GTYP_GTYPEMASK) == GTYP_BOOLGADGET &&
+        (gad->Flags & GFLG_SELECTED) &&
+        (gad->Flags & GFLG_GADGHIGHBITS) == GFLG_GADGHCOMP &&
+        !_gadtools_IsGadTools(gad))
+        _complement_gadget_area(window, req, gad);
 }
 
 static void _render_gadget_impl(struct Window *window, struct Requester *req, struct Gadget *gad)
@@ -14433,18 +14443,28 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
                 disp = si->BufferPos;
             si->DispPos = disp;
 
-            /* Clear gadget interior with background pen */
+            /* the text area is whole characters wide and one line high;
+             * only it is cleared, the rest of the gadget box keeps what
+             * GadgetRender drew (AmigaOS 3.1, probe intuition/strclear:
+             * 7 x 8 pixels of a 62x20 gadget in topaz 8; Professional
+             * Draw's number box keeps its Border's bottom line) */
+            WORD aw = (WORD)width, ah = (WORD)height;
+
+            if (rp->TxWidth > 0 && aw >= rp->TxWidth)
+                aw = (aw / rp->TxWidth) * rp->TxWidth;
+            if (rp->TxHeight > 0 && ah > rp->TxHeight)
+                ah = rp->TxHeight;
             SetAPen(rp, 0);
             SetDrMd(rp, JAM2);
-            RectFill(rp, left, top, left + width - 1, top + height - 1);
+            RectFill(rp, left, top, left + aw - 1, top + ah - 1);
 
-            fit = lxa_text_fit(rp, si->Buffer + disp, (WORD)(len - disp), (WORD)width);
+            fit = lxa_text_fit(rp, si->Buffer + disp, (WORD)(len - disp), aw);
             tw = fit > 0 ? TextLength(rp, si->Buffer + disp, fit) : 0;
             textX = left;
             if (gad->Activation & GACT_STRINGCENTER)
-                textX = left + (width - tw) / 2;
+                textX = left + (aw - tw) / 2;
             else if (gad->Activation & GACT_STRINGRIGHT)
-                textX = left + width - tw;
+                textX = left + aw - tw;
 
             SetAPen(rp, 1);  /* Text pen */
             SetBPen(rp, 0);  /* Background pen */
@@ -17248,7 +17268,6 @@ VOID _intuition_DrawImageState ( register struct IntuitionBase * IntuitionBase _
                 struct BitMap bitmap;
                 WORD plane_size = ((image->Width + 15) >> 4) * image->Height;
                 WORD depth = 1;
-                WORD image_depth = image->Depth;
                 WORD plane;
                 WORD image_plane_index = 0;
                 ULONG shift = 1;
@@ -17260,11 +17279,14 @@ VOID _intuition_DrawImageState ( register struct IntuitionBase * IntuitionBase _
 
                 InitBitMap(&bitmap, depth, image->Width, image->Height);
 
+                /* every PlanePick plane takes the next image plane;
+                 * Image.Depth is not consulted (AmigaOS 3.1, probe
+                 * intuition/imgdepth: Professional Draw's tool images
+                 * have Depth 0) */
                 for (plane = 0; plane < depth; plane++)
                 {
-                    if ((image_depth > 0) && (planepick & shift))
+                    if (planepick & shift)
                     {
-                        image_depth--;
                         bitmap.Planes[plane] = (PLANEPTR)(image->ImageData + (plane_size * image_plane_index));
                         image_plane_index++;
                     }
