@@ -148,7 +148,7 @@ implementing the function, never by deleting the macro.
 ## intuition
 
 - `AllocScreenBuffer` — partial: sb_DBufInfo is NULL, no double-buffer sync messages (Phase 256) (`src/rom/lxa_intuition.c`)
-- `DisplayAlert` — partial: the alert box is not drawn (logged), waits for a mouse button (`src/rom/lxa_intuition.c`)
+- `DisplayAlert` — partial: the frame lies inside 640 pixels; 3.1 draws it into the overscan area (Phase 256) (`src/rom/lxa_intuition.c`)
 - `LockPubScreenList` — partial: list is returned without locking (Phase 256) (`src/rom/lxa_intuition.c`)
 - `ModifyProp` — partial: updates PropInfo but does not re-render the gadget (Phase 256) (`src/rom/lxa_intuition.c`)
 - `MoveScreen` — partial: screens taller than the display (autoscroll) not checked against 3.1 (Phase 256) (`src/rom/lxa_intuition.c`)

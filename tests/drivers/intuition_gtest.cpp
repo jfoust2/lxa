@@ -99,6 +99,52 @@ protected:
                 }
                 ASSERT_NE(strstr(buffer, a.ready), nullptr) << "no " << a.ready;
                 RunCyclesWithVBlank(5, 50000);
+                if (&a == &alerts[0]) {
+                    /* the alert display of 3.1: a frame in pen 2 around the
+                     * alert's lines, black inside, the text in pen 1 (front
+                     * screen, pen indices: LXASNAP1) */
+                    std::string snap = ::testing::TempDir() + "alert.snap";
+                    int w = 0, h = 0;
+                    std::vector<unsigned char> px;
+                    auto capture = [&]() -> bool {
+                        int depth = 0, ncolors = 0;
+                        if (!lxa_capture_screen_indexed(snap.c_str()))
+                            return false;
+                        FILE *f = fopen(snap.c_str(), "rb");
+                        if (!f)
+                            return false;
+                        bool ok = fscanf(f, "LXASNAP1 %d %d %d %d", &w, &h, &depth, &ncolors) == 4;
+                        if (ok) {
+                            fgetc(f);
+                            fseek(f, ncolors * 3, SEEK_CUR);
+                            px.assign((size_t)w * h, 0);
+                            ok = fread(px.data(), 1, px.size(), f) == px.size();
+                        }
+                        fclose(f);
+                        /* the frame's right side and the text are drawn last */
+                        return ok && w == 640 && h >= 40 && px[640 + 2] == 2
+                               && px[20 * 640 + 637] == 2 && px[30 * 640 + 300] == 0;
+                    };
+                    bool shown = false;
+                    for (int i = 0; i < 50 && !shown; i++) {
+                        RunCyclesWithVBlank(2, 50000);
+                        shown = capture();
+                    }
+                    ASSERT_TRUE(shown) << "no alert display (frame)";
+                    RunCyclesWithVBlank(5, 50000);   /* the text */
+                    ASSERT_TRUE(capture());
+                    auto pen = [&](int x, int y) { return (int)px[(size_t)y * w + x]; };
+                    EXPECT_EQ(pen(2, 1), 2) << "alert frame (top left)";
+                    EXPECT_EQ(pen(637, 20), 2) << "alert frame (right)";
+                    EXPECT_EQ(pen(300, 37), 2) << "alert frame (bottom, height 40)";
+                    EXPECT_EQ(pen(300, 30), 0) << "inside the alert";
+                    EXPECT_EQ(pen(300, 120), 0) << "below the alert: the rest of the display is black";
+                    int text = 0;
+                    for (int y = 9; y < 18; y++)
+                        for (int x = 30; x < 130; x++)
+                            text += pen(x, y) == 1;
+                    EXPECT_GT(text, 30) << "alert text \"Test alert\" at x 32, baseline 16";
+                }
                 lxa_inject_mouse(100, 50, a.button, LXA_EVENT_MOUSEBUTTON);
                 RunCyclesWithVBlank(5, 50000);
                 lxa_inject_mouse(100, 50, 0, LXA_EVENT_MOUSEBUTTON);

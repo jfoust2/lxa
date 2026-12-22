@@ -5826,6 +5826,75 @@ VOID _intuition_CurrentTime ( register struct IntuitionBase * IntuitionBase __as
             tv.tv_secs, tv.tv_micro);
 }
 
+struct Screen * _intuition_OpenScreenTagList ( register struct IntuitionBase * IntuitionBase __asm("a6"),
+                                               register const struct NewScreen * newScreen __asm("a0"),
+                                               register const struct TagItem * tagList __asm("a1"));
+
+/*
+ * The alert display of AmigaOS 3.1 (alertshow on the reference): the whole
+ * display turns black (colour $111), the alert's `height` lines at the top
+ * get a blinking frame (6 pixels wide at the sides, 3 lines at the top and
+ * bottom) and the text, both in amber ($FA2) for a recovery alert and red
+ * for a dead-end alert.  lxa shows it on a screen of its own in front of
+ * all others.  The text positions are the program's: x in hires pixels,
+ * y the baseline in lines.
+ */
+static struct Screen *_intuition_alert_open(struct IntuitionBase *IntuitionBase, ULONG alertNumber,
+                                            CONST_STRPTR string, UWORD height)
+{
+    static struct TextAttr topaz8 = { (STRPTR)"topaz.font", 8, 0, 0 };
+    struct TagItem tags[] = {
+        { SA_Width, 640 }, { SA_Height, 256 }, { SA_Depth, 2 },
+        { SA_DisplayID, HIRES_KEY }, { SA_Quiet, TRUE }, { SA_ShowTitle, FALSE },
+        { SA_Font, (ULONG)&topaz8 }, { SA_Type, CUSTOMSCREEN }, { TAG_DONE, 0 }
+    };
+    struct Screen *s = _intuition_OpenScreenTagList(IntuitionBase, NULL, tags);
+    struct RastPort *rp;
+    UBYTE r = 15, g = (alertNumber & DEADEND_ALERT) ? 0 : 10, b = (alertNumber & DEADEND_ALERT) ? 0 : 2;
+    WORD h = height < 8 ? 8 : (height > 256 ? 256 : height);
+
+    if (!s)
+        return NULL;
+    rp = &s->RastPort;
+    SetRGB4(&s->ViewPort, 0, 1, 1, 1);
+    SetRGB4(&s->ViewPort, 1, r, g, b);
+    SetRGB4(&s->ViewPort, 2, r, g, b);
+    SetRGB4(&s->ViewPort, 3, 1, 1, 1);
+    SetRast(rp, 0);
+    SetDrMd(rp, JAM2);
+    SetAPen(rp, 2);
+    RectFill(rp, 0, 0, 639, 2);
+    RectFill(rp, 0, h - 4, 639, h - 2);
+    RectFill(rp, 0, 0, 5, h - 2);
+    RectFill(rp, 634, 0, 639, h - 2);
+    SetAPen(rp, 1);
+    SetDrMd(rp, JAM1);
+    if (string)
+    {
+        const UBYTE *p = (const UBYTE *)string;
+        for (;;)
+        {
+            WORD x = (WORD)((p[0] << 8) | p[1]);
+            WORD y = p[2];
+            WORD n = 0;
+
+            p += 3;
+            while (p[n])
+                n++;
+            LPRINTF (LOG_WARNING, "_intuition: DisplayAlert(): %s\n", (const char *)p);
+            if (n > 0 && y < h)
+            {
+                Move(rp, x, y);
+                Text(rp, (CONST_STRPTR)p, n);
+            }
+            p += n + 1;
+            if (!*p++)                      /* continuation byte */
+                break;
+        }
+    }
+    return s;
+}
+
 LONG _intuition_DisplayAlert ( register struct IntuitionBase * IntuitionBase __asm("a6"),
                                                         register ULONG alertNumber __asm("d0"),
                                                         register CONST_STRPTR string __asm("a0"),
@@ -5839,29 +5908,37 @@ LONG _intuition_DisplayAlert ( register struct IntuitionBase * IntuitionBase __a
      * once, which made VMK and DirWork reboot through Supervisor().
      * The string is a list of (x.w, y.b, text, continuation.b) entries.
      */
-    LXA_UNIMPLEMENTED("intuition", "DisplayAlert", "partial: the alert box is not drawn (logged), waits for a mouse button");
+    struct Screen *s;
+    UWORD frames = 0;
+    BOOL lit = TRUE;
+
+    LXA_UNIMPLEMENTED("intuition", "DisplayAlert", "partial: the frame lies inside 640 pixels; 3.1 draws it into the overscan area (Phase 256)");
     LPRINTF (LOG_WARNING, "_intuition: DisplayAlert() alertNumber=0x%08lx height=%u\n",
              alertNumber, (unsigned)height);
-    if (string)
-    {
-        const UBYTE *p = (const UBYTE *)string;
-        for (;;)
-        {
-            p += 3;                         /* x (WORD), y (BYTE) */
-            LPRINTF (LOG_WARNING, "_intuition: DisplayAlert(): %s\n", (const char *)p);
-            while (*p)
-                p++;
-            p++;
-            if (!*p++)                      /* continuation byte */
-                break;
-        }
-    }
-
+    /* the alert takes the button from now on (3.1 shows it at once; a
+     * click while lxa still draws it counts) */
     g_alert_button = 0;
     g_alert_waiting = TRUE;
+    s = _intuition_alert_open(IntuitionBase, alertNumber, string, height);
+
     while (!g_alert_button)
+    {
         WaitTOF();
+        /* the frame blinks */
+        if (s && ++frames >= 40)
+        {
+            frames = 0;
+            lit = !lit;
+            if (lit)
+                SetRGB4(&s->ViewPort, 2, 15, (alertNumber & DEADEND_ALERT) ? 0 : 10,
+                        (alertNumber & DEADEND_ALERT) ? 0 : 2);
+            else
+                SetRGB4(&s->ViewPort, 2, 1, 1, 1);
+        }
+    }
     g_alert_waiting = FALSE;
+    if (s)
+        _intuition_CloseScreen(IntuitionBase, s);
 
     if (alertNumber & DEADEND_ALERT)
         return FALSE;
@@ -12338,6 +12415,10 @@ VOID _intuition_ReportMouse ( register struct IntuitionBase * IntuitionBase __as
 }
 
 /* Helper to render a requester */
+static void _render_requester_parts(struct Window *window, struct Requester *req,
+                                    struct RastPort *rp, LONG left, LONG top,
+                                    LONG width, LONG height);
+
 static void _render_requester(struct Window *window, struct Requester *req)
 {
     struct RastPort *rp;
@@ -12351,10 +12432,23 @@ static void _render_requester(struct Window *window, struct Requester *req)
     /* the requester renders into its own layer (AmigaOS 3.1) */
     if (req->ReqLayer && req->ReqLayer != window->WLayer && req->ReqLayer->rp)
     {
-        rp = req->ReqLayer->rp;
-        left = 0;
-        top = 0;
+        /* 3.1 leaves the layer's RastPort as the program last set it
+         * (after Request(): InitRastPort's pens, JAM2, Flags 0; probe
+         * intuition/reqrp).  DPaint II/III draw into it with SetAPen and
+         * their own minterms only, relying on that state. */
+        struct RastPort saved = *req->ReqLayer->rp;
+
+        _render_requester_parts(window, req, req->ReqLayer->rp, 0, 0, width, height);
+        *req->ReqLayer->rp = saved;
+        return;
     }
+    _render_requester_parts(window, req, rp, left, top, width, height);
+}
+
+static void _render_requester_parts(struct Window *window, struct Requester *req,
+                                    struct RastPort *rp, LONG left, LONG top,
+                                    LONG width, LONG height)
+{
 
     /* Draw background */
     if (!(req->Flags & NOREQBACKFILL))

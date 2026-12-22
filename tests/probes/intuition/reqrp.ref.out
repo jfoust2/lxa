@@ -1,0 +1,33 @@
+Request = TRUE
+ReqLayer rp = TRUE
+-- after Request()
+DrawMode = 1
+FgPen = -1
+BgPen = 0
+AOlPen = -1
+Mask = 255
+Flags = 0x00000000
+AreaPtrn set = FALSE
+Font set = TRUE
+pen 9,21 before = 1
+text pixel found = TRUE
+-- after SetAPen(1)
+DrawMode = 1
+FgPen = 1
+BgPen = 0
+AOlPen = -1
+Mask = 255
+Flags = 0x00000001
+AreaPtrn set = FALSE
+Font set = TRUE
+pen 9,21 after RectFill = 1
+text pixel after RectFill = 1
+-- after RectFill()
+DrawMode = 1
+FgPen = 1
+BgPen = 0
+AOlPen = -1
+Mask = 255
+Flags = 0x00000001
+AreaPtrn set = FALSE
+Font set = TRUE

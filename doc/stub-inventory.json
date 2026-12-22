@@ -651,7 +651,7 @@
   "lib": "intuition",
   "function": "DisplayAlert",
   "kind": "partial",
-  "detail": "partial: the alert box is not drawn (logged), waits for a mouse button",
+  "detail": "partial: the frame lies inside 640 pixels; 3.1 draws it into the overscan area (Phase 256)",
   "file": "src/rom/lxa_intuition.c",
   "symbol": "_intuition_DisplayAlert"
  },

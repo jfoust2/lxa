@@ -631,6 +631,97 @@ static inline void gfx_reset_line(struct RastPort *rp)
     rp->Flags |= FRST_DOT;
 }
 
+/*
+ * RastPort.minterms: one blitter minterm per plane (A = rectangle mask,
+ * B = pattern, C = destination), which 3.1 computes from FgPen, BgPen and
+ * DrawMode in SetAPen/SetBPen/SetDrMd/SetABPenDrMd and InitRastPort
+ * (probe graphics/minterms): where the pattern is set (inverted by
+ * INVERSVID) JAM1/JAM2 write the FgPen bit and COMPLEMENT inverts; where
+ * it is clear JAM2 writes the BgPen bit and the others keep the
+ * destination.  Outside the rectangle the destination is kept (low
+ * nibble 0xa).
+ */
+static void gfx_update_minterms(struct RastPort *rp)
+{
+    /* minterm by (FgPen bit, BgPen bit) = index f * 2 + b, per mode */
+    static const UBYTE jam1[4]    = { 0x2a, 0x2a, 0xea, 0xea };
+    static const UBYTE jam2[4]    = { 0x0a, 0x3a, 0xca, 0xfa };
+    static const UBYTE jam1inv[4] = { 0x8a, 0x8a, 0xba, 0xba };
+    static const UBYTE jam2inv[4] = { 0x0a, 0xca, 0x3a, 0xfa };
+    UBYTE dm = (UBYTE)rp->DrawMode;
+    UBYTE fg = (UBYTE)rp->FgPen, bg = (UBYTE)rp->BgPen;
+    const UBYTE *t;
+    int i;
+
+    if (dm & COMPLEMENT)
+    {
+        UBYTE m = (dm & INVERSVID) ? 0x9a : 0x6a;
+        for (i = 0; i < 8; i++)
+            rp->minterms[i] = m;
+        return;
+    }
+    if (dm & JAM2)
+        t = (dm & INVERSVID) ? jam2inv : jam2;
+    else
+        t = (dm & INVERSVID) ? jam1inv : jam1;
+    for (i = 0; i < 8; i++)
+    {
+        rp->minterms[i] = t[((fg & 1) << 1) | (bg & 1)];
+        fg >>= 1;
+        bg >>= 1;
+    }
+}
+
+/*
+ * A solid fill whose minterms the program wrote itself (DPaint II/III
+ * write 0x6a = invert / 0xaa = keep per plane after SetAPen to highlight
+ * a gadget): 3.1 renders RectFill through rp->minterms, so such a fill
+ * sets, clears, inverts or keeps each plane as its minterm says.  lxa's
+ * own code sets FgPen/DrawMode directly in places, which leaves minterms
+ * of the previous pens; those (any set one pen/mode combination yields)
+ * keep the pen-based rendering.  Returns FALSE for those, and for all
+ * zero minterms (a RastPort the program never initialised).  Otherwise
+ * returns the planes to set, clear and invert.
+ */
+static BOOL gfx_custom_minterms(const struct RastPort *rp, UBYTE *set, UBYTE *clr, UBYTE *inv)
+{
+    /* families: bit 0 JAM2 (also JAM2|INVERSVID), 1 JAM1, 2 JAM1|INVERSVID,
+     * 3 COMPLEMENT, 4 COMPLEMENT|INVERSVID */
+    UBYTE fam = 0x1f;
+    BOOL any = FALSE;
+    int depth = rp->BitMap->Depth > 8 ? 8 : rp->BitMap->Depth;
+    int i;
+
+    *set = *clr = *inv = 0;
+    for (i = 0; i < depth; i++)
+    {
+        UBYTE m = rp->minterms[i];
+        UBYTE f;
+
+        if (m)
+            any = TRUE;
+        switch (m)
+        {
+            case 0x0a: case 0x3a: case 0xca: case 0xfa: f = 0x01; break;
+            case 0x2a: case 0xea:                       f = 0x02; break;
+            case 0x8a: case 0xba:                       f = 0x04; break;
+            case 0x6a:                                  f = 0x08; break;
+            case 0x9a:                                  f = 0x10; break;
+            default:                                    f = 0;    break;
+        }
+        fam &= f;
+        /* solid pattern: A = B = 1, so bit 6 (C = 0) and bit 7 (C = 1) */
+        switch ((m >> 6) & 3)
+        {
+            case 0: *clr |= (UBYTE)(1 << i); break;
+            case 1: *inv |= (UBYTE)(1 << i); break;
+            case 3: *set |= (UBYTE)(1 << i); break;
+            default: break;   /* 2: keep */
+        }
+    }
+    return fam == 0 && any;
+}
+
 /* BitMap flags */
 #ifndef BMF_STANDARD
 #define BMF_STANDARD (1L << 3)   /* BMB_STANDARD = 3 */
@@ -4266,6 +4357,7 @@ static VOID _graphics_InitRastPort ( register struct GfxBase * GfxBase __asm("a6
     rp->Flags = 0;             /* AmigaOS 3.1 leaves Flags, PenWidth and PenHeight zero */
     rp->PenWidth = 0;
     rp->PenHeight = 0;
+    gfx_update_minterms(rp);   /* ca in every plane, as on 3.1 */
 
     /* Set font to GfxBase->DefaultFont if available */
     if (GfxBase && GfxBase->DefaultFont)
@@ -5492,8 +5584,26 @@ static VOID _graphics_RectFill ( register struct GfxBase * GfxBase __asm("a6"),
 
     if (xMin <= xMax && yMin <= yMax)
     {
+        UBYTE set, clr, inv;
+
         if (rp->AreaPtrn)
             gfx_fill_rect(rp, xMin, yMin, xMax, yMax, rp->FgPen, rp->DrawMode, TRUE);
+        else if (!lxa_rtg_is(rp->BitMap) && gfx_custom_minterms(rp, &set, &clr, &inv))
+        {
+            UBYTE oldMask = rp->Mask;
+
+            if (set | clr)
+            {
+                rp->Mask = (UBYTE)(oldMask & (set | clr));
+                gfx_fill_rect(rp, xMin, yMin, xMax, yMax, (BYTE)set, JAM2, FALSE);
+            }
+            if (inv)
+            {
+                rp->Mask = (UBYTE)(oldMask & inv);
+                gfx_fill_rect(rp, xMin, yMin, xMax, yMax, (BYTE)inv, COMPLEMENT, FALSE);
+            }
+            rp->Mask = oldMask;
+        }
         else if (gfx_solid_pen(rp, &pen, &drawmode))
             gfx_fill_rect(rp, xMin, yMin, xMax, yMax, pen, drawmode, FALSE);
     }
@@ -6248,6 +6358,7 @@ static VOID _graphics_SetAPen ( register struct GfxBase * GfxBase __asm("a6"),
     {
         rp->FgPen = (BYTE)pen;
         gfx_reset_line(rp);
+        gfx_update_minterms(rp);
     }
 }
 
@@ -6261,6 +6372,7 @@ static VOID _graphics_SetBPen ( register struct GfxBase * GfxBase __asm("a6"),
     {
         rp->BgPen = (BYTE)pen;
         gfx_reset_line(rp);
+        gfx_update_minterms(rp);
     }
 }
 
@@ -6274,6 +6386,7 @@ static VOID _graphics_SetDrMd ( register struct GfxBase * GfxBase __asm("a6"),
     {
         rp->DrawMode = (BYTE)drawMode;
         gfx_reset_line(rp);
+        gfx_update_minterms(rp);
     }
 }
 
@@ -10779,6 +10892,7 @@ static VOID _graphics_SetABPenDrMd ( register struct GfxBase * GfxBase __asm("a6
         rp->BgPen = (BYTE)bpen;
         rp->DrawMode = (BYTE)drawmode;
         gfx_reset_line(rp);
+        gfx_update_minterms(rp);
     }
 }
 

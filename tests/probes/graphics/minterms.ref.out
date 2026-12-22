@@ -1,0 +1,47 @@
+InitRastPort = ca ca ca ca ca ca ca ca
+-- minterms per pen and mode
+JAM1 fg=0 bg=0 = 2a 2a 2a 2a 2a 2a 2a 2a
+JAM1 fg=0 bg=3 = 2a 2a 2a 2a 2a 2a 2a 2a
+JAM1 fg=0 bg=6 = 2a 2a 2a 2a 2a 2a 2a 2a
+JAM1 fg=5 bg=0 = ea 2a ea 2a 2a 2a 2a 2a
+JAM1 fg=5 bg=3 = ea 2a ea 2a 2a 2a 2a 2a
+JAM1 fg=5 bg=6 = ea 2a ea 2a 2a 2a 2a 2a
+JAM2 fg=0 bg=0 = 0a 0a 0a 0a 0a 0a 0a 0a
+JAM2 fg=0 bg=3 = 3a 3a 0a 0a 0a 0a 0a 0a
+JAM2 fg=0 bg=6 = 0a 3a 3a 0a 0a 0a 0a 0a
+JAM2 fg=5 bg=0 = ca 0a ca 0a 0a 0a 0a 0a
+JAM2 fg=5 bg=3 = fa 3a ca 0a 0a 0a 0a 0a
+JAM2 fg=5 bg=6 = ca 3a fa 0a 0a 0a 0a 0a
+COMPLEMENT fg=0 bg=0 = 6a 6a 6a 6a 6a 6a 6a 6a
+COMPLEMENT fg=0 bg=3 = 6a 6a 6a 6a 6a 6a 6a 6a
+COMPLEMENT fg=0 bg=6 = 6a 6a 6a 6a 6a 6a 6a 6a
+COMPLEMENT fg=5 bg=0 = 6a 6a 6a 6a 6a 6a 6a 6a
+COMPLEMENT fg=5 bg=3 = 6a 6a 6a 6a 6a 6a 6a 6a
+COMPLEMENT fg=5 bg=6 = 6a 6a 6a 6a 6a 6a 6a 6a
+JAM1|INV fg=0 bg=0 = 8a 8a 8a 8a 8a 8a 8a 8a
+JAM1|INV fg=0 bg=3 = 8a 8a 8a 8a 8a 8a 8a 8a
+JAM1|INV fg=0 bg=6 = 8a 8a 8a 8a 8a 8a 8a 8a
+JAM1|INV fg=5 bg=0 = ba 8a ba 8a 8a 8a 8a 8a
+JAM1|INV fg=5 bg=3 = ba 8a ba 8a 8a 8a 8a 8a
+JAM1|INV fg=5 bg=6 = ba 8a ba 8a 8a 8a 8a 8a
+JAM2|INV fg=0 bg=0 = 0a 0a 0a 0a 0a 0a 0a 0a
+JAM2|INV fg=0 bg=3 = ca ca 0a 0a 0a 0a 0a 0a
+JAM2|INV fg=0 bg=6 = 0a ca ca 0a 0a 0a 0a 0a
+JAM2|INV fg=5 bg=0 = 3a 0a 3a 0a 0a 0a 0a 0a
+JAM2|INV fg=5 bg=3 = fa ca 3a 0a 0a 0a 0a 0a
+JAM2|INV fg=5 bg=6 = 3a ca fa 0a 0a 0a 0a 0a
+JAM2 SetAPen(3) last = ca ca 0a 0a 0a 0a 0a 0a
+JAM1 SetDrMd last a1 b6 = ea 2a 2a 2a 2a 2a 2a 2a
+SetABPenDrMd(2,5,JAM2) = 3a ca 3a 0a 0a 0a 0a 0a
+after SetWriteMask(5) = 3a ca 3a 0a 0a 0a 0a 0a
+-- RectFill with written minterms
+pattern = 00 01 02 03 04 05 06 07
+JAM2 a1 6a aa aa = 01 00 03 02 05 04 07 06
+JAM2 a1 aa 6a 6a = 06 07 04 05 02 03 00 01
+JAM2 a1 0a fa aa = 02 02 02 02 06 06 06 06
+JAM1 a1 6a aa aa = 01 00 03 02 05 04 07 06
+COMP a1 aa aa aa = 00 01 02 03 04 05 06 07
+JAM2 a1 3a ca 5a = 06 06 06 06 02 02 02 02
+JAM2 a1 00 ff 80 = 02 02 02 02 06 06 06 06
+JAM2 a1 40 20 10 = 01 00 01 00 01 00 01 00
+after the fills = 40 20 10 0a 0a 0a 0a 0a
