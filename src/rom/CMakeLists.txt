@@ -27,6 +27,11 @@ set(ROM_CFLAGS
     -Wall
     -Werror
     -fno-builtin
+    # A4 is never used: programs built with small data (SAS/C, Lattice) keep
+    # their data base in A4 and their hooks and callbacks rely on it arriving
+    # unchanged through library calls, as with 3.1's assembler libraries
+    # (Aladdin 4D's iffparse stream hook)
+    -ffixed-a4
     -mcrt=nix20
     -I${CMAKE_SOURCE_DIR}/src/include
 )

@@ -128,8 +128,10 @@ class Lxa:
         # of their files (System:C/List) resolve as before.
         root = os.path.join(self._tmp, "SYS")
         os.makedirs(root)
-        # S: is a private copy (installers append to S:user-startup)
-        links = {"C": os.path.join(sysbuild, "C"), "Libs": os.path.join(system, "Libs"),
+        # S: and Libs are private copies: installers append to
+        # S:user-startup and copy libraries to LIBS:, and must not write
+        # into the checked-in share/lxa/System
+        links = {"C": os.path.join(sysbuild, "C"),
                  "System": os.path.join(sysbuild, "System"),
                  "Fonts": os.path.join(system, "Fonts"), "Tests": os.path.join(samples, "Tests"),
                  "Rexxc": os.path.join(sysbuild, "Rexxc")}
@@ -140,9 +142,10 @@ class Lxa:
                 _link_dir(target, os.path.join(root, name))
             elif name != "Tests":
                 os.makedirs(os.path.join(root, name))
-        if os.path.isdir(os.path.join(system, "S")):
-            shutil.rmtree(os.path.join(root, "S"))
-            shutil.copytree(os.path.join(system, "S"), os.path.join(root, "S"), symlinks=True)
+        for name in ("S", "Libs"):
+            if os.path.isdir(os.path.join(system, name)):
+                shutil.rmtree(os.path.join(root, name))
+                shutil.copytree(os.path.join(system, name), os.path.join(root, name), symlinks=True)
         # the drawers of a Workbench 3.1 DEVS: (Fish KeyMapEd locks DEVS:Keymaps)
         for sub in ("DataTypes", "DOSDrivers", "Keymaps", "Monitors", "Printers"):
             os.makedirs(os.path.join(root, "Devs", sub))
@@ -157,11 +160,7 @@ class Lxa:
         self.assign_add("SYS", system)
         if os.path.isdir(sysbuild):
             self.assign_add("SYS", sysbuild)
-        # a private drawer first: libraries an installer copies to LIBS:
-        # land there, never in the checked-in share/lxa/System/Libs
-        self.assign("LIBS", os.path.join(self._tmp, "Libs"))
-        os.makedirs(os.path.join(self._tmp, "Libs"))
-        self.assign_add("LIBS", os.path.join(system, "Libs"))
+        self.assign("LIBS", os.path.join(root, "Libs"))
         disklibs = os.path.join(sysbuild, "Libs")   # lxa's disk libraries
         if os.path.isdir(disklibs):
             self.assign_add("LIBS", disklibs)

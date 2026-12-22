@@ -1,0 +1,5 @@
+OpenIFF = 0
+EntryHandler = 0
+ParseIFF = -1
+hooks were called = TRUE
+hook calls that saw another A4 = 0

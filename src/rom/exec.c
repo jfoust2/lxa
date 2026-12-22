@@ -2984,11 +2984,11 @@ void _exec_Exception ( register struct ExecBase *SysBase __asm("a6"))
             register struct ExecBase *a6_sysbase __asm("a6") = SysBase;
 
             __asm volatile (
-                "   move.l  %3, %%a4    \n"
-                "   jsr     (%%a4)      \n"
+                "   move.l  %3, %%a0    \n"
+                "   jsr     (%%a0)      \n"
                 : "+d" (d0_sigs)
                 : "a" (a1_data), "a" (a6_sysbase), "g" (task->tc_ExceptCode)
-                : "d1", "a0", "a1", "a4", "memory"
+                : "d1", "a0", "a1", "memory"
             );
 
             task->tc_SigExcept |= d0_sigs;

@@ -35,6 +35,9 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/Libs)
 set(LIBS_CFLAGS
     ${COMMAND_CFLAGS}
     -fno-builtin
+    # as in the ROM: a program's small-data base in A4 reaches its hooks
+    # unchanged through library calls (src/rom/CMakeLists.txt)
+    -ffixed-a4
 )
 
 set(LIBS_LDFLAGS

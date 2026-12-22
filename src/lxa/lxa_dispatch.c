@@ -574,6 +574,16 @@ int op_illg(int level)
                 uint32_t usp = m68k_get_reg(NULL, M68K_REG_USP);
                 LPRINTF (LOG_WARNING, "*** EXCEPTION CAUGHT: usp=0x%08x (usp)=0x%08x\n", usp,
                          lxa_ram_ptr(usp, 4) ? m68k_read_memory_32(usp) : 0);
+                /* exceptions.s saved only d0/d1: the rest are the task's */
+                LPRINTF (LOG_WARNING, "*** EXCEPTION CAUGHT: d0=%08x d1=%08x d2=%08x d3=%08x d4=%08x d5=%08x d6=%08x d7=%08x\n",
+                         d0, d1, m68k_get_reg(NULL, M68K_REG_D2), m68k_get_reg(NULL, M68K_REG_D3),
+                         m68k_get_reg(NULL, M68K_REG_D4), m68k_get_reg(NULL, M68K_REG_D5),
+                         m68k_get_reg(NULL, M68K_REG_D6), m68k_get_reg(NULL, M68K_REG_D7));
+                LPRINTF (LOG_WARNING, "*** EXCEPTION CAUGHT: a0=%08x a1=%08x a2=%08x a3=%08x a4=%08x a5=%08x a6=%08x\n",
+                         m68k_get_reg(NULL, M68K_REG_A0), m68k_get_reg(NULL, M68K_REG_A1),
+                         m68k_get_reg(NULL, M68K_REG_A2), m68k_get_reg(NULL, M68K_REG_A3),
+                         m68k_get_reg(NULL, M68K_REG_A4), m68k_get_reg(NULL, M68K_REG_A5),
+                         m68k_get_reg(NULL, M68K_REG_A6));
             }
             LPRINTF (LOG_WARNING, "*** EXCEPTION CAUGHT: pc=0x%08x #%2d ", pc, excn);
             {
