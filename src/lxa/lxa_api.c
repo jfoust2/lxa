@@ -587,6 +587,7 @@ void lxa_shutdown(void)
     lxa_relay_stop();
     lxa_unimpl_summary();
     lxa_missing_summary();
+    lxa_missing_write_env();
 
     /* Shutdown display */
     display_shutdown();
@@ -872,6 +873,11 @@ int lxa_get_missing_log(lxa_missing_t *entries, int max)
         entries[i].count = all[i].count;
     }
     return total;
+}
+
+int lxa_write_missing_json(const char *path)
+{
+    return path ? lxa_missing_write_json(path) : -1;
 }
 
 int lxa_get_exception_log(lxa_exception_t *entries, int max)

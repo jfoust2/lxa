@@ -216,6 +216,14 @@ typedef struct lxa_missing {
  */
 int lxa_get_missing_log(lxa_missing_t *entries, int max);
 
+/*
+ * Write the records as JSON (schema lxa-missing/1, merged into an
+ * application's manifest by tools/rdd/appmanifest.py).  The environment
+ * variable LXA_MISSING_JSON makes every run write it when it ends.
+ * Returns 0 on success.
+ */
+int lxa_write_missing_json(const char *path);
+
 /* ========== CPU exception log (Phase 232) ========== */
 
 typedef struct lxa_exception {

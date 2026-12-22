@@ -1779,6 +1779,7 @@ int main(int argc, char **argv, char **envp)
     lxa_relay_stop();
     lxa_unimpl_summary();
     lxa_missing_summary();
+    lxa_missing_write_env();
 
     if (profile_path)
         lxa_profile_write_json(profile_path);

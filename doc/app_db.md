@@ -60,6 +60,8 @@ lxa:       1 x library vilintuisup.library not found (first asked by 'Lightwave.
 
 The first hit is logged when it happens, the summary at the end of the run (`lxa.log`). Tests and scripts read the records with `lxa_get_missing_log()` (liblxa) or `Lxa.missing()` (pylxa). Kinds: library not found, too old, refused to open, not a library; device not found, unit refused; font not found, other size used; unknown volume or assign. To build an install folder for an application: run it, supply what the log names (a program's own `libs/`, `fonts/`, `devs/`, `c/`, `s/`, `l/` drawers are added to the assigns automatically), and run it again. Third-party libraries must be the real files.
 
+The list is kept across runs in the application's manifest (`app.json`, schema `lxa-app/1`): `python -m rdd.appmanifest merge app.json run.json` merges one run's list (written by lxa with `LXA_MISSING_JSON=run.json`, `lxa_write_missing_json()` or pylxa `Lxa.write_missing_json()`; pylxa scripts can merge `Lxa.missing()` directly with `appmanifest.merge_file()`). `show` lists the items, `set app.json NAME ignored "note"` records a decision: `open`, `ignored` (a program that probes for an optional library) or `resolved`. Decisions survive later runs; a resolved item that is missing again is reopened.
+
 ## Integration Testing Workflow
 A dedicated test runner (`tests/run_apps.py`) will:
 1. Scan the `../lxa-apps/` directory.

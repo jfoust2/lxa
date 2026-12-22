@@ -9,6 +9,7 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "lxa_missing.h"
@@ -107,6 +108,63 @@ int lxa_missing_get(lxa_missing_entry_t *out, int max)
         for (i = 0; i < s_count && i < max; i++)
             out[i] = s_entries[i];
     return s_count;
+}
+
+const char *lxa_missing_kind_name(int kind)
+{
+    static const char *const names[] = { "?", "library", "library-version", "library-refused",
+                                         "not-a-library", "device", "device-unit", "font",
+                                         "font-size", "volume" };
+    return (kind > 0 && kind <= LXA_MISSING_VOLUME) ? names[kind] : names[0];
+}
+
+static void json_string(FILE *f, const char *s)
+{
+    fputc('"', f);
+    for (; *s; s++)
+    {
+        unsigned char c = (unsigned char)*s;
+        if (c == '"' || c == '\\')
+            fprintf(f, "\\%c", c);
+        else if (c < 0x20 || c >= 0x7f)
+            fprintf(f, "\\u%04x", c);   /* Amiga names are Latin-1 */
+        else
+            fputc(c, f);
+    }
+    fputc('"', f);
+}
+
+int lxa_missing_write_json(const char *path)
+{
+    FILE *f = fopen(path, "w");
+    char what[200];
+    int i;
+
+    if (!f)
+        return -1;
+    fprintf(f, "{\n  \"schema\": \"lxa-missing/1\",\n  \"missing\": [");
+    for (i = 0; i < s_count; i++)
+    {
+        const lxa_missing_entry_t *e = &s_entries[i];
+        lxa_missing_describe(e, what, sizeof(what));
+        fprintf(f, "%s\n    {\"kind\": \"%s\", \"name\": ", i ? "," : "", lxa_missing_kind_name(e->kind));
+        json_string(f, e->name);
+        fprintf(f, ", \"a\": %ld, \"b\": %ld, \"count\": %d, \"task\": ", e->a, e->b, e->count);
+        json_string(f, e->first_task);
+        fprintf(f, ", \"text\": ");
+        json_string(f, what);
+        fputc('}', f);
+    }
+    fprintf(f, "%s]\n}\n", s_count ? "\n  " : "");
+    return fclose(f) == 0 ? 0 : -1;
+}
+
+void lxa_missing_write_env(void)
+{
+    const char *path = getenv("LXA_MISSING_JSON");
+
+    if (path && *path && lxa_missing_write_json(path) != 0)
+        LPRINTF(LOG_WARNING, "lxa: cannot write LXA_MISSING_JSON file '%s'\n", path);
 }
 
 void lxa_missing_summary(void)

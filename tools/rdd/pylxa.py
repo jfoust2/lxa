@@ -224,6 +224,7 @@ class Lxa:
             "lxa_text_log_dump": (ctypes.c_int, [ctypes.c_char_p]),
             "lxa_get_unimplemented_log": (ctypes.c_int, [ctypes.POINTER(LxaUnimplemented), ctypes.c_int]),
             "lxa_get_missing_log": (ctypes.c_int, [ctypes.POINTER(LxaMissing), ctypes.c_int]),
+            "lxa_write_missing_json": (ctypes.c_int, [ctypes.c_char_p]),
             "lxa_get_emulated_cycles": (ctypes.c_uint64, []),
             "lxa_get_time_us": (ctypes.c_uint64, []),
         }
@@ -459,6 +460,11 @@ class Lxa:
         return [{"kind": e.kind, "name": e.name.decode("latin-1"), "a": e.a, "b": e.b,
                  "text": e.text.decode("latin-1"), "task": e.first_task.decode("latin-1"),
                  "count": e.count} for e in arr[:n]]
+
+    def write_missing_json(self, path):
+        """Write missing() as JSON (schema lxa-missing/1) for
+        rdd.appmanifest; True on success."""
+        return self.lib.lxa_write_missing_json(path.encode()) == 0
 
     def unimplemented(self):
         n = self.lib.lxa_get_unimplemented_log(None, 0)

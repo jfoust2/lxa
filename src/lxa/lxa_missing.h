@@ -39,5 +39,11 @@ int  lxa_missing_get(lxa_missing_entry_t *out, int max);
 /* a one-line description of an entry, e.g. "library tio.library refused to open" */
 void lxa_missing_describe(const lxa_missing_entry_t *e, char *buf, int len);
 void lxa_missing_summary(void);
+/* the records as JSON (schema lxa-missing/1); returns 0 on success */
+int  lxa_missing_write_json(const char *path);
+/* at the end of a run: write the JSON if LXA_MISSING_JSON names a file */
+void lxa_missing_write_env(void);
+/* the kind as a word: "library", "font-size", ... */
+const char *lxa_missing_kind_name(int kind);
 
 #endif /* LXA_MISSING_H */

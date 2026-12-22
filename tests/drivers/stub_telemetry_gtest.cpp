@@ -166,6 +166,25 @@ TEST_F(MissingLogTest, EveryKindIsRecorded)
 
     EXPECT_NE(FindMissing(log, 9, "LxaNoSuchVolume"), nullptr) << all;
     EXPECT_NE(std::string(log[0].text).find("not found"), std::string::npos) << all;
+
+    /* the same records as JSON for the application's manifest */
+    std::string path = ::testing::TempDir() + "lxa_missing_test.json";
+    ASSERT_EQ(lxa_write_missing_json(path.c_str()), 0);
+    FILE *f = fopen(path.c_str(), "r");
+    ASSERT_NE(f, nullptr);
+    std::string json;
+    char buf[512];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), f)) > 0)
+        json.append(buf, n);
+    fclose(f);
+    remove(path.c_str());
+    EXPECT_NE(json.find("\"schema\": \"lxa-missing/1\""), std::string::npos) << json;
+    EXPECT_NE(json.find("{\"kind\": \"library\", \"name\": \"lxa_nosuch.library\", \"a\": 3,"),
+              std::string::npos) << json;
+    EXPECT_NE(json.find("{\"kind\": \"font-size\", \"name\": \"topaz.font\", \"a\": 13,"),
+              std::string::npos) << json;
+    EXPECT_NE(json.find("{\"kind\": \"volume\", \"name\": \"LxaNoSuchVolume\""), std::string::npos) << json;
 }
 
 int main(int argc, char **argv) {
