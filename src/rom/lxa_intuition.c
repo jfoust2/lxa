@@ -7403,6 +7403,42 @@ static WORD _get_item_chain_index(struct MenuItem *firstItem, struct MenuItem *t
     return NOITEM;
 }
 
+/* the right end of a text item's IntuiTexts (relative to the item's origin),
+ * measured in the font they are drawn with: their own, else the screen's */
+static WORD _menu_item_text_right(struct Screen *screen, const struct MenuItem *item)
+{
+    const struct IntuiText *it;
+    WORD right = 0;
+
+    if (!(item->Flags & ITEMTEXT))
+        return 0;
+    for (it = (const struct IntuiText *)item->ItemFill; it; it = it->NextText)
+    {
+        struct RastPort rp;
+        struct TextFont *f = NULL;
+        UWORD len = 0;
+        WORD r;
+
+        if (!it->IText)
+            continue;
+        while (it->IText[len])
+            len++;
+        InitRastPort(&rp);
+        if (it->ITextFont)
+            f = OpenFont(it->ITextFont);
+        if (f)
+            SetFont(&rp, f);
+        else if (screen && screen->RastPort.Font)
+            SetFont(&rp, screen->RastPort.Font);
+        r = item->LeftEdge + it->LeftEdge + (WORD)TextLength(&rp, it->IText, len);
+        if (f)
+            CloseFont(f);
+        if (r > right)
+            right = r;
+    }
+    return right;
+}
+
 static void _get_menu_item_chain_box(struct Screen *screen, struct MenuItem *firstItem,
                                      WORD originX, WORD originY, WORD extra, BOOL sub,
                                      WORD *boxX, WORD *boxY,
@@ -7435,7 +7471,18 @@ static void _get_menu_item_chain_box(struct Screen *screen, struct MenuItem *fir
     }
     else if (minx > 0)
         minx = 0;
-    if (miny > 0)
+    /* the box also reaches to the end of text wider than its item
+     * (AmigaOS 3.1: Professional Draw's Output sub-menu, "Dot Matrix   F1"
+     * in topaz 9 on 124 pixel items) */
+    for (item = firstItem; item; item = item->NextItem)
+    {
+        WORD r = _menu_item_text_right(screen, item);
+        if (r > maxx)
+            maxx = r;
+    }
+    /* a sub-menu box starts at its first sub-item (3.1: sub-items with
+     * TopEdge 16 leave their parent item visible) */
+    if (miny > 0 && !sub)
         miny = 0;
 
     if (boxX)
