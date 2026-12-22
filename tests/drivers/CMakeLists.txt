@@ -61,6 +61,15 @@ function(add_gtest_driver_shard TEST_NAME TARGET_NAME)
     endif()
     list(APPEND test_properties TIMEOUT ${SHARD_TIMEOUT})
 
+    if(WIN32)
+        # The drivers need liblxa.dll, SDL2.dll and the compiler runtime. When
+        # Windows cannot find a DLL it shows a modal "System Error" box and
+        # the test hangs until its timeout, so put their folders on PATH.
+        get_filename_component(_lxa_cc_bin "${CMAKE_C_COMPILER}" DIRECTORY)
+        set_tests_properties(${TEST_NAME} PROPERTIES ENVIRONMENT_MODIFICATION
+            "PATH=path_list_prepend:${HOST_BINARY_DIR}/lib;PATH=path_list_prepend:${HOST_BINARY_DIR}/bin;PATH=path_list_append:${_lxa_cc_bin}")
+    endif()
+
     set_tests_properties(${TEST_NAME} PROPERTIES ${test_properties})
 endfunction()
 
