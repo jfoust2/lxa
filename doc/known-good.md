@@ -95,8 +95,8 @@ that stopped it.
 | Pixel Pro (PixProXL) | same | |
 | M3D Modeler | same | |
 | DigiPaint (HAM) | same content | Palette strip and tool box equal; the captures differ in scale only. |
-| Photon Paint (HAM) | differs | Palette and tool box equal. 3.1 shows the screen title bar ("SCREEN", depth gadgets); lxa shows an empty bar. Tool box colours need user copper lists. Both in roadmap Phase 256. |
-| DiskMaster | differs | Buttons and layout equal; the four scroll bars are drawn differently (roadmap Phase 256). |
+| Photon Paint (HAM) | same | Its tool box frame (title bar label and arrows) is pixel-identical after the fixes of probes `intuition/oldlookpens` and `intuition/titlegad`. Tool box colours changed by user copper lists are roadmap Phase 256. |
+| DiskMaster | same | Scroll bars and frames are pixel-identical after the fix of probe `intuition/oldlookpens`. |
 | Art Department Professional | not comparable | Opens its panel on lxa; the reference stops at "Couldn't open req.library" (lxa ships req.library, the reference has none). ADPro 2.5.1 is level B. |
 | MorphPlus | not comparable | as ADPro; needs `adpro.library` from the ADPro drawer. |
 | Aegis Draw Plus | not comparable | Opens its drawing window on lxa; did not start on the reference within the capture time (not investigated). |

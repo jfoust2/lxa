@@ -503,10 +503,18 @@ static VOID _intuition_set_oldlook_pens(struct LXAPubScreenNode *entry)
     /* AmigaOS 3.1 (tests/probes/intuition/screens): the old look pens come
      * from the screen's DetailPen D and BlockPen B: DETAILPEN = D,
      * BLOCKPEN = B, BACKGROUNDPEN = 0, FILLTEXTPEN and BARDETAILPEN = D and
-     * every other pen = B - unless B is 0, then those two groups swap. */
+     * every other pen = B - unless B is 0, then those two groups swap.
+     * With D equal to B the other pens are those of D = 0, B = 1 (probe
+     * intuition/oldlookpens; Photon Paint opens its screen with 12,12). */
     struct Screen *s = entry->pub.psn_Screen;
     UWORD d = s ? s->DetailPen : 0, b = s ? s->BlockPen : 1;
     UWORD fg = b ? b : d, detail = b ? d : b;
+
+    if (d == b)
+    {
+        fg = 1;
+        detail = 0;
+    }
     UWORD i;
 
     for (i = 0; i < NUMDRIPENS; i++)
@@ -11559,7 +11567,7 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
             RectFill(rp, title_left, 1, title_right, bt - 2);
         if (bl > 2)
             RectFill(rp, 1, 1, bl - 2, H - 2);
-        if (br > 2)
+        if (br > 2 && (bt > 0 ? bt - 1 : 1) <= H - 2)
             RectFill(rp, W - br + 1, bt > 0 ? bt - 1 : 1, W - 2, H - 2);
         if (bb > 2)
             RectFill(rp, 1, H - bb + 1, W - 2, H - 2);
@@ -11572,8 +11580,10 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
         RectFill(rp, W - 1, 1, W - 1, H - 1);
         RectFill(rp, 1, H - 1, W - 1, H - 1);
 
-        /* inner edge around the contents: shadow top/left, shine right/bottom */
-        if (bt > 0 && bl > 0)
+        /* inner edge around the contents: shadow top/left, shine right/bottom;
+         * none when the window is too low to have contents (DiskMaster's
+         * 27x10 window with only a close gadget) */
+        if (bt > 0 && bl > 0 && H - bb >= bt)
         {
             SetAPen(rp, pens[SHADOWPEN]);
             RectFill(rp, bl - 1, bt - 1, W - br, bt - 1);
@@ -11633,6 +11643,14 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
     {
         if (_is_sys_gadget(gad) && gad->GadgetRender)
             _render_sys_gadget(window, gad);
+    }
+
+    /* a window lower than its title bar: the bottom edge stays whole under
+     * the system gadgets (3.1, DiskMaster's 27x10 window) */
+    if (!(window->Flags & WFLG_BORDERLESS) && bt > 0 && H <= bt && H > 1)
+    {
+        SetAPen(rp, pens[SHADOWPEN]);
+        RectFill(rp, 1, H - 1, W - 1, H - 1);
     }
 
     SetAPen(rp, oldpen);
@@ -12847,9 +12865,27 @@ VOID _intuition_SetWindowTitles ( register struct IntuitionBase * IntuitionBase 
     if (windowTitle != (CONST_STRPTR)-1) {
         ULONG handle = _intuition_get_host_window_handle((struct LXAIntuitionBase *)IntuitionBase, window);
         window->Title = (UBYTE *)windowTitle;
-        /* AmigaOS 3.1 redraws no application gadget here, not even a
-         * border gadget (tests/probes/intuition/gadinfo) */
+        /* AmigaOS 3.1 redraws the application's GACT_TOPBORDER gadgets on
+         * the new title bar (probe intuition/titlegad: Photon Paint's tool
+         * box keeps a label and two arrows there) and no other gadget, not
+         * even one in another border (tests/probes/intuition/gadinfo) */
         _render_window_frame_ex(window, LXA_FRAME_NO_GADGETS);
+        {
+            struct Gadget *tg;
+            WORD n = 0, i, k;
+
+            for (tg = window->FirstGadget; tg; tg = tg->NextGadget)
+                n++;
+            /* back to front, as every gadget list is drawn */
+            for (i = n - 1; i >= 0; i--)
+            {
+                tg = window->FirstGadget;
+                for (k = 0; k < i; k++)
+                    tg = tg->NextGadget;
+                if (!(tg->GadgetType & GTYP_SYSGADGET) && (tg->Activation & GACT_TOPBORDER))
+                    _render_gadget(window, NULL, tg);
+            }
+        }
         /* the host (rootless window, liblxa's tracked title) follows */
         if (handle)
             emucall2(EMU_CALL_INT_SET_TITLE, handle, (ULONG)windowTitle);
@@ -14337,6 +14373,12 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
      *    (pen 1 where x + y is odd), a pen 2 knob with pen 1 ends along each
      *    free axis; PROPBORDERLESS drops the frame and the knob gets a pen 1
      *    right column and bottom row instead.
+     *
+     * Those are the pens of a Workbench window.  The old look draws with the
+     * window's BlockPen ("pen 1") and DetailPen ("pen 0"), PROPNEWLOOK with
+     * the screen's SHADOWPEN ("pen 1") and SHINEPEN ("pen 2") on pen 0
+     * (probe intuition/oldlookpens; DiskMaster's scroll bars on its 3,2
+     * screen).
      */
     if ((gad->GadgetType & GTYP_GTYPEMASK) == GTYP_PROPGADGET && gad->SpecialInfo &&
         width > 0 && height > 0)
@@ -14347,6 +14389,10 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
         WORD x1 = (WORD)(left + width - 1), y1 = (WORD)(top + height - 1);
         BOOL newlook = (pi->Flags & PROPNEWLOOK) != 0;
         BOOL borderless = (pi->Flags & PROPBORDERLESS) != 0;
+        const UWORD *spens = _intuition_screen_pens(window->WScreen);
+        UBYTE pen1 = newlook ? (UBYTE)spens[SHADOWPEN] : window->BlockPen;
+        UBYTE pen0 = newlook ? 0 : window->DetailPen;
+        UBYTE pen2 = (UBYTE)spens[SHINEPEN];
 
         _prop_layout(pi, (WORD)width, (WORD)height, &pl);
         pi->CWidth = (UWORD)width;
@@ -14357,7 +14403,7 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
         SetDrMd(rp, JAM2);
         if (!borderless)
         {
-            SetAPen(rp, 1);
+            SetAPen(rp, pen1);
             RectFill(rp, x0, y0, x1, y1);
             x0 += newlook ? 1 : 2;
             x1 -= newlook ? 1 : 2;
@@ -14370,14 +14416,14 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
             {
                 static const UWORD dither[2] = { 0x5555, 0xAAAA };
                 SetAfPt(rp, (UWORD *)dither, 1);
-                SetAPen(rp, 1);
-                SetBPen(rp, 0);
+                SetAPen(rp, pen1);
+                SetBPen(rp, pen0);
                 RectFill(rp, x0, y0, x1, y1);
                 SetAfPt(rp, NULL, 0);
             }
             else
             {
-                SetAPen(rp, 0);
+                SetAPen(rp, pen0);
                 RectFill(rp, x0, y0, x1, y1);
             }
         }
@@ -14399,14 +14445,14 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
             {
                 if (!newlook)
                 {
-                    SetAPen(rp, 1);
+                    SetAPen(rp, pen1);
                     RectFill(rp, kx0, ky0, kx1, ky1);
                 }
                 else
                 {
-                    SetAPen(rp, 2);
+                    SetAPen(rp, pen2);
                     RectFill(rp, kx0, ky0, kx1, ky1);
-                    SetAPen(rp, 1);
+                    SetAPen(rp, pen1);
                     if (borderless)
                     {
                         RectFill(rp, kx1, ky0, kx1, ky1);
