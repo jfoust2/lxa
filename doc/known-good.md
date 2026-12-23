@@ -1,0 +1,181 @@
+# Programs known to work on lxa
+
+Last updated 2026-12-23 (Windows port, branch `windows-port`).
+
+This page lists programs that have been run on lxa, grouped by how strong the evidence is. "Works" is
+never a guess here: each entry names what was checked. AmigaOS 3.1 on an emulated A4000 is the reference
+for every comparison.
+
+| level | meaning |
+|---|---|
+| **A - used** | A person worked with the program on lxa (loaded files, used menus and tools, saved or rendered), or its output files were compared byte for byte with a real Amiga's. |
+| **B - tested** | An automated test drives the program on every build and compares windows, gadgets and pixels with a capture from AmigaOS 3.1 (`apps/compat.yaml`, `tests/golden/`). |
+| **C - starts** | The program was started without input, opened its screen or window without a crash, and the picture was compared with 3.1 by eye. Nothing beyond start-up was exercised unless the notes say so. |
+
+A program that is missing here is untested, not known to fail. Programs that fail the same way on
+AmigaOS 3.1 are listed at the end, so nobody chases them as lxa bugs.
+
+Not in scope: games and demos that drive the hardware directly, and anything that needs a Video Toaster or
+other hardware lxa does not emulate.
+
+## Commercial applications
+
+### Level A - used by hand or checked by output
+
+| program | version | what was done | notes |
+|---|---|---|---|
+| InterChange Plus (Syndesis) | 1.x | Loads and converts 3D objects between Sculpt, VideoScape, LightWave and Turbo Silver formats; every converted file is byte-identical to the one written on a real Amiga. Re-run on each verification. | File requesters, list scrollers and window dragging were compared screen by screen. |
+| Sculpt 3D (Byte by Byte) | - | Tri-view editing, vertex creation, menus and sub-menus, dialogs, Observer window. | Menus are on the right mouse button; a vertex is left button held plus a right click. |
+| VideoScape 3D (Aegis) | 2.0 | Loads objects and motions, renders wireframe and solid animation frames; camera values after keypad moves equal 3.1's. | The render screen is driven from the numeric keypad (keypad 0 leaves it); without a keypad hold Control+Alt and use the number row. Open report: some buttons drawn white (not reproduced yet). |
+| Aladdin 4D (Adspec) | 2.1 | Installed under lxa with its own installer; loads `.4d` scenes and renders them as on 3.1. | Version 3.0 needs its hardware dongle on 3.1 as well. |
+| Professional Draw (Gold Disk) | 1.0 | Tool box, menus and sub-menus, About window, text with disk fonts. | Needs the Workbench disk fonts it asks for in `FONTS:`. Old-look menu command keys differ slightly from 3.1 (roadmap Phase 256). |
+
+### Level B - automated tests against AmigaOS 3.1
+
+These 36 applications are the upstream corpus (`apps/*.json`, ratings in `apps/compat.yaml`, generated
+2026-10-18 on Linux). Their test drivers and goldens also pass on the Windows build, with the two
+exceptions marked below. Rating: *platinum* = every snapshot identical to 3.1, *gold* = same windows and
+gadgets, pixel differences only, *silver* = every test step passes, structural differences remain.
+
+| program | version | rating |
+|---|---|---|
+| AQB | 0.9.0a1 | platinum |
+| Aztec C | 5.x | platinum |
+| AmigaBASIC | 1.2 | gold |
+| Art Department Professional | 2.5.1 | gold |
+| ASM-One | 1.48 | gold |
+| Asm-Pro | 1.17 | gold |
+| BeckerText II | 2.x | gold |
+| Blitz Basic 1 | 1.x | gold |
+| Blitz Basic 2 | 1.x | gold |
+| Cluster 2 | 2.x | gold |
+| Devpac | 3.18 | gold |
+| Directory Opus | 4.16 | gold |
+| EdWord Professional | 6.0 | gold |
+| FontView | 3.1 | gold |
+| GadToolsBox | 3.0 | gold |
+| GFA-BASIC | 3.x | gold |
+| KickPascal 2 | 2.0 | gold (1) |
+| MaxonBASIC | 3.00 | gold |
+| AmigaOberon (OEd) | 3.10 | gold |
+| ProWrite | 3.3 | gold |
+| ReDit | 2.0 | gold |
+| ReSource | 6.06 | gold |
+| Scout | 37.290 | gold |
+| SIGMAth (demo) | 2.2 | gold |
+| SIGMAth 2 | 2.0 | gold |
+| Sonix | 2.0 | gold |
+| Typeface | 1.24 | gold |
+| ACE BASIC (AIDE) | 2.4b / 2.04 | silver |
+| AmiBlitz 3 | 3.7.4 | silver |
+| Deluxe Paint V | 5.2 | silver |
+| Final Writer (German) | 4.x | silver |
+| MaxonDevelop (Maxon C++ 4 Pro) | 4.0 | silver |
+| Personal Paint | 6.x | silver |
+| SnoopDos | 3.11 | silver |
+| SysInfo | 4.4 | silver (1) |
+| Vim | 5.3 | silver |
+
+(1) The GTest driver passes; the start-up probe of this program (`Tests/Apps/KickPascal2`,
+`Tests/Apps/SysInfo` in `ref_expected_outputs`) currently hangs on both Linux and Windows.
+
+### Level C - start-up checked
+
+Started headless on lxa (classic mode) and on AmigaOS 3.1 from the same copy of the program's drawer,
+screenshot after start-up, compared by eye (2026-12-23). None crashed or hit a missing system function
+that stopped it.
+
+| program | start-up picture vs 3.1 | notes |
+|---|---|---|
+| Deluxe Paint II | same | "Choose Screen Format" dialog; after Ok the paint screen opens and a freehand stroke draws (lxa only, not compared). |
+| Deluxe Paint III | same | as above |
+| Deluxe Paint IV | same | as above |
+| VistaPro | same | dctv.library is optional and absent on both. |
+| Professional Draw 1.0 | same | also in level A |
+| Pixel Pro (PixProXL) | same | |
+| M3D Modeler | same | |
+| DigiPaint (HAM) | same content | Palette strip and tool box equal; the captures differ in scale only. |
+| Photon Paint (HAM) | differs | Palette and tool box equal. 3.1 shows the screen title bar ("SCREEN", depth gadgets); lxa shows an empty bar. Tool box colours need user copper lists. Both in roadmap Phase 256. |
+| DiskMaster | differs | Buttons and layout equal; the four scroll bars are drawn differently (roadmap Phase 256). |
+| Art Department Professional | not comparable | Opens its panel on lxa; the reference stops at "Couldn't open req.library" (lxa ships req.library, the reference has none). ADPro 2.5.1 is level B. |
+| MorphPlus | not comparable | as ADPro; needs `adpro.library` from the ADPro drawer. |
+| Aegis Draw Plus | not comparable | Opens its drawing window on lxa; did not start on the reference within the capture time (not investigated). |
+
+## Public domain: AMICUS and Fred Fish disks
+
+### AMICUS
+
+The five "Best of AMICUS" disks (79 programs) are run on every verification: 43 open a window, 16 exit 0,
+5 keep running without a window, the rest stop with a usage message or an error code they also return on
+3.1. Three end in a CPU exception: two are the crash demonstrations of a guru catcher (GOMF), the third (Solve)
+has not been compared with 3.1. The status list must not change between
+runs.
+
+### Fred Fish
+
+Twenty random samples of twelve disks each were run on the Windows build between 2026-12-20 and
+2026-12-23: 237 disks, 2,126 programs, each started without arguments and left alone for about 12
+emulated seconds.
+
+| status | programs |
+|---|---|
+| window open | 843 |
+| exit 0 | 698 |
+| running without a window | 122 |
+| exit 1-20 (usage message, missing argument or file) | 287 |
+| other exit code | 126 |
+| CPU exception | 47 |
+| load error | 3 |
+
+The full list, disk by disk, is in [sweeps/2026-12-23-fish-programs.md](sweeps/2026-12-23-fish-programs.md).
+That is level C evidence at best (most programs were not looked at individually), but it is where to
+check whether a particular Fish program has been seen running.
+
+The programs below were compared with AmigaOS 3.1 individually (screenshot, output and return code, or a
+library call trace) and behave the same; the ones marked *fixed* found an lxa bug that now has a test.
+
+| program | Fish disk | notes |
+|---|---|---|
+| MuchMore | 470 and others | *fixed*: asl file requester without a drawer |
+| StopWatch | 581 | *fixed*: CIA resource vectors |
+| Bankn (ckbook, readme, reports ...) | 120, 163 | *fixed*: a colour map swapped into the screen is shown |
+| KCommodity | 646 | *fixed*: commodities return values; hotkeys, title-bar clock and window work |
+| BrainRun (ZeroVirus) | 242, 287 | *fixed*: `Lock()` on a console name |
+| SoftSpan | 374 | *fixed*: `Open()` on a missing volume, standard assigns |
+| BEAV | 862 | *fixed*: console cursor |
+| FloatIcon | 597 | *fixed*: console line-feed mode |
+| MyCLI | 4 | *fixed*: "No disk present" text |
+| ALook | 769 | *fixed*: screens opened behind |
+| SunClock | 704 | same as 3.1 |
+| LandScape | 521 | same as 3.1 |
+| Larn | 63 | same as 3.1 |
+| Snip (SnipDemo) | 199 | same as 3.1 |
+| MultiUser commands | 905 | same as 3.1 (exit silently without the multiuser file system) |
+| VirusZ, BootX, FastLife, YAMFG | 786, 641, 802, 941 | run on lxa with the reqtools.library lxa ships; 3.1 without reqtools cannot run them |
+| SeePix, VLT, LSlab | 785, 410, 478 | same, with arp.library |
+
+## Fails the same way on AmigaOS 3.1 (not lxa bugs)
+
+| program | what happens on both systems |
+|---|---|
+| LightWave 3D 3.5 Layout via LightRAVE 3.1 | Layout opens; every top panel button quits it. LightWave needs the Video Toaster's libraries. |
+| Caligari 2.4 (AGA) | "error initializing Caligari ... Bad input": it reads a configuration file no disk has. |
+| Aladdin 4D 3.0 | "Cannot Locate Hardware Site License" (dongle). |
+| `less` (Fish 20, 23, 119, 120 ...) | Software Failure after it opens its window. |
+| HPMan (Fish 153) | Its detached child never opens a window. |
+| Labeler (Fish 435) | Stops with a runtime error. |
+| CRC (Fish 682) | Reads uninitialised memory; the output changes from run to run. |
+| Eleven 1.x-era programs (Hoser, EgyptianRun, BackDrop, C64Emul, Cloud, VirusX ...) | Run on lxa's classic 68000 machine; open nothing on the A4000/68040 reference. |
+
+## Third-party libraries
+
+lxa never implements third-party libraries. Programs that asked for one of these need the real library
+file in `LIBS:` or in their own drawer: environment.library, cando.library, decrunch.library,
+gadget.library, din.library, isam.library, GWIN, dctv.library (VistaPro, optional), adpro.library
+(MorphPlus, from the ADPro drawer). reqtools.library and arp.library ship with lxa.
+
+## Adding an entry
+
+Run the program on lxa and on the reference, write down what was done, and put it in the lowest level
+the evidence supports. An application that matters should move to level B: a scenario in
+`tests/scenarios/apps/` and a golden promoted from the reference (`rdd-reference` skill).

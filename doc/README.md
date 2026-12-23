@@ -7,6 +7,9 @@ Welcome to the `lxa` documentation index. This directory collects the current us
 ### [Configuration Guide](configuration.md)
 How to configure `lxa`, including drives, floppies, environment variables, and troubleshooting.
 
+### [Known-Good Programs](known-good.md)
+Programs that have been run on lxa, with the evidence for each: commercial applications, AMICUS and Fred Fish disks, and programs that fail the same way on AmigaOS 3.1.
+
 ### [Building from Source](building.md)
 How to install prerequisites, configure the build, compile artifacts, install the runtime, and run tests.
 
