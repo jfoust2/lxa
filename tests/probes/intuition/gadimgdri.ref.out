@@ -1,0 +1,3 @@
+normal, at OpenWindow: IM_DRAW 1 IM_DRAWFRAME 0 state 0 dri with the screen's pens
+selected GADGHIMAGE (SelectRender): IM_DRAW 1 IM_DRAWFRAME 0 state 1 dri with the screen's pens
+disabled: IM_DRAW 1 IM_DRAWFRAME 0 state 0 dri with the screen's pens

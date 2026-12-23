@@ -929,6 +929,10 @@ static struct PubScreenNode *_intuition_find_pubscreen_by_screen(struct LXAIntui
 {
     struct MinNode *node;
 
+    /* internal callers pass no base: every screen's pens are kept in
+     * the library base */
+    if (!base)
+        base = (struct LXAIntuitionBase *)IntuitionBase;
     if (!base || !screen)
         return NULL;
 
@@ -12866,6 +12870,12 @@ VOID _intuition_ShowTitle ( register struct IntuitionBase * IntuitionBase __asm(
      * backdrop windows the bar stays visible) */
     if (screen->BarLayer)
     {
+        /* backdrop windows the bar uncovers get their frames and gadgets
+         * redrawn, as after any other layer change (Fish BezSurf's button
+         * strip is a SIMPLE_REFRESH backdrop window under the bar) */
+        struct Window *wins[UNCOVER_MAX];
+        ULONG old = _uncover_begin(screen, wins);
+
         if (showIt)
         {
             _call_UpfrontLayer(LayersBase, screen->BarLayer);
@@ -12873,6 +12883,7 @@ VOID _intuition_ShowTitle ( register struct IntuitionBase * IntuitionBase __asm(
         }
         else
             _call_BehindLayer(LayersBase, screen->BarLayer);
+        _uncover_end(screen, wins, old, NULL);
     }
     else if (showIt)
         _render_screen_title_bar(screen);
@@ -14043,7 +14054,20 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
             render = gad->SelectRender;
 
         if (gad->Flags & GFLG_GADGIMAGE)
-            _intuition_DrawImage((struct IntuitionBase *)NULL, rp, (struct Image *)render, left, top);
+        {
+            /* images get the screen's DrawInfo, and IDS_SELECTED when they
+             * are the SelectRender of a selected gadget (AmigaOS 3.1, probe
+             * intuition/gadimgdri; reqtools' buttons take their pens from
+             * it) */
+            struct DrawInfo *dri = _intuition_GetScreenDrawInfo((struct IntuitionBase *)NULL,
+                                                                window->WScreen);
+            _intuition_DrawImageState((struct IntuitionBase *)NULL, rp, (struct Image *)render,
+                                      left, top,
+                                      render == gad->GadgetRender ? IDS_NORMAL : IDS_SELECTED,
+                                      dri);
+            if (dri)
+                _intuition_FreeScreenDrawInfo((struct IntuitionBase *)NULL, window->WScreen, dri);
+        }
         else    /* GadgetRender is a Border */
             _intuition_DrawBorder((struct IntuitionBase *)NULL, rp, (struct Border *)render, left, top);
     }

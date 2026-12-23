@@ -1,0 +1,22 @@
+OpenDevice = 0
+-- lock, then FREE by the owner
+allocate io_Error = 0
+allocate unit = 1
+lock after 5 ticks = pending
+free io_Error = 0
+lock after FREE = done, io_Error 0, unit 0
+-- lock, then a higher-precedence NOWAIT allocation
+thief = pending
+lock = done, io_Error -12, unit 1
+owner free io_Error = 0
+-- lock, then a higher-precedence waiting allocation
+thief = pending
+lock = done, io_Error -12, unit 1
+owner free io_Error = 0
+thief after the owner's FREE = done, io_Error 0, unit 1
+-- lock, then a lower-precedence NOWAIT allocation
+thief = done, io_Error -11, unit 0
+lock = pending
+lock after FREE = done, io_Error 0, unit 0
+-- lock with a wrong key
+lock = done, io_Error -10, unit 0

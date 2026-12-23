@@ -1,0 +1,23 @@
+bordered, no text, after RefreshGList
+  row 0: pen3 0 pen0 0 other 120
+  row 1: pen3 116 pen0 0 other 4
+  row 2: pen3 116 pen0 0 other 4
+  row 3: pen3 116 pen0 0 other 4
+  row 4: pen3 116 pen0 0 other 4
+  row 5: pen3 116 pen0 0 other 4
+  row 6: pen3 116 pen0 0 other 4
+  row 7: pen3 116 pen0 0 other 4
+  row 8: pen3 116 pen0 0 other 4
+  row 9: pen3 116 pen0 0 other 4
+  row 10: pen3 116 pen0 0 other 4
+  row 11: pen3 116 pen0 0 other 4
+  row 12: pen3 116 pen0 0 other 4
+  row 13: pen3 0 pen0 0 other 120
+bordered, "Hi", after RefreshGList: middle row pen-3 runs 2-117
+no border, "Hi", after RefreshGList: middle row pen-3 runs 0-119
+bordered NUMBER 7, after RefreshGList: middle row pen-3 runs 2-117
+bordered, GT_SetGadgetAttrs "Hello world": middle row pen-3 runs 0-3 20-22 25-30 33-36 39-40 43-51 54-54 56-56 59-60 63-64 67-68 71-78 81-84 87-88 91-119
+bordered, then "x": middle row pen-3 runs 0-3 92-119
+no border, GT_SetGadgetAttrs "x": middle row pen-3 runs 16-119
+bordered empty, GT_SetGadgetAttrs "": middle row pen-3 runs 0-119
+simple refresh: text pixels before cover 1, after uncover 0, REFRESHWINDOW 1, after GT_BeginRefresh/GT_EndRefresh 1

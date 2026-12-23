@@ -136,6 +136,7 @@ struct GTGadgetData
     UWORD pal_offset;
     WORD pal_cols, pal_rows;
     BOOL border;            /* GTTX_Border / GTNM_Border */
+    WORD text_x, text_w;    /* TEXT/NUMBER: extent of the text last drawn */
     /* the group */
     struct Gadget *main;
     struct Gadget *pub;         /* returned by CreateGadget() */
@@ -363,6 +364,18 @@ BOOL _gadtools_IsGadTools(register struct Gadget *gad __asm("a0"))
  * (several Intuition gadgets) is drawn once per pass. */
 static ULONG g_gt_pass;
 static BOOL g_gt_in_pass;
+
+/* How much of a TEXT_KIND/NUMBER_KIND gadget a drawing pass draws.  On
+ * AmigaOS 3.1 Intuition (RefreshGList) draws only the frame and the label;
+ * the text is GadTools' own: GT_RefreshWindow/GT_BeginRefresh draw it, and
+ * GT_SetGadgetAttrs erases the extent of the old text and draws the new one
+ * (JAM1) without the frame (probe gadtools/textclear; reqtools draws its
+ * requester body over an empty bordered TEXT_KIND gadget, Fish
+ * QuadraComposer). */
+#define GT_TEXT_FRAME 0
+#define GT_TEXT_FULL  1
+#define GT_TEXT_ONLY  2
+static UBYTE g_gt_text_mode = GT_TEXT_FRAME;
 
 VOID _gadtools_RefreshPass(register LONG begin __asm("d0"))
 {
@@ -2503,6 +2516,20 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
 
     if (!data || !rp || !data->main)
         return FALSE;
+    mg = data->main;
+    /* GadTools gadgets are plain Intuition gadgets on 3.1: a GENERIC_KIND
+     * gadget is whatever the application put into it, and a button whose
+     * GadgetRender the application replaced shows that imagery (reqtools
+     * puts its own BOOPSI images into GadTools buttons and the requester
+     * body into a GENERIC_KIND gadget's GadgetText; Fish QuadraComposer).
+     * Intuition draws those. */
+    if (data->kind == GT_KIND_GENERIC &&
+        (data->label_gad != mg || mg->GadgetRender || !gt_gad(mg) ||
+         mg->GadgetText != gt_gad(mg)->own_text))
+        return FALSE;
+    if (data->kind == GT_KIND_BUTTON && gt_gad(mg) &&
+        (mg->GadgetRender != gt_gad(mg)->render_img || mg->GadgetText != gt_gad(mg)->own_text))
+        return FALSE;
     if (g_gt_in_pass)
     {
         if (data->drawn_pass == g_gt_pass)
@@ -2510,7 +2537,6 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
         data->drawn_pass = g_gt_pass;
     }
 
-    mg = data->main;
     pens = gt_pens(data);
     oldfont = rp->Font;
     oldpen = rp->FgPen;
@@ -2839,15 +2865,22 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
         case GT_KIND_NUMBER:
         {
             STRPTR s = data->level_buffer;
+            WORD ty = T + (H - fh + 1) / 2;
 
-            if (data->border)
-                lxa_draw_frame(rp, FRAME_BUTTON, TRUE, L, T, W, H, IDS_NORMAL, FALSE, pens);
-            /* a new GTTX_Text/GTNM_Number replaces the old text */
-            SetAPen(rp, pens[BACKGROUNDPEN]);
-            if (data->border && W > 4 && H > 2)
-                RectFill(rp, L + 2, T + 1, L + W - 3, T + H - 2);
-            else if (!data->border && W > 0 && H > 0)
-                RectFill(rp, L, T, L + W - 1, T + H - 1);
+            if (data->border && g_gt_text_mode != GT_TEXT_ONLY)
+                lxa_draw_frame(rp, FRAME_BUTTON, TRUE, L, T, W, H, IDS_NORMAL, TRUE, pens);
+            if (g_gt_text_mode == GT_TEXT_FRAME)
+            {
+                gt_draw_label_chain(rp, mg, mgl, mgt, data, pens);
+                break;
+            }
+            /* the new text replaces the old one */
+            if (data->text_w > 0)
+            {
+                SetAPen(rp, pens[BACKGROUNDPEN]);
+                RectFill(rp, L + data->text_x, ty, L + data->text_x + data->text_w - 1, ty + fh - 1);
+                data->text_w = 0;
+            }
             if (s)
             {
                 WORD len = gt_strlen(s);
@@ -2860,9 +2893,12 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
                     x += inner - tw;
                 else if (data->justification == GTJ_CENTER)
                     x += (inner - tw) / 2;
-                gt_draw_text(rp, x, T + (H - fh + 1) / 2, s, fit, pens[TEXTPEN], -1);
+                gt_draw_text(rp, x, ty, s, fit, pens[TEXTPEN], -1);
+                data->text_x = x - L;
+                data->text_w = fit > 0 ? tw : 0;
             }
-            gt_draw_label_chain(rp, mg, mgl, mgt, data, pens);
+            if (g_gt_text_mode == GT_TEXT_FULL)
+                gt_draw_label_chain(rp, mg, mgl, mgt, data, pens);
             break;
         }
 
@@ -3273,7 +3309,13 @@ void _gadtools_GT_SetGadgetAttrsA ( register struct GadToolsBase *GadToolsBase _
     }
 
     if (needs_refresh && win)
+    {
+        BOOL text = data && (data->kind == GT_KIND_TEXT || data->kind == GT_KIND_NUMBER);
+        if (text)
+            g_gt_text_mode = GT_TEXT_ONLY;
         RefreshGList(data && data->pub ? data->pub : gad, win, req, 1);
+        g_gt_text_mode = GT_TEXT_FRAME;
+    }
 }
 
 /*
@@ -4281,7 +4323,9 @@ void _gadtools_GT_RefreshWindow ( register struct GadToolsBase *GadToolsBase __a
     if (!gadgets)
         return;
 
+    g_gt_text_mode = GT_TEXT_FULL;
     RefreshGList(gadgets, win, req, -1);
+    g_gt_text_mode = GT_TEXT_FRAME;
 }
 
 /* GT_BeginRefresh - Begin a refresh operation */
@@ -4294,6 +4338,9 @@ void _gadtools_GT_BeginRefresh ( register struct GadToolsBase *GadToolsBase __as
         return;
 
     BeginRefresh(win);
+    /* GadTools' own imagery (the text of TEXT/NUMBER gadgets), clipped to
+     * the damage (AmigaOS 3.1, probe gadtools/textclear) */
+    _gadtools_GT_RefreshWindow(GadToolsBase, win, NULL);
 }
 
 /* GT_EndRefresh - End a refresh operation */

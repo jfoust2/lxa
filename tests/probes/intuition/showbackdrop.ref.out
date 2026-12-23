@@ -1,0 +1,5 @@
+window BorderTop = 0
+pen 15 pixels in the gadget under the bar = 0
+pen 15 pixels after ShowTitle(FALSE) = 88
+pen 15 pixels in the window's RastPort = 88
+pen 15 pixels after ShowTitle(TRUE) = 0

@@ -51,6 +51,7 @@ struct AudioChannel
     UWORD        ac_Period;
     UWORD        ac_Volume;
     UWORD        ac_CyclesRemaining;
+    BOOL         ac_LockBroken;     /* a thief broke the owner's lock: it waits for ADCMD_FREE */
     ULONG        ac_CycleMicros;
     struct timeval ac_CycleDeadline;
 };
@@ -397,7 +398,15 @@ static void audio_abort_misc_for_mask(struct AudioBase *audio, UBYTE mask, BYTE 
         if (((UBYTE)(ULONG)io->ioa_Request.io_Unit & AUDIO_MAX_MASK) & mask)
         {
             Remove((struct Node *)io);
-            audio_reply_request(io, error);
+            if (io->ioa_Request.io_Command == ADCMD_LOCK)
+            {
+                /* the channel is given up: the lock returns without error
+                 * and without unit (AmigaOS 3.1, probe exec/audiolock) */
+                audio_clear_request_mask(io);
+                audio_reply_request(io, 0);
+            }
+            else
+                audio_reply_request(io, error);
         }
     }
 }
@@ -461,6 +470,7 @@ static void audio_release_mask(struct AudioBase *audio, UBYTE mask)
     audio_abort_channel(audio, audio_channel_state(audio, ch), IOERR_ABORTED);
     audio_channel_state(audio, ch)->ac_AllocKey = 0;
     audio_channel_state(audio, ch)->ac_Precedence = ADALLOC_MINPREC;
+    audio_channel_state(audio, ch)->ac_LockBroken = FALSE;
         }
     }
 }
@@ -655,6 +665,52 @@ static void audio_commit_allocation(struct AudioBase *audio,
     io->ioa_Request.io_Error = 0;
 }
 
+/* channels that have an ADCMD_LOCK pending */
+static UBYTE audio_locked_mask(struct AudioBase *audio)
+{
+    struct IOAudio *io;
+    UBYTE mask = 0;
+
+    for (io = (struct IOAudio *)GETHEAD(audio_misc_requests(audio)); io;
+         io = (struct IOAudio *)GETSUCC(io))
+        if (io->ioa_Request.io_Command == ADCMD_LOCK)
+            mask |= (UBYTE)(ULONG)io->ioa_Request.io_Unit & AUDIO_MAX_MASK;
+    return mask;
+}
+
+/* channels whose lock was broken and that a thief waits for */
+static UBYTE audio_broken_mask(struct AudioBase *audio)
+{
+    UBYTE ch, mask = 0;
+
+    for (ch = 0; ch < AUDIO_CHANNELS; ch++)
+        if (audio_channel_state(audio, ch)->ac_LockBroken)
+            mask |= (1U << ch);
+    return mask;
+}
+
+/* answer the locks of these channels with ADIOERR_CHANNELSTOLEN (unit kept) */
+static void audio_break_locks(struct AudioBase *audio, UBYTE mask)
+{
+    struct IOAudio *io;
+    struct IOAudio *next;
+    UBYTE ch;
+
+    for (io = (struct IOAudio *)GETHEAD(audio_misc_requests(audio)); io; io = next)
+    {
+        next = (struct IOAudio *)GETSUCC(io);
+        if (io->ioa_Request.io_Command == ADCMD_LOCK &&
+            ((UBYTE)(ULONG)io->ioa_Request.io_Unit & mask))
+        {
+            Remove((struct Node *)io);
+            audio_reply_request(io, ADIOERR_CHANNELSTOLEN);
+        }
+    }
+    for (ch = 0; ch < AUDIO_CHANNELS; ch++)
+        if (mask & (1U << ch))
+            audio_channel_state(audio, ch)->ac_LockBroken = TRUE;
+}
+
 static BOOL audio_allocate_now(struct AudioBase *audio,
                                struct IOAudio *io,
                                BOOL allow_queue)
@@ -680,6 +736,20 @@ static BOOL audio_allocate_now(struct AudioBase *audio,
 
     if (stolen_mask != 0)
     {
+        /* Locked channels are not taken: their locks are answered with
+         * ADIOERR_CHANNELSTOLEN and the thief waits (also with
+         * ADIOF_NOWAIT) until the owner frees them (AmigaOS 3.1, probe
+         * exec/audiolock; Fish SendMorse). */
+        UBYTE locked = audio_locked_mask(audio) | audio_broken_mask(audio);
+
+        if (stolen_mask & locked)
+        {
+            audio_break_locks(audio, stolen_mask & locked);
+            if (allow_queue)
+                AddTail(audio_pending_allocations(audio), (struct Node *)io);
+            io->ioa_Request.io_Flags &= ~IOF_QUICK;
+            return FALSE;
+        }
         audio_steal_mask(audio, stolen_mask);
     }
 
@@ -969,6 +1039,29 @@ static BOOL audio_handle_free(struct AudioBase *audio, struct IOAudio *io)
     return TRUE;
 }
 
+/* ADCMD_LOCK: pending while the channels are ours; answered by ADCMD_FREE
+ * (error 0, no unit) or by a higher-precedence allocation
+ * (ADIOERR_CHANNELSTOLEN); a wrong key gives ADIOERR_NOALLOCATION
+ * (AmigaOS 3.1, probe exec/audiolock) */
+static BOOL audio_handle_lock(struct AudioBase *audio, struct IOAudio *io)
+{
+    UBYTE requested = (UBYTE)(ULONG)io->ioa_Request.io_Unit & AUDIO_MAX_MASK;
+    UBYTE matched = audio_validate_mask(audio, requested, io->ioa_AllocKey);
+
+    io->ioa_Request.io_Error = 0;
+    if (!matched)
+    {
+        audio_clear_request_mask(io);
+        io->ioa_Request.io_Error = ADIOERR_NOALLOCATION;
+        return TRUE;
+    }
+
+    audio_set_request_mask(io, matched);
+    AddTail(audio_misc_requests(audio), (struct Node *)io);
+    io->ioa_Request.io_Flags &= ~IOF_QUICK;
+    return FALSE;
+}
+
 static BOOL audio_process_command(struct AudioBase *audio, struct IOAudio *io)
 {
     switch (io->ioa_Request.io_Command)
@@ -1006,6 +1099,9 @@ static BOOL audio_process_command(struct AudioBase *audio, struct IOAudio *io)
 
         case ADCMD_WAITCYCLE:
             return audio_handle_waitcycle(audio, io);
+
+        case ADCMD_LOCK:
+            return audio_handle_lock(audio, io);
 
         case CMD_STOP:
         case CMD_START:
