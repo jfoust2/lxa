@@ -1,0 +1,5 @@
+-- screens opened behind
+OpenScreen SCREENBEHIND: first no, last yes, VP_HIDE set
+OpenScreenTags SA_Behind: first no, last yes, VP_HIDE set
+OpenScreenTags in front: first yes, last no, VP_HIDE clear
+after ScreenToFront: first yes, last no, VP_HIDE clear

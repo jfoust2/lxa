@@ -6581,7 +6581,7 @@ LONG _dos_ErrorReport ( register struct DosLibrary * __dos_a6 __asm("a6"),
             break;
 
         case ERROR_NO_DISK:
-            body_format = (CONST_STRPTR)"No disk present in device %s.";
+            body_format = (CONST_STRPTR)"No disk present\nin device %s"; /* AmigaOS 3.1 (Fish 4 MyCLI) */
             break;
 
         case ABORT_BUSY:

@@ -10805,8 +10805,9 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
             adjModes &= ~SUPERHIRES;
         /* AmigaOS 3.1 screens always have SPRITES set */
         screen->ViewPort.Modes = adjModes | SPRITES;
-        /* a screen opened behind the others is hidden */
-        if (newScreen->Type & SCREENBEHIND)
+        /* a screen opened behind the others is hidden; with no other
+         * screen it is shown (AmigaOS 3.1, probe intuition/screenbehind) */
+        if ((newScreen->Type & SCREENBEHIND) && IntuitionBase->FirstScreen)
             screen->ViewPort.Modes |= VP_HIDE;
     }
     
@@ -11029,9 +11030,22 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
         }
     }
 
-    /* Link screen into IntuitionBase screen list (at front) */
-    screen->NextScreen = IntuitionBase->FirstScreen;
-    IntuitionBase->FirstScreen = screen;
+    /* Link screen into IntuitionBase screen list: at the front, or at the
+     * back with SCREENBEHIND / SA_Behind (AmigaOS 3.1, probe
+     * intuition/screenbehind; Fish ALook's ASL requester stays in front) */
+    if ((newScreen->Type & SCREENBEHIND) && IntuitionBase->FirstScreen)
+    {
+        struct Screen *last = IntuitionBase->FirstScreen;
+        while (last->NextScreen)
+            last = last->NextScreen;
+        screen->NextScreen = NULL;
+        last->NextScreen = screen;
+    }
+    else
+    {
+        screen->NextScreen = IntuitionBase->FirstScreen;
+        IntuitionBase->FirstScreen = screen;
+    }
     if (!(screen->ViewPort.Modes & VP_HIDE))
         _intuition_rtg_show_front(IntuitionBase, screen);
     _intuition_host_show_front(IntuitionBase, FALSE);
