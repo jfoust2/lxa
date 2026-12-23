@@ -1,0 +1,4 @@
+-- cells with pens 2/3 after BEAV's setup
+row 1 col 14: pen0 0 pen1 0 pen2 0 pen3 64
+cursor x = 13
+cursor y = 0

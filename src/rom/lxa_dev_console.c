@@ -94,6 +94,9 @@ struct LxaConUnit {
     /* Cursor state */
     BOOL   cursor_visible;       /* Whether cursor should be displayed */
     BOOL   cursor_drawn;         /* Whether cursor is currently rendered */
+    WORD   cursor_drawn_x;       /* cell the drawn cursor complements */
+    WORD   cursor_drawn_y;
+    BOOL   in_write;             /* CMD_WRITE in progress: VBlank hook keeps off */
     /* Line editing state */
     UWORD  line_start_x;         /* X position where current input line started */
     UWORD  line_start_y;         /* Y position where current input line started */
@@ -2024,6 +2027,11 @@ VOID _console_VBlankHook(void)
     /* Iterate through all registered units */
     for (i = 0; i < MAX_CONSOLE_UNITS; i++) {
         unit = cdb->cdb_Units[i];
+        if (unit && unit->in_write) {
+            /* the interrupt came in the middle of a write: the cursor and
+             * the text belong to the writer until it is done */
+            continue;
+        }
         if (unit && unit->pending_read) {
             /* This unit has a pending async read - process input */
             console_process_input(unit);
@@ -2574,6 +2582,8 @@ static void console_draw_cursor(struct LxaConUnit *unit)
     SetDrMd(rp, unit->cu.cu_DrawMode);  /* Restore draw mode */
     
     unit->cursor_drawn = TRUE;
+    unit->cursor_drawn_x = x1;
+    unit->cursor_drawn_y = y1;
 }
 
 /*
@@ -2593,8 +2603,10 @@ static void console_hide_cursor(struct LxaConUnit *unit)
     if (!rp) return;
     
     /* Calculate pixel rectangle for cursor */
-    x1 = unit->cu.cu_XROrigin + (unit->cu.cu_XCP * unit->cu.cu_XRSize);
-    y1 = unit->cu.cu_YROrigin + (unit->cu.cu_YCP * unit->cu.cu_YRSize);
+    /* the cell the cursor was drawn in: a write may have moved the
+     * cursor since it was shown */
+    x1 = unit->cursor_drawn_x;
+    y1 = unit->cursor_drawn_y;
     x2 = x1 + unit->cu.cu_XRSize - 1;
     y2 = y1 + unit->cu.cu_YRSize - 1;
     
@@ -3673,10 +3685,20 @@ static BPTR __g_lxa_console_BeginIO ( register struct Library   *dev   __asm("a6
                 UBYTE save_dm = wrp ? wrp->DrawMode : 0;
                 UBYTE save_style = wrp ? wrp->AlgoStyle : 0;
 
+                /* AmigaOS 3.1 takes the cursor away while it writes and
+                 * shows it at the new position afterwards, with or without
+                 * a read pending (probe console/inverseline; Fish BEAV's
+                 * status line kept complemented cells) */
+                unit->in_write = TRUE;
+                console_hide_cursor(unit);
+
                 /* Process each character */
                 for (LONG i = 0; i < len; i++) {
                     console_process_char(unit, data[i]);
                 }
+
+                unit->in_write = FALSE;
+                console_draw_cursor(unit);
 
                 if (wrp) {
                     SetAPen(wrp, save_fg);
