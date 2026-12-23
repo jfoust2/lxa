@@ -1,0 +1,24 @@
+-- SHOWTITLE
+bar as opened: pen-1 pixels in rows 0..10 6925, in row 0 640, in x >= 600 325
+cleared right after OpenWindow, 10 ticks later: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+cleared after OpenWindow: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+after ScreenToFront: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+after MoveScreen x4: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+after ShowTitle(TRUE): pen-1 pixels in rows 0..10 6285, in row 0 640, in x >= 600 285
+after ActivateWindow: pen-1 pixels in rows 0..10 6285, in row 0 640, in x >= 600 285
+-- SHOWTITLE | SCREENQUIET | SCREENBEHIND, top 56
+bar as opened: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+cleared right after OpenWindow, 10 ticks later: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+cleared after OpenWindow: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+after ScreenToFront: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+after MoveScreen x4: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+after ShowTitle(TRUE): pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+after ActivateWindow: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+-- SCREENQUIET
+bar as opened: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+cleared right after OpenWindow, 10 ticks later: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+cleared after OpenWindow: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+after ScreenToFront: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+after MoveScreen x4: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+after ShowTitle(TRUE): pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0
+after ActivateWindow: pen-1 pixels in rows 0..10 0, in row 0 0, in x >= 600 0

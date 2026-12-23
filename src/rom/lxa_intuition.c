@@ -7703,7 +7703,9 @@ static void _render_screen_title_bar(struct Screen *screen)
     UWORD dw = 23;
     UBYTE oldpen, olddm;
 
-    if (!screen)
+    /* a SCREENQUIET screen's bar is never drawn: the program draws there
+     * itself (AmigaOS 3.1, probe intuition/barredraw; Fish SetPWKeys) */
+    if (!screen || (screen->Flags & SCREENQUIET))
         return;
 
     rp = &screen->RastPort;
