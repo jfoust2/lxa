@@ -1573,6 +1573,37 @@ static void _prop_layout(const struct PropInfo *pi, WORD width, WORD height, str
     pl->ky = (WORD)(((ULONG)(pl->rh - pl->kh) * (ULONG)pi->VertPot) / MAXPOT);
 }
 
+/*
+ * A knob image of the program's own (no AUTOKNOB), as AmigaOS 3.1 places
+ * it (probe intuition/propknob; ConcertCraft's volume sliders): the image
+ * keeps its size; along a free axis Intuition writes
+ * (range - size) * Pot / MAXPOT, rounded down, into the Image's
+ * LeftEdge/TopEdge and leaves the other edge as the program set it.  The
+ * image is drawn relative to the knob range's corner.
+ */
+static WORD _prop_custom_pos(WORD range, WORD size, UWORD pot)
+{
+    LONG n = (LONG)(range - size) * (LONG)pot;
+
+    return n >= 0 ? (WORD)(n / MAXPOT) : (WORD)-((-n + MAXPOT - 1) / MAXPOT);
+}
+
+static void _prop_custom_knob(const struct Gadget *gad, const struct PropInfo *pi, struct PropLayout *pl)
+{
+    struct Image *img = (struct Image *)gad->GadgetRender;
+
+    if ((pi->Flags & AUTOKNOB) || !img)
+        return;
+    pl->kw = img->Width;
+    pl->kh = img->Height;
+    if (pi->Flags & FREEHORIZ)
+        img->LeftEdge = _prop_custom_pos(pl->rw, pl->kw, pi->HorizPot);
+    if (pi->Flags & FREEVERT)
+        img->TopEdge = _prop_custom_pos(pl->rh, pl->kh, pi->VertPot);
+    pl->kx = img->LeftEdge;
+    pl->ky = img->TopEdge;
+}
+
 /* the level range of a GadTools slider (lxa_gadtools.c); FALSE for other gadgets */
 extern BOOL _gadtools_GetSliderRange(register struct Gadget *gad __asm("a0"),
                                      register LONG *min __asm("a1"),
@@ -1694,6 +1725,7 @@ static void _prop_screen_layout(struct Window *window, struct Gadget *gad, struc
 
     _calculate_gadget_box(window, NULL, gad, &l, &t, &w, &h);
     _prop_layout(pi, (WORD)w, (WORD)h, pl);
+    _prop_custom_knob(gad, pi, pl);
     *range_left = (WORD)(window->LeftEdge + l + pl->lb);
     g_prop_range_top = (WORD)(window->TopEdge + t + pl->tb);
 }
@@ -14580,9 +14612,10 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
         }
         else if (gad->GadgetRender)
         {
-            /* a custom knob image at the knob position */
+            /* a custom knob image: its LeftEdge/TopEdge hold the position */
+            _prop_custom_knob(gad, pi, &pl);
             _intuition_DrawImage((struct IntuitionBase *)NULL, rp, (struct Image *)gad->GadgetRender,
-                                 (WORD)(left + pl.lb + pl.kx), (WORD)(top + pl.tb + pl.ky));
+                                 (WORD)(left + pl.lb), (WORD)(top + pl.tb));
         }
     }
 

@@ -117,6 +117,15 @@ that stopped it.
 | ExpressCopy restore 1.17 | same layout | The drive list has a different length (lxa mounts more volumes). |
 | 3-D Professional 1.50 | same | "Not enough memory for GS" on both in the 2 MB + 8 MB (lxa classic) and 2 MB + 4 MB (reference) machines: it wants about 9.3 MB. Opens its editor on lxa's default 26 MB machine (not comparable). |
 | Cinema 4D 2.1 (German, 68020 build) | not compared | Opens its editor windows on lxa; its own optional `cinemaausgabe.library` (graphics board output) is reported missing. No usable 3.1 capture yet. |
+| Aegis Draw Demo 1.00A | same after fix | Window and gadget dump identical to 3.1 on the NTSC machine after `ModifyProp()` redraws the scroll bars (probe `intuition/modprop`). |
+| ToolMaker, and its example Calculator 1.14 | same after fix | The Calculator's `WA_ScreenTitle` shows in the screen bar (probe `intuition/wascrtitle`). |
+| Project D Supervisor 1.2 (Fuller Computer Systems) | same after fix | It re-points `LIBS:` by writing a lock into the DosList to load its own `Project_D.library` (probe `dos/assignpatch`). The colour gradient of its screen (user copper list) is missing on lxa (roadmap Phase 256). |
+| ConcertCraft | same after fix | Custom knob images of its sliders sit where 3.1 puts them (probe `intuition/propknob`). On the reference its keyboard picture is garbage (image data in fast memory); lxa draws it. |
+| Musicraft 1.0 | same dump | As ConcertCraft: clefs and note palette are drawn on lxa and missing on the reference with fast memory. |
+| Graphicraft 1.1, Aegis Animator player 1.05, Icon Editor 1.1 (1.x Workbench) | same | Dumps identical to 3.1 (NTSC). |
+| SuperBack (MKSoft), Quarterback (evaluation), Flow 1.02, Scribble! 2.00, Sculpt 3-D 1.100, 3D Options | same | Dumps identical to 3.1 (NTSC) apart from the volume lists and the items in the roadmap. |
+| EDLP 3.00 slide show | not comparable | Runs its sample edit decision list on lxa; no capture from the reference. |
+| CygnusEd Professional (1992 binary from the A2000 hard disk image) | not comparable | Opens its editor screen on lxa (req.library ships with lxa; the reference has none). The 1988 floppy copy (collection disk 0160) is damaged and fails on 3.1 too. |
 
 ## Public domain: AMICUS and Fred Fish disks
 
