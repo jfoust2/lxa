@@ -1,0 +1,7 @@
+-- abc LF def on a fresh unit
+standard: x 3 y 1
+charmap: x 3 y 1
+snipmap: x 3 y 1
+-- after a mode change
+standard ESC[20l: x 6 y 1
+standard ESC[20h: x 3 y 1

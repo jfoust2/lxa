@@ -97,6 +97,13 @@ struct LxaConUnit {
     WORD   cursor_drawn_x;       /* cell the drawn cursor complements */
     WORD   cursor_drawn_y;
     BOOL   in_write;             /* CMD_WRITE in progress: VBlank hook keeps off */
+    /* printable characters not yet drawn: AmigaOS 3.1 draws a run of
+     * characters of one write with one Text() call (bold/italic glyphs
+     * keep their overhang into the next cell, probe console/styleoverhang) */
+    WORD   run_col;              /* cell of the first character */
+    WORD   run_row;
+    WORD   run_len;
+    char   run_buf[128];
     /* Line editing state */
     UWORD  line_start_x;         /* X position where current input line started */
     UWORD  line_start_y;         /* Y position where current input line started */
@@ -254,6 +261,7 @@ static void console_scroll_down(struct LxaConUnit *unit);
 static void console_newline(struct LxaConUnit *unit);
 static void console_carriage_return(struct LxaConUnit *unit);
 static void console_process_char(struct LxaConUnit *unit, char c);
+static void console_flush_run(struct LxaConUnit *unit);
 static void console_draw_cursor(struct LxaConUnit *unit);
 static void console_hide_cursor(struct LxaConUnit *unit);
 static void console_clear_to_bol(struct LxaConUnit *unit);
@@ -360,7 +368,7 @@ static struct LxaConUnit *console_create_unit(struct Window *window)
     unit->line_start_y = 0;
     
     /* Initialize mode flags */
-    unit->lf_mode = FALSE;        /* LF mode off by default */
+    unit->lf_mode = TRUE;         /* LNM on: LF returns to column 0 (AmigaOS 3.1, probe console/lfmode) */
     unit->autowrap_mode = TRUE;   /* Auto-wrap on by default */
     unit->autoscroll_mode = TRUE; /* Auto-scroll on by default */
     unit->shift_out = FALSE;      /* SHIFT OUT off by default */
@@ -2059,8 +2067,6 @@ static void console_write_char(struct LxaConUnit *unit, char c)
 {
     struct Window *window;
     struct RastPort *rp;
-    WORD x, y;
-    char str[2];
     
     if (!unit || !unit->cu.cu_Window) return;
     
@@ -2072,31 +2078,62 @@ static void console_write_char(struct LxaConUnit *unit, char c)
     
     /* Hide cursor before modifying the display */
     console_hide_cursor(unit);
-    
-    /* Calculate pixel position from character position */
-    x = unit->cu.cu_XROrigin + (unit->cu.cu_XCP * unit->cu.cu_XRSize);
-    y = unit->cu.cu_YROrigin + (unit->cu.cu_YCP * unit->cu.cu_YRSize) + console_baseline(unit);  /* Baseline */
-    
-    /* Set up rastport for drawing */
-    SetAPen(rp, unit->cu.cu_FgPen);
-    SetBPen(rp, unit->cu.cu_BgPen);
-    SetDrMd(rp, unit->cu.cu_DrawMode);
-    SetSoftStyle(rp, unit->cu.cu_AlgoStyle, FSF_BOLD | FSF_ITALIC | FSF_UNDERLINED);
-    
-    /* Move to position and draw character */
-    Move(rp, x, y);
-    str[0] = c;
-    str[1] = '\0';
-    Text(rp, (CONST_STRPTR)str, 1);
+
+    /* the character joins the run of undrawn characters when it follows
+     * the run's last one on the same row */
+    if (unit->run_len > 0 &&
+        (unit->run_row != unit->cu.cu_YCP ||
+         unit->run_col + unit->run_len != unit->cu.cu_XCP ||
+         unit->run_len >= (WORD)sizeof(unit->run_buf)))
+        console_flush_run(unit);
+    if (unit->run_len == 0) {
+        unit->run_col = unit->cu.cu_XCP;
+        unit->run_row = unit->cu.cu_YCP;
+    }
+    unit->run_buf[unit->run_len++] = c;
 
     console_set_cell(unit, unit->cu.cu_YCP, unit->cu.cu_XCP, c);
     
     /* Advance cursor */
     unit->cu.cu_XCP++;
     if (unit->cu.cu_XCP > unit->cu.cu_XMax) {
-        /* Wrap to next line */
+        /* Wrap to next line: draw the run before the text may scroll */
+        console_flush_run(unit);
         console_newline(unit);
     }
+
+    /* outside CMD_WRITE (echo of typed characters) draw at once */
+    if (!unit->in_write)
+        console_flush_run(unit);
+}
+
+/*
+ * Draw the run of characters collected by console_write_char() with one
+ * Text() call, in the current pens and style.
+ */
+static void console_flush_run(struct LxaConUnit *unit)
+{
+    struct RastPort *rp;
+    WORD x, y;
+
+    if (!unit || unit->run_len == 0)
+        return;
+    if (!unit->cu.cu_Window || !(rp = unit->cu.cu_Window->RPort)) {
+        unit->run_len = 0;
+        return;
+    }
+
+    x = unit->cu.cu_XROrigin + (unit->run_col * unit->cu.cu_XRSize);
+    y = unit->cu.cu_YROrigin + (unit->run_row * unit->cu.cu_YRSize) + console_baseline(unit);
+
+    SetAPen(rp, unit->cu.cu_FgPen);
+    SetBPen(rp, unit->cu.cu_BgPen);
+    SetDrMd(rp, unit->cu.cu_DrawMode);
+    SetSoftStyle(rp, unit->cu.cu_AlgoStyle, FSF_BOLD | FSF_ITALIC | FSF_UNDERLINED);
+
+    Move(rp, x, y);
+    Text(rp, (CONST_STRPTR)unit->run_buf, unit->run_len);
+    unit->run_len = 0;
 }
 
 /*
@@ -3277,6 +3314,12 @@ static void console_process_char(struct LxaConUnit *unit, char c)
 {
     UBYTE uc = (UBYTE)c;
     
+    /* anything but a printable character outside a sequence ends the run
+     * (a control code, a sequence: its cursor move or style change) */
+    if (unit->run_len > 0 &&
+        (unit->csi_active || unit->esc_active || uc < 32 || uc == 127 || (uc >= 0x80 && uc < 0xA0)))
+        console_flush_run(unit);
+
     if (!unit->csi_active && !unit->esc_active) {
         /* Not in escape sequence */
         if (uc == 0x9B) {
@@ -3697,6 +3740,7 @@ static BPTR __g_lxa_console_BeginIO ( register struct Library   *dev   __asm("a6
                     console_process_char(unit, data[i]);
                 }
 
+                console_flush_run(unit);
                 unit->in_write = FALSE;
                 console_draw_cursor(unit);
 

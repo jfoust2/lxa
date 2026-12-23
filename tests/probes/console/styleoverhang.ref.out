@@ -1,0 +1,5 @@
+-- pen 1 pixels per cell
+run 'Mus' bold italic: cell0=39 cell1=35 cell2=25
+'M' bold italic, 'us' plain: cell0=39 cell1=21 cell2=17
+'M', cursor to 1;2, 'us': cell0=33 cell1=26 cell2=25
+'M' and 'us' in two writes: cell0=33 cell1=26 cell2=25
