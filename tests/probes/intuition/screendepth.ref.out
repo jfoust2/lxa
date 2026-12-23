@@ -1,0 +1,8 @@
+-- OpenScreen NewScreen.Depth
+Depth -1: NULL
+Depth 0: opened, BitMap.Depth 1, RastPort.BitMap->Depth 1
+Depth 1: opened, BitMap.Depth 1, RastPort.BitMap->Depth 1
+Depth 8: opened, BitMap.Depth 8, RastPort.BitMap->Depth 8
+Depth 9: NULL
+Depth 24: NULL
+OpenScreenTags without SA_Depth: BitMap.Depth 1

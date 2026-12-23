@@ -10643,8 +10643,10 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
             height = (newScreen->ViewModes & LACE) ? 512 : 256;
     }
 
+    /* NewScreen.Depth 0 and OpenScreenTags() without SA_Depth give one
+     * plane (AmigaOS 3.1, probe intuition/screendepth) */
     if (depth == 0)
-        depth = 2;
+        depth = 1;
 
     /* RTG (Picasso96, reference `rtg` profile): a board mode gives a chunky
      * screen bitmap in the mode's format; SA_Depth only matters for CLUT
@@ -16808,7 +16810,7 @@ struct Screen * _intuition_OpenScreenTagList ( register struct IntuitionBase * I
         memset(&ns, 0, sizeof(ns));
         ns.Width = STDSCREENWIDTH;          /* the display mode's size */
         ns.Height = STDSCREENHEIGHT;
-        ns.Depth = 2;
+        ns.Depth = 1;                       /* SA_Depth defaults to 1 (probe intuition/screendepth) */
         ns.Type = CUSTOMSCREEN | SHOWTITLE;   /* SA_ShowTitle defaults to TRUE */
         ns.DetailPen = 0;
         ns.BlockPen = 1;
