@@ -5583,8 +5583,11 @@ LONG _intuition_CloseScreen ( register struct IntuitionBase * IntuitionBase __as
         emucall1(EMU_CALL_INT_CLOSE_SCREEN, display_handle);
     }
 
-    /* Free bitplanes (RTG: the chunky bitmap) */
-    if (lxa_rtg_is(&screen->BitMap))
+    /* Free bitplanes (RTG: the chunky bitmap); a custom bitmap is the
+     * program's */
+    if (screen->Flags & CUSTOMBITMAP)
+        ;
+    else if (lxa_rtg_is(&screen->BitMap))
     {
         if (LXA_RTG_EXTL(&screen->BitMap, LXA_RTG_EXT_CMAP) == (ULONG)screen->ViewPort.ColorMap)
             graphics_rtg_call(RTG_OP_SET_SCREEN_CM, 0, 0, 0, 0);
@@ -10710,7 +10713,16 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
     /* Initialize the embedded BitMap */
     InitBitMap(&screen->BitMap, depth, width, height);
 
-    if (rtg_fmt)
+    if ((newScreen->Type & CUSTOMBITMAP) && newScreen->CustomBitMap)
+    {
+        /* CUSTOMBITMAP / SA_BitMap: the screen's BitMap is a copy of the
+         * program's header, so the screen renders into and shows the
+         * program's planes; RastPort and RasInfo use the copy.  They are
+         * neither cleared nor freed by Intuition (AmigaOS 3.1, probe
+         * intuition/custombm; VistaPro writes its map into the planes). */
+        screen->BitMap = *newScreen->CustomBitMap;
+    }
+    else if (rtg_fmt)
     {
         struct BitMap *rbm = lxa_rtg_alloc_bitmap(width, height, depth, rtg_fmt,
                                                   LXA_RTGF_ONBOARD | LXA_RTGF_SCREEN);
@@ -10940,8 +10952,9 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
     screen->WBorBottom = 2;
 
 
-    /* Clear the screen to color 0 */
-    SetRast(&screen->RastPort, 0);
+    /* Clear the screen to color 0 (a custom bitmap keeps its contents) */
+    if (!(screen->Flags & CUSTOMBITMAP))
+        SetRast(&screen->RastPort, 0);
 
     /* Open the screen font and set it on the screen's RastPort.
      * On real Amiga, OpenScreen always sets screen->RastPort.Font to an
@@ -14018,28 +14031,21 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
     {
         /* GadgetRender is the knob: drawn with the container below */
     }
-    else if (gad->Flags & GFLG_GADGIMAGE)
+    else if (gad->GadgetRender)
     {
-        if (gad->GadgetRender)
-        {
-            /* Use SelectRender if selected and GFLG_GADGHIMAGE highlight mode */
-            struct Image *img = (struct Image *)gad->GadgetRender;
-            if ((gad->Flags & GFLG_SELECTED) && (gad->Flags & GFLG_GADGHIMAGE) && gad->SelectRender)
-            {
-                img = (struct Image *)gad->SelectRender;
-            }
-             
-            _intuition_DrawImage((struct IntuitionBase *)NULL, rp, img, left, top);
-        }
-    }
-    else
-    {
-        /* GFLG_GADGIMAGE is NOT set: GadgetRender is a Border* */
-        if (gad->GadgetRender)
-        {
-            _intuition_DrawBorder((struct IntuitionBase *)NULL, rp,
-                                  (struct Border *)gad->GadgetRender, left, top);
-        }
+        /* a SELECTED gadget with GADGHIMAGE highlighting is drawn with its
+         * SelectRender, Image or Border (GADGHNONE, which shares the bit,
+         * keeps GadgetRender; AmigaOS 3.1, probe intuition/selrender;
+         * VistaPro's toggle buttons) */
+        APTR render = gad->GadgetRender;
+        if ((gad->Flags & GFLG_SELECTED) &&
+            (gad->Flags & GFLG_GADGHIGHBITS) == GFLG_GADGHIMAGE && gad->SelectRender)
+            render = gad->SelectRender;
+
+        if (gad->Flags & GFLG_GADGIMAGE)
+            _intuition_DrawImage((struct IntuitionBase *)NULL, rp, (struct Image *)render, left, top);
+        else    /* GadgetRender is a Border */
+            _intuition_DrawBorder((struct IntuitionBase *)NULL, rp, (struct Border *)render, left, top);
     }
     
     /* Cycle gadget chrome: spec-correct implementation per cycle_gadget_spec.md.

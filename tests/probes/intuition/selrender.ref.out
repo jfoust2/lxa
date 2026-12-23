@@ -1,0 +1,18 @@
+-- selected at OpenWindow (corner,edge,inside x2 rows)
+border HCOMP: 2,3,3 2,3,3
+border HBOX: 1,0,0 1,0,0
+border HIMAGE: 3,0,0 3,0,0
+border HNONE: 1,0,0 1,0,0
+image HCOMP: 2,2,2 2,2,2
+image HBOX: 1,1,1 1,1,1
+image HIMAGE: 2,2,2 2,2,2
+image HNONE: 1,1,1 1,1,1
+-- after RefreshGList
+border HCOMP: 2,0,0 2,0,0
+border HBOX: 1,0,0 1,0,0
+border HIMAGE: 3,0,0 3,0,0
+border HNONE: 1,0,0 1,0,0
+image HCOMP: 2,2,2 2,2,2
+image HBOX: 1,1,1 1,1,1
+image HIMAGE: 2,2,2 2,2,2
+image HNONE: 1,1,1 1,1,1
