@@ -1,0 +1,25 @@
+-- ModifyProp(): what is drawn again
+painted over, PropInfo changed by hand
+  A: not drawn, knob 0,0 8x39 pot 0x0000/0xffff body 0x0000/0x2000
+  B: not drawn, knob 0,0 8x39 pot 0x0000/0xffff body 0x0000/0x2000
+  C: not drawn, knob 0,0 8x39 pot 0x0000/0xffff body 0x0000/0x2000
+after ModifyProp(B)
+  A: not drawn, knob 0,0 8x39 pot 0x0000/0xffff body 0x0000/0x2000
+  B: drawn, knob 0,28 8x20 pot 0x0000/0x8000 body 0x0000/0x4000
+  C: drawn, knob 0,66 8x10 pot 0x0000/0xffff body 0x0000/0x2000
+after NewModifyProp(B, 1)
+  A: not drawn, knob 0,0 8x39 pot 0x0000/0xffff body 0x0000/0x2000
+  B: drawn, knob 0,14 8x20 pot 0x0000/0x4000 body 0x0000/0x4000
+  C: not drawn, knob 0,66 8x10 pot 0x0000/0xffff body 0x0000/0x2000
+after NewModifyProp(A, 2)
+  A: drawn, knob 0,14 8x20 pot 0x0000/0x4000 body 0x0000/0x4000
+  B: drawn, knob 0,66 8x10 pot 0x0000/0xffff body 0x0000/0x2000
+  C: not drawn, knob 0,66 8x10 pot 0x0000/0xffff body 0x0000/0x2000
+after NewModifyProp(A, -1)
+  A: drawn, knob 0,14 8x20 pot 0x0000/0x4000 body 0x0000/0x4000
+  B: drawn, knob 0,66 8x10 pot 0x0000/0xffff body 0x0000/0x2000
+  C: drawn, knob 0,66 8x10 pot 0x0000/0xffff body 0x0000/0x2000
+after ModifyProp(C), C removed from the window
+  A: not drawn, knob 0,14 8x20 pot 0x0000/0xffff body 0x0000/0x2000
+  B: not drawn, knob 0,66 8x10 pot 0x0000/0xffff body 0x0000/0x2000
+  C: drawn, knob 0,28 8x20 pot 0x0000/0x8000 body 0x0000/0x4000

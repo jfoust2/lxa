@@ -767,9 +767,15 @@ struct LocalVar * _dos_FindVar ( register struct DosLibrary * __dos_a6 __asm("a6
  * Returns:
  *   Pointer to the path to use (either the original name if absolute, or resolved if relative)
  */
+static void lxa_dos_adopt_assigns(struct DosLibrary *DOSBase);
+static void lxa_dos_sync_doslist(struct DosLibrary *DOSBase);
+
 static const char *resolve_amiga_path(const char *name, char *resolved)
 {
     if (!name || !resolved) return name;
+
+    /* assigns a program re-pointed in the DosList itself */
+    lxa_dos_adopt_assigns(DOSBase);
     
     /* ":name" is relative to the root of the current directory's volume
      * (AmigaOS 3.1, probe dos/lockcolon; Fred Fish Seeker locks ":") */
@@ -7975,6 +7981,7 @@ LONG _dos_AssignLock ( register struct DosLibrary * __dos_a6 __asm("a6"),
     if (!lock)
     {
         emucall1(EMU_CALL_DOS_ASSIGN_REMOVE, (ULONG)name);
+        lxa_dos_sync_doslist(DOSBase);   /* programs walk the DosList without LockDosList() */
         return DOSTRUE;
     }
 
@@ -7990,6 +7997,7 @@ LONG _dos_AssignLock ( register struct DosLibrary * __dos_a6 __asm("a6"),
 
     /* Call host to create the assign (type 0 = ASSIGN_LOCK) */
     LONG result = emucall3(EMU_CALL_DOS_ASSIGN_ADD, (ULONG)name, (ULONG)path, ASSIGN_TYPE_LOCK);
+    lxa_dos_sync_doslist(DOSBase);   /* programs walk the DosList without LockDosList() */
 
     if (result)
     {
@@ -8021,6 +8029,7 @@ LONG _dos_AssignLate ( register struct DosLibrary * __dos_a6 __asm("a6"),
     path_to_use = resolve_amiga_path((const char *)path, resolved_path);
 
     LONG result = emucall3(EMU_CALL_DOS_ASSIGN_ADD, (ULONG)name, (ULONG)path_to_use, ASSIGN_TYPE_LATE);
+    lxa_dos_sync_doslist(DOSBase);   /* programs walk the DosList without LockDosList() */
     
     if (result)
     {
@@ -8050,6 +8059,7 @@ LONG _dos_AssignPath ( register struct DosLibrary * __dos_a6 __asm("a6"),
     path_to_use = resolve_amiga_path((const char *)path, resolved_path);
 
     LONG result = emucall3(EMU_CALL_DOS_ASSIGN_ADD, (ULONG)name, (ULONG)path_to_use, ASSIGN_TYPE_PATH);
+    lxa_dos_sync_doslist(DOSBase);   /* programs walk the DosList without LockDosList() */
     
     if (result)
     {
@@ -8084,6 +8094,7 @@ LONG _dos_AssignAdd ( register struct DosLibrary * __dos_a6 __asm("a6"),
     DPRINTF (LOG_DEBUG, "_dos: AssignAdd() path from lock: %s\n", path);
     
     LONG result = emucall3(EMU_CALL_DOS_ASSIGN_ADD, (ULONG)name, (ULONG)path, ASSIGN_TYPE_ADD);
+    lxa_dos_sync_doslist(DOSBase);   /* programs walk the DosList without LockDosList() */
     
     if (result)
     {
@@ -8125,6 +8136,7 @@ LONG _dos_RemAssignList ( register struct DosLibrary * __dos_a6 __asm("a6"),
         return DOSFALSE;
 
     result = emucall2(EMU_CALL_DOS_ASSIGN_REMOVE_PATH, (ULONG)name, (ULONG)path);
+    lxa_dos_sync_doslist(DOSBase);   /* programs walk the DosList without LockDosList() */
 
     return result ? DOSTRUE : DOSFALSE;
 }
@@ -8229,6 +8241,10 @@ VOID _dos_FreeDeviceProc ( register struct DosLibrary * __dos_a6 __asm("a6"),
 #define LXA_MAX_DOSLIST 96
 static struct DosList **g_lxa_dosents;    /* LXA_MAX_DOSLIST entries, allocated (ROM bss is small) */
 static int g_lxa_ndosents;
+/* per entry: the lock lxa put into an assign's dol_Lock, and the value
+ * last handed to the host (lxa_dos_adopt_assigns()) */
+static BPTR *g_lxa_dosown, *g_lxa_dosseen;
+static BOOL g_lxa_dos_busy;
 
 struct MsgPort *lxa_dos_fs_port(void)
 {
@@ -8371,6 +8387,45 @@ static void lxa_dos_add_floppies(struct DosLibrary *DOSBase, struct DosInfo *inf
     }
 }
 
+/*
+ * A 1.x program re-points an assign by writing its own lock into the
+ * entry's dol_Lock under Forbid() (Project D's Supervisor does that with
+ * LIBS: to load Project_D.library from ":libs", and writes the old lock
+ * back afterwards).  The host's assign table is what names are resolved
+ * with, so before a name is resolved every assign whose dol_Lock changed
+ * is assigned to that lock's directory.  A multi-directory assign becomes
+ * a plain one by that.
+ */
+static void lxa_dos_adopt_assigns(struct DosLibrary *DOSBase)
+{
+    int i;
+
+    if (g_lxa_dos_busy || !g_lxa_dosents)
+        return;
+    for (i = 0; i < g_lxa_ndosents; i++)
+    {
+        struct DosList *dl = g_lxa_dosents[i];
+        BPTR cur;
+        char name[40], path[256];
+        UBYTE *b;
+        int n;
+
+        if (dl->dol_Type != DLT_DIRECTORY || (cur = dl->dol_Lock) == g_lxa_dosseen[i])
+            continue;
+        g_lxa_dosseen[i] = cur;
+        b = (UBYTE *)BADDR(dl->dol_Name);
+        if (!cur || !b || b[0] >= sizeof(name))
+            continue;
+        for (n = 0; n < b[0]; n++)
+            name[n] = b[n + 1];
+        name[n] = 0;
+        g_lxa_dos_busy = TRUE;
+        if (_dos_NameFromLock(DOSBase, cur, (STRPTR)path, sizeof(path)))
+            emucall3(EMU_CALL_DOS_ASSIGN_ADD, (ULONG)name, (ULONG)path, ASSIGN_TYPE_LOCK);
+        g_lxa_dos_busy = FALSE;
+    }
+}
+
 static void lxa_dos_sync_doslist(struct DosLibrary *DOSBase)
 {
     struct RootNode *root = initRootNode();
@@ -8383,6 +8438,14 @@ static void lxa_dos_sync_doslist(struct DosLibrary *DOSBase)
     if (!g_lxa_dosents &&
         !(g_lxa_dosents = AllocMem(LXA_MAX_DOSLIST * sizeof(struct DosList *), MEMF_CLEAR | MEMF_PUBLIC)))
         return;
+    if (!g_lxa_dosown &&
+        !(g_lxa_dosown = AllocMem(2 * LXA_MAX_DOSLIST * sizeof(BPTR), MEMF_CLEAR | MEMF_PUBLIC)))
+        return;
+    g_lxa_dosseen = g_lxa_dosown + LXA_MAX_DOSLIST;
+    if (g_lxa_dos_busy)
+        return;
+    lxa_dos_adopt_assigns(DOSBase);
+    g_lxa_dos_busy = TRUE;
     buf = AllocVec(4096, MEMF_CLEAR | MEMF_PUBLIC);
     if (!buf)
         return;
@@ -8406,7 +8469,14 @@ static void lxa_dos_sync_doslist(struct DosLibrary *DOSBase)
     }
     Permit();
     for (i = 0; i < g_lxa_ndosents; i++)
+    {
+        /* a lock the program wrote there is the program's; ours is then
+         * kept, the program may write it back */
+        if (g_lxa_dosents[i]->dol_Type == DLT_DIRECTORY &&
+            g_lxa_dosents[i]->dol_Lock != g_lxa_dosown[i])
+            g_lxa_dosents[i]->dol_Lock = 0;
         lxa_dos_free_entry(g_lxa_dosents[i]);
+    }
     g_lxa_ndosents = 0;
 
     /* the new entries, in host order, in front of the others */
@@ -8456,6 +8526,8 @@ static void lxa_dos_sync_doslist(struct DosLibrary *DOSBase)
                     DateStamp(&dl->dol_misc.dol_volume.dol_VolumeDate);
                 }
             }
+            g_lxa_dosown[g_lxa_ndosents] = g_lxa_dosseen[g_lxa_ndosents] =
+                type == DLT_DIRECTORY ? dl->dol_Lock : 0;
             g_lxa_dosents[g_lxa_ndosents++] = dl;
             if (last)
                 last->dol_Next = MKBADDR(dl);
@@ -8473,6 +8545,7 @@ static void lxa_dos_sync_doslist(struct DosLibrary *DOSBase)
     }
     FreeVec(buf);
     lxa_dos_add_floppies(DOSBase, info);
+    g_lxa_dos_busy = FALSE;
 }
 
 /* the fake head LockDosList() returns: its dol_Next is di_DevInfo */

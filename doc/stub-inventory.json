@@ -665,14 +665,6 @@
  },
  {
   "lib": "intuition",
-  "function": "ModifyProp",
-  "kind": "partial",
-  "detail": "partial: updates PropInfo but does not re-render the gadget (Phase 256)",
-  "file": "src/rom/lxa_intuition.c",
-  "symbol": "_intuition_ModifyProp"
- },
- {
-  "lib": "intuition",
   "function": "MoveScreen",
   "kind": "partial",
   "detail": "partial: screens taller than the display (autoscroll) not checked against 3.1 (Phase 256)",

@@ -1,0 +1,21 @@
+-- WA_ScreenTitle
+active, WA_ScreenTitle "mine"
+  Window->ScreenTitle = "mine"
+  Screen->Title = "mine"
+  Screen->DefaultTitle = "screen"
+  after CloseWindow: Screen->Title = "screen"
+inactive, WA_ScreenTitle "mine"
+  Window->ScreenTitle = "mine"
+  Screen->Title = "screen"
+  Screen->DefaultTitle = "screen"
+  after CloseWindow: Screen->Title = "screen"
+active, WA_ScreenTitle NULL
+  Window->ScreenTitle = NULL
+  Screen->Title = NULL
+  Screen->DefaultTitle = "screen"
+  after CloseWindow: Screen->Title = "screen"
+active, no WA_ScreenTitle
+  Window->ScreenTitle = "screen"
+  Screen->Title = "screen"
+  Screen->DefaultTitle = "screen"
+  after CloseWindow: Screen->Title = "screen"

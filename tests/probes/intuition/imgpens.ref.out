@@ -1,0 +1,12 @@
+-- pens of new image objects
+  imageclass: PlanePick 0 PlaneOnOff 0 Depth -1
+  imageclass IA_FGPen 3: PlanePick 3 PlaneOnOff 0 Depth -1
+  frameiclass: PlanePick 0 PlaneOnOff 0 Depth -1
+  frameiclass IA_FGPen 3: PlanePick 3 PlaneOnOff 0 Depth -1
+  fillrectclass: PlanePick 0 PlaneOnOff 0 Depth -1
+  fillrectclass IA_FGPen 3: PlanePick 3 PlaneOnOff 0 Depth -1
+  itexticlass: PlanePick 0 PlaneOnOff 0 Depth -1
+  itexticlass IA_FGPen 3: PlanePick 3 PlaneOnOff 0 Depth -1
+  sysiclass: PlanePick 3 PlaneOnOff 0 Depth -1
+  sysiclass IA_FGPen 3: PlanePick 3 PlaneOnOff 0 Depth -1
+  sysiclass PlanePick/PlaneOnOff by SYSIA_Which: 3/0 3/0 3/0 3/0 - 3/0 - - - - 3/0 3/0 3/0 3/0 3/0 3/0 3/0 3/0

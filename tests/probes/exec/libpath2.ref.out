@@ -1,0 +1,6 @@
+-- OpenLibrary: libs drawer of the current directory, PROGDIR:
+in libs/ of the current directory = NULL
+named libs/x.library from the current directory = non-NULL
+named with a full path = non-NULL
+in the home directory (PROGDIR:) = NULL
+in libs/ of the home directory = NULL

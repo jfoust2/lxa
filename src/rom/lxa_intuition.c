@@ -5811,10 +5811,20 @@ VOID _intuition_CloseWindow ( register struct IntuitionBase * IntuitionBase __as
         window->ExtData = NULL;
     }
 
-    /* If this was the active window, clear ActiveWindow */
+    /* If this was the active window, clear ActiveWindow; the screen bar
+     * shows the screen's own title again (AmigaOS 3.1, probe
+     * intuition/wascrtitle) */
     if (IntuitionBase->ActiveWindow == window)
     {
+        struct Screen *scr = window->WScreen;
+
         IntuitionBase->ActiveWindow = NULL;
+        if (scr && scr->Title != scr->DefaultTitle)
+        {
+            scr->Title = scr->DefaultTitle;
+            if (scr->Flags & SHOWTITLE)
+                bar_screen = scr;
+        }
     }
 
     /* Free the Window structure */
@@ -10259,8 +10269,6 @@ VOID _intuition_ModifyProp ( register struct IntuitionBase * IntuitionBase __asm
                                                         register UWORD horizBody __asm("d3"),
                                                         register UWORD vertBody __asm("d4"))
 {
-    LXA_UNIMPLEMENTED("intuition", "ModifyProp", "partial: updates PropInfo but does not re-render the gadget (Phase 256)");
-
     DPRINTF (LOG_DEBUG, "_intuition: ModifyProp() called, gadget=0x%08lx window=0x%08lx\n",
              (ULONG)gadget, (ULONG)window);
 
@@ -10288,7 +10296,12 @@ VOID _intuition_ModifyProp ( register struct IntuitionBase * IntuitionBase __asm
     DPRINTF (LOG_DEBUG, "_intuition: ModifyProp() updated: HorizPot=%u VertPot=%u HorizBody=%u VertBody=%u\n",
              horizPot, vertPot, horizBody, vertBody);
 
-    /* TODO: Refresh the gadget visual (requires gadget rendering) */
+    /* AmigaOS 3.1 draws this gadget and every one after it again (probe
+     * intuition/modprop), also when the gadget is not in the window's
+     * list: Aegis Draw sets its scroll bars with ModifyProp() after
+     * OpenWindow() and never refreshes them itself */
+    if (window)
+        _intuition_RefreshGList(IntuitionBase, gadget, window, requester, -1);
 }
 
 VOID _intuition_MoveScreen ( register struct IntuitionBase * IntuitionBase __asm("a6"),
@@ -14980,10 +14993,20 @@ VOID _intuition_NewModifyProp ( register struct IntuitionBase * IntuitionBase __
     DPRINTF (LOG_DEBUG, "_intuition: NewModifyProp() gadget=0x%08lx window=0x%08lx req=0x%08lx numGad=%d\n",
              (ULONG)gadget, (ULONG)window, (ULONG)requester, (int)numGad);
 
-    _intuition_ModifyProp(IntuitionBase, gadget, window, requester,
-                          flags, horizPot, vertPot, horizBody, vertBody);
+    /* the values without ModifyProp()'s redraw of the rest of the list */
+    if (!gadget || (gadget->GadgetType & GTYP_GTYPEMASK) != GTYP_PROPGADGET || !gadget->SpecialInfo)
+        return;
+    {
+        struct PropInfo *pi = (struct PropInfo *)gadget->SpecialInfo;
 
-    if (window && gadget)
+        pi->Flags = flags;
+        pi->HorizPot = horizPot;
+        pi->VertPot = vertPot;
+        pi->HorizBody = horizBody;
+        pi->VertBody = vertBody;
+    }
+
+    if (window)
         _intuition_RefreshGList(IntuitionBase, gadget, window, requester, numGad);
 }
 
@@ -16426,6 +16449,8 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
     LONG inner_width = -1;
     LONG inner_height = -1;
     WORD *zoom_coords = NULL;  /* WA_Zoom: pointer to WORD[4] {left,top,w,h} */
+    UBYTE *screen_title = NULL;    /* WA_ScreenTitle */
+    BOOL have_screen_title = FALSE;
     
     DPRINTF(LOG_DEBUG, "_intuition: OpenWindowTagList() called, newWindow=0x%08lx, tagList=0x%08lx\n",
             (ULONG)newWindow, (ULONG)tagList);
@@ -16710,6 +16735,9 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
                         nw.Flags &= ~WFLG_NEWLOOKMENUS;
                     break;
                 case WA_ScreenTitle:
+                    screen_title = (UBYTE *)tag->ti_Data;
+                    have_screen_title = TRUE;
+                    break;
                 case WA_Checkmark:
                 case WA_MenuHelp:
                 case WA_NotifyDepth:
@@ -16888,6 +16916,20 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
 
     if (win)
         _intuition_set_mouse_queue_value((struct LXAIntuitionBase *)IntuitionBase, win, mouse_queue);
+
+    /* WA_ScreenTitle: what the screen bar shows while the window is active
+     * (probe intuition/wascrtitle; ToolMaker's Calculator) */
+    if (win && have_screen_title)
+    {
+        win->ScreenTitle = screen_title;
+        if (IntuitionBase->ActiveWindow == win && win->WScreen->Title != screen_title)
+        {
+            /* a NULL title blanks the bar */
+            win->WScreen->Title = screen_title;
+            if (win->WScreen->Flags & SHOWTITLE)
+                _render_screen_title_bar(win->WScreen);
+        }
+    }
 
     /* If WA_Zoom was specified, allocate and attach ZoomData */
     if (win && zoom_coords)

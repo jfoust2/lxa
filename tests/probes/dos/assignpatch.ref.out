@@ -1,0 +1,9 @@
+-- an assign whose dol_Lock the program replaces
+APPROBE:one = non-NULL
+APPROBE:two = NULL
+entry found = non-NULL
+patched: APPROBE:one = NULL
+patched: APPROBE:two = non-NULL
+patched: Open APPROBE:two = non-NULL
+restored: APPROBE:one = non-NULL
+restored: APPROBE:two = NULL

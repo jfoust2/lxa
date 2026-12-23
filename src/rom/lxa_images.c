@@ -600,7 +600,7 @@ ULONG lxa_imageclass_dispatch(register struct IClass *cl __asm("a0"),
                 im->Width = 80;
                 im->Height = 40;
                 im->Depth = CUSTOMIMAGEDEPTH;
-                im->PlanePick = 1;      /* IA_FGPen default */
+                im->PlanePick = 0;      /* IA_FGPen default (3.1: probe intuition/imgpens) */
                 im->PlaneOnOff = 0;     /* IA_BGPen default */
                 image_set(im, ((struct opSet *)msg)->ops_AttrList);
             }
@@ -808,6 +808,9 @@ ULONG lxa_sysiclass_dispatch(register struct IClass *cl __asm("a0"),
                 return 0;
             sd = INST_DATA(cl, obj);
             im = (struct Image *)obj;
+            /* AmigaOS 3.1: PlanePick 3 without IA_FGPen (probe intuition/imgpens) */
+            if (!FindTagItem(IA_FGPen, tags))
+                im->PlanePick = 3;
             sd->which = (UWORD)GetTagData(SYSIA_Which, (ULONG)~0, tags);
             sd->size = (UWORD)GetTagData(SYSIA_Size, SYSISIZE_MEDRES, tags);
             sd->dri = (struct DrawInfo *)GetTagData(SYSIA_DrawInfo, 0, tags);
