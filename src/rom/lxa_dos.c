@@ -3235,6 +3235,16 @@ BPTR _dos_Lock ( register struct DosLibrary * __libBase __asm("a6"),
     if (!___name)
         ___name = (CONST_STRPTR)"";
 
+    /* the console handler takes no locks: Lock() on CON: or RAW: fails
+     * with ERROR_ACTION_NOT_KNOWN and no requester (AmigaOS 3.1, probe
+     * dos/lockcon; Fish ZeroVirus BrainRun goes on to Open() the window) */
+    if (!_strnicmp_prefix((const char *)___name, "CON:", 4) ||
+        !_strnicmp_prefix((const char *)___name, "RAW:", 4))
+    {
+        SetIoErr(ERROR_ACTION_NOT_KNOWN);
+        return 0;
+    }
+
     /* Resolve relative paths */
     char resolved_path[256];
     const char *path_to_use = resolve_amiga_path((const char *)___name, resolved_path);

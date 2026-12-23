@@ -1,0 +1,4 @@
+-- Lock on handler names
+CON: with a window spec: Lock NULL, IoErr 209
+RAW: with a window spec: Lock NULL, IoErr 209
+CON: alone: Lock NULL, IoErr 209
