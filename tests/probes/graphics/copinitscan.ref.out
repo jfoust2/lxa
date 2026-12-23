@@ -1,0 +1,5 @@
+-- copinit scan from byte 20 in steps of 8
+GfxBase->copinit = non-NULL
+pair found = TRUE
+pair inside copinit = FALSE
+pair at or above 0xf80000 (Kickstart ROM) = TRUE

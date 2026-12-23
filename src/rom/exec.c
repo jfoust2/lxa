@@ -7091,12 +7091,15 @@ void coldstart (void)
      * from there in steps of 8 bytes for a SPR0PTH/SPR0PTL pair and find
      * none in 3.1's copinit: on the reference KCommodity's scan runs on
      * into Kickstart ROM and stops there, by chance, on matching code
-     * bytes.  lxa's ROM copy of the table is placed at 8n+4 so that its
-     * own pair lies on that scan's grid (copinit from AllocMem() is
-     * 8-aligned): such a scan always ends in read-only ROM. */
+     * bytes.  lxa's ROM copy of the table ends in `stop`: a SPR0PTH/SPR0PTL
+     * pair at byte offsets 0, 10, 20 and 30, so that one of them lies on
+     * the scan's grid whatever the alignment the linker gives the table
+     * (ROM data is only word aligned; an aligned(8) placement was not kept
+     * and KCommodity scanned past the table forever): such a scan always
+     * ends in read-only ROM. */
     {
-        static const struct { UWORD pad[2]; UWORD w[88]; } copinit31_rom __attribute__((aligned(8))) =
-        { { 0, 0 }, {
+        static const struct { UWORD w[88]; UWORD stop[19]; } copinit31_rom =
+        { {
             0x00e0, 0x0000, 0x0100, 0x8201, 0x0106, 0x0c40, 0x0180, 0x0aaa,
             0x0106, 0x0e40, 0x0180, 0x0aaa, 0x0106, 0x0c40, 0x01fc, 0x0000,
             0x008e, 0x0181, 0x0090, 0x0281, 0x01e4, 0x0000, 0x0092, 0x0018,
@@ -7109,7 +7112,10 @@ void coldstart (void)
             0x013c, 0x0000, 0x013e, 0x0000, 0x0c01, 0xfffe, 0x0c01, 0xfffe,
             0x008a, 0x0000, 0x0106, 0x0c00, 0xffff, 0xfffe, 0x0000, 0x0000
             /* sprstop[8]: zero (AllocMem MEMF_CLEAR) */
-        } };
+        }, { 0x0120, 0x0000, 0x0122, 0x0000, 0x0000,
+             0x0120, 0x0000, 0x0122, 0x0000, 0x0000,
+             0x0120, 0x0000, 0x0122, 0x0000, 0x0000,
+             0x0120, 0x0000, 0x0122, 0x0000 } };
         const UWORD *copinit31 = copinit31_rom.w;
         struct copinit *ci = (struct copinit *) AllocMem(sizeof(struct copinit), MEMF_CHIP | MEMF_PUBLIC | MEMF_CLEAR);
         UWORD *spr0 = (UWORD *) AllocMem(4 * sizeof(UWORD), MEMF_CHIP | MEMF_PUBLIC | MEMF_CLEAR);

@@ -85,6 +85,7 @@ struct CxObjPriv
     UBYTE       co_Flags;
     UBYTE       co_Pad;
     UWORD       co_Error;
+    UWORD       co_Pad2;            /* co_List at offset 20, as on 3.1 */
     struct List co_List;            /* objects attached to this one */
     union
     {
@@ -1254,11 +1255,14 @@ LONG _commodities_CxObjError ( register struct CommoditiesBase *CxBase __asm("a6
     return co ? (LONG)OBJ(co)->co_Error : COERR_ISNULL;
 }
 
-void _commodities_ClearCxObjError ( register struct CommoditiesBase *CxBase __asm("a6"),
-                                    register CxObj *co __asm("a0") )
+/* VOID in the autodoc; 3.1 leaves the object in D0 (probe
+ * commodities/voidret) */
+ULONG _commodities_ClearCxObjError ( register struct CommoditiesBase *CxBase __asm("a6"),
+                                     register CxObj *co __asm("a0") )
 {
     if (co)
         OBJ(co)->co_Error = 0;
+    return (ULONG)co;
 }
 
 /* returns the old priority as an unsigned byte (AmigaOS 3.1); the object
@@ -1293,16 +1297,23 @@ static BOOL cx_attach_check(CxObj *headObj, CxObj *co)
     return TRUE;
 }
 
-void _commodities_AttachCxObj ( register struct CommoditiesBase *CxBase __asm("a6"),
-                                register CxObj *headObj __asm("a0"),
-                                register CxObj *co __asm("a1") )
+/* VOID in the autodoc, but 3.1 leaves the address of headObj's list in D0
+ * (headObj + 20, also for a NULL headObj) and 0 for a NULL co: Fred Fish
+ * 646 KCommodity returns that D0 from the routine that builds its CUSTOM
+ * filter and gives up when it is 0 (probe commodities/voidret) */
+ULONG _commodities_AttachCxObj ( register struct CommoditiesBase *CxBase __asm("a6"),
+                                 register CxObj *headObj __asm("a0"),
+                                 register CxObj *co __asm("a1") )
 {
+    ULONG list = (ULONG)headObj + __builtin_offsetof(struct CxObjPriv, co_List);
+
     if (!cx_attach_check(headObj, co))
-        return;
+        return co ? list : 0;
     Disable();
     cx_unlink(OBJ(co));
     AddTail(&OBJ(headObj)->co_List, &OBJ(co)->co_Node);
     Enable();
+    return list;
 }
 
 void _commodities_EnqueueCxObj ( register struct CommoditiesBase *CxBase __asm("a6"),

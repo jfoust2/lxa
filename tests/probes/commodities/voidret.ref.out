@@ -1,0 +1,8 @@
+-- D0 after VOID commodities functions
+broker = non-NULL
+AttachCxObj(broker, filter): D0 = first object + 20
+SetFilter(filter, "rawkey a"): D0 0
+ClearCxObjError(filter): D0 = first object
+AttachCxObj(NULL, filter): D0 small 20
+AttachCxObj(filter, NULL): D0 0
+CxObjError(filter) = 2
