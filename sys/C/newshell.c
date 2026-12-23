@@ -102,6 +102,9 @@ int main(void)
                              NP_CurrentDir, dir,
                              NP_StackSize, stack < 16384 ? 16384 : stack,
                              NP_Arguments, (ULONG)shell_args,
+                             /* the new shell's console is its window, as
+                              * on 3.1 (console packets go there) */
+                             NP_ConsoleTask, (ULONG)((struct FileHandle *)BADDR(con))->fh_Type,
                              TAG_END);
     if (!proc) {
         PrintFault(IoErr(), (STRPTR)"NewShell");

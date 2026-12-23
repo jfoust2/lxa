@@ -174,7 +174,7 @@ The order below is provisional. After Phase 231/232 it is re-sorted by how often
 ### Phase 255 — Missing libraries, resources & exec/dos slots
 - [ ] C:Mount and DOS handler loading (deferred from Phase 221).
 - [ ] Libraries: mathieeesingtrans, lowlevel, nonvolatile, rexxsupport (the ARexx support library of WB 3.1: ALLOCMEM, OPENPORT, GETPKT, SHOWDIR, ...; loaded by ADDLIB from ARexx programs, Phase 250 left it out).
-- [ ] Resources: battclock, battmem, FileSystem (misc.resource since 237b, disk.resource since 237c, potgo.resource since 237d). SysInfo needs these (Phase 234).
+- [ ] Resources: battclock, battmem, FileSystem (misc.resource since 237b, disk.resource since 237c, potgo.resource since 237d). SysInfo needs these (Phase 234). Fish 535 SetBatt (A3000 SCSI settings in battery RAM) exits with 'Failed to open "battmem.resource"' where 3.1 on the A4000 reads and prints the bits: probe Read/WriteBattMem of each documented bit range on the reference first.
 - [ ] (from Phase 237d) cia.resource timers and ICR interrupts with running CIA timers (Fish GurusGuide cia waits for 10 CIA-B timer A interrupts).
 - [ ] exec: `RawIOInit`/`RawMayGetChar`/`RawPutChar` (routed to `lxa.log`), `Child*`, `ObtainQuickVector`, plus `Alert` (logged guru plus host dialog) and the `Cache*` functions (flush the CPU core).
 - [ ] dos: `FindSegment`, `AbortPkt`, the remaining `AllocDosObject` types (the DosList and real FileLocks exist since 237c).

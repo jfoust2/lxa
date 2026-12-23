@@ -6918,6 +6918,11 @@ struct Process * _dos_CreateNewProc ( register struct DosLibrary * __dos_a6 __as
     process->pr_ExitCode = cleanup ? (APTR)lxa_dos_process_exit_cleanup : NULL;
     process->pr_ExitData = (LONG)cleanup;
 
+    /* NP_ConsoleTask replaces the parent's console task (AmigaOS 3.1,
+     * probe dos/consoletask) */
+    if (tag_exists(NP_ConsoleTask, tags))
+        process->pr_ConsoleTask = (struct MsgPort *)GetTagData(NP_ConsoleTask, 0, tags);
+
     /* Without NP_WindowPtr the child gets NULL, unless the parent has
      * requesters disabled (-1), which is inherited (AmigaOS 3.1). */
     if (hasWindowPtrTag)
@@ -7676,9 +7681,22 @@ static LONG lxa_dos_system(struct DosLibrary *DOSBase, CONST_STRPTR command,
         }
     }
 
+    /* an interactive SYS_Input becomes the console task: a shell started on
+     * a CON: window sends console packets there (AmigaOS 3.1, probe
+     * dos/consoletask; Fish Draco "Colours" takes its screen from it) */
+    struct MsgPort *consoleTask = (struct MsgPort *)GetTagData(NP_ConsoleTask, 0, tags);
+    BOOL hasConsoleTask = tag_exists(NP_ConsoleTask, tags);
+    if (!hasConsoleTask && GetTagData(SYS_Input, 0, tags) && input && IsInteractive(input) &&
+        ((struct FileHandle *)BADDR(input))->fh_Type)
+    {
+        consoleTask = ((struct FileHandle *)BADDR(input))->fh_Type;
+        hasConsoleTask = TRUE;
+    }
+
     struct TagItem procTags[] = {
         { NP_Seglist, (ULONG)seglist },
         { NP_Name, (ULONG)bin_name },
+        { hasConsoleTask ? NP_ConsoleTask : TAG_IGNORE, (ULONG)consoleTask },
         { NP_StackSize, stackSize },
         { NP_Cli, TRUE },
         { NP_Input, input },

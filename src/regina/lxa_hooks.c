@@ -264,7 +264,14 @@ void lxa_arexx_options( tsd_t *TSD, streng *opts )
    if ( word_eq( s + w0, w1 - w0, "RESULTS" ) )
       lxa_ax_set_results( !no );
    else if ( word_eq( s + w0, w1 - w0, "FAILAT" ) )
-      lxa_ax_set_failat( atol( s + i ) );
+   {
+      /* the clause is not NUL-terminated */
+      char buf[16];
+      int n = len - i < (int) sizeof( buf ) - 1 ? len - i : (int) sizeof( buf ) - 1;
+      memcpy( buf, s + i, n );
+      buf[n] = '\0';
+      lxa_ax_set_failat( atol( buf ) );
+   }
    else if ( word_eq( s + w0, w1 - w0, "PROMPT" ) )
       lxa_ax_set_prompt( s + i, len - i );
    else if ( word_eq( s + w0, w1 - w0, "CACHE" ) )
@@ -311,7 +318,21 @@ void lxa_arexx_command_done( tsd_t *TSD, const streng *cmd, int rc_code,
                        0, rc_value ? VFLAG_STR : VFLAG_NUM );
    if ( !rc_code )
       return;
-   rc = rc_value ? atol( rc_value->value ) : 0;
+   /* a streng has a length and no terminating NUL: parse only its
+    * characters ("10" followed by a stale "5" read as 105) */
+   rc = 0;
+   if ( rc_value )
+   {
+      int i = 0, neg = 0;
+      while ( i < rc_value->len && rc_value->value[i] == ' ' )
+         i++;
+      if ( i < rc_value->len && ( rc_value->value[i] == '-' || rc_value->value[i] == '+' ) )
+         neg = rc_value->value[i++] == '-';
+      for ( ; i < rc_value->len && rc_value->value[i] >= '0' && rc_value->value[i] <= '9'; i++ )
+         rc = rc * 10 + ( rc_value->value[i] - '0' );
+      if ( neg )
+         rc = -rc;
+   }
    traps = gettraps( TSD, TSD->currlevel );
    type = ( rc_code == RXFLAG_FAILURE ) ? SIGNAL_FAILURE : SIGNAL_ERROR;
    if ( type == SIGNAL_FAILURE && !traps[SIGNAL_FAILURE].on_off )

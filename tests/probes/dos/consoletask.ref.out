@@ -1,0 +1,4 @@
+System() with SYS_Input CON:: ConsoleTask = Input() handler, DISK_INFO window on the Workbench screen
+System() with SYS_Input a file: ConsoleTask = parent's
+CreateNewProc NP_Input CON:: ConsoleTask = parent's
+CreateNewProc NP_Input + NP_ConsoleTask: ConsoleTask = Input() handler, DISK_INFO window on the Workbench screen
