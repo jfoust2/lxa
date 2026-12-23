@@ -1,0 +1,68 @@
+-- OpenWindow(NewWindow)
+  0,0 640x200: opens at 0,0 640x200
+  0,0 640x201: NULL
+  0,0 641x200: NULL
+  100,0 300x290: NULL
+  100,50 300x160: NULL
+  100,150 300x100: NULL
+  500,20 200x100: NULL
+  100,210 300x50: NULL
+  700,20 100x50: NULL
+  -10,20 100x50: NULL
+  20,-10 100x50: NULL
+  600,190 700x300: NULL
+  10,10 0x0: NULL
+  10,10 1x1: opens at 10,10 1x1
+  0,0 700x300 backdrop: NULL
+  100,0 300x290: NULL
+-- tags only
+  0,0 640x200: opens at 0,0 640x200
+  0,0 640x201: opens at 0,0 640x200
+  0,0 641x200: opens at 0,0 640x200
+  100,0 300x290: opens at 100,0 300x200
+  100,50 300x160: opens at 100,40 300x160
+  100,150 300x100: opens at 100,100 300x100
+  500,20 200x100: opens at 440,20 200x100
+  100,210 300x50: opens at 100,150 300x50
+  700,20 100x50: opens at 540,20 100x50
+  -10,20 100x50: opens at 0,20 100x50
+  20,-10 100x50: opens at 20,0 100x50
+  600,190 700x300: opens at 0,0 640x200
+  10,10 0x0: NULL
+  10,10 1x1: opens at 10,10 1x1
+  0,0 700x300 backdrop: opens at 0,0 640x200
+  100,0 300x290: opens at 100,0 300x200
+-- NewWindow and WA_AutoAdjust TRUE
+  0,0 640x200: opens at 0,0 640x200
+  0,0 640x201: opens at 0,0 640x200
+  0,0 641x200: opens at 0,0 640x200
+  100,0 300x290: opens at 100,0 300x200
+  100,50 300x160: opens at 100,40 300x160
+  100,150 300x100: opens at 100,100 300x100
+  500,20 200x100: opens at 440,20 200x100
+  100,210 300x50: opens at 100,150 300x50
+  700,20 100x50: opens at 540,20 100x50
+  -10,20 100x50: opens at 0,20 100x50
+  20,-10 100x50: opens at 20,0 100x50
+  600,190 700x300: opens at 0,0 640x200
+  10,10 0x0: NULL
+  10,10 1x1: opens at 10,10 1x1
+  0,0 700x300 backdrop: opens at 0,0 640x200
+  100,0 300x290: opens at 100,0 300x200
+-- tags only, WA_AutoAdjust FALSE
+  0,0 640x200: opens at 0,0 640x200
+  0,0 640x201: NULL
+  0,0 641x200: NULL
+  100,0 300x290: NULL
+  100,50 300x160: NULL
+  100,150 300x100: NULL
+  500,20 200x100: NULL
+  100,210 300x50: NULL
+  700,20 100x50: NULL
+  -10,20 100x50: NULL
+  20,-10 100x50: NULL
+  600,190 700x300: NULL
+  10,10 0x0: NULL
+  10,10 1x1: opens at 10,10 1x1
+  0,0 700x300 backdrop: NULL
+  100,0 300x290: NULL

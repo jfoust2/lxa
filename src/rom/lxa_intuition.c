@@ -11638,11 +11638,62 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
             SetFont(rp, rpfont);
     }
 
-    /* system gadget imagery */
-    for (gad = window->FirstGadget; gad; gad = gad->NextGadget)
+    /* The gadgets, last one first, system gadgets and the program's alike
+     * (AmigaOS 3.1, probe intuition/titleover): a program's gadget that
+     * shares the title bar with the close gadget lies under it when it
+     * comes later in the list (NewWindow.FirstGadget) and on top of it
+     * when the program put it in front (Sculpt-Animate 4D's two arrows).
+     * A frame redraw (activation) takes only the gadgets in the border,
+     * also those Intuition found there itself (GACT_BORDERSNIFF). */
+    if (user_gadgets == LXA_FRAME_NO_GADGETS)
     {
-        if (_is_sys_gadget(gad) && gad->GadgetRender)
-            _render_sys_gadget(window, gad);
+        for (gad = window->FirstGadget; gad; gad = gad->NextGadget)
+        {
+            if (_is_sys_gadget(gad) && gad->GadgetRender)
+                _render_sys_gadget(window, gad);
+        }
+    }
+    else
+    {
+        WORD count = 0, i, k;
+        BOOL top_edge_hit = FALSE;
+
+        for (gad = window->FirstGadget; gad; gad = gad->NextGadget)
+            count++;
+        _gadtools_RefreshPass(TRUE);
+        for (i = count - 1; i >= 0; i--)
+        {
+            gad = window->FirstGadget;
+            for (k = 0; k < i; k++)
+                gad = gad->NextGadget;
+            if (_is_sys_gadget(gad))
+            {
+                if (gad->GadgetRender)
+                    _render_sys_gadget(window, gad);
+                continue;
+            }
+            if (gad->GadgetType & GTYP_SYSGADGET)
+                continue;
+            if (user_gadgets == LXA_FRAME_BORDER_GADGETS &&
+                !(gad->Activation & (GACT_RIGHTBORDER | GACT_LEFTBORDER | GACT_TOPBORDER |
+                                     GACT_BOTTOMBORDER | GACT_BORDERSNIFF)))
+                continue;
+            _render_gadget(window, NULL, gad);
+            {
+                LONG gx, gy, gw, gh;
+                _calculate_gadget_box(window, NULL, gad, &gx, &gy, &gw, &gh);
+                if (gy <= 0 && gy + gh > 0)
+                    top_edge_hit = TRUE;
+            }
+        }
+        _gadtools_RefreshPass(FALSE);
+        /* the frame's top edge stays whole over a program's gadget */
+        if (top_edge_hit && !(window->Flags & WFLG_BORDERLESS))
+        {
+            SetAPen(rp, pens[SHINEPEN]);
+            SetDrMd(rp, JAM1);
+            RectFill(rp, 0, 0, W - 1, 0);
+        }
     }
 
     /* a window lower than its title bar: the bottom edge stays whole under
@@ -11656,9 +11707,6 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
     SetAPen(rp, oldpen);
     SetDrMd(rp, olddm);
 
-    /* Render user gadgets after the frame/system gadgets. */
-    if (user_gadgets != LXA_FRAME_NO_GADGETS)
-        _render_window_user_gadgets_ex(window, user_gadgets == LXA_FRAME_BORDER_GADGETS);
 }
 
 /*
@@ -11841,6 +11889,23 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
     requested_height = newWindow->Height;
     width = requested_width;
     height = requested_height;
+
+    /* AmigaOS 3.1 (probe intuition/winbig): a window that does not lie
+     * inside its screen does not open, and neither does one of size 0.
+     * Only WA_AutoAdjust (the default of OpenWindowTagList() without a
+     * NewWindow) shrinks and moves it; that has happened by now.  DynaCADD
+     * 2.00's "Select Part" window is taller than a 640x256 screen. */
+    if ((requested_width == 0 && requested_height == 0) ||
+        (requested_width > 0 && requested_height > 0 &&
+         (newWindow->LeftEdge < 0 || newWindow->TopEdge < 0 ||
+          (LONG)newWindow->LeftEdge + requested_width > screen->Width ||
+          (LONG)newWindow->TopEdge + requested_height > screen->Height)))
+    {
+        DPRINTF(LOG_DEBUG, "_intuition: OpenWindow() %dx%d at (%d,%d) does not fit the screen\n",
+                (int)requested_width, (int)requested_height,
+                (int)newWindow->LeftEdge, (int)newWindow->TopEdge);
+        return NULL;
+    }
 
     /*
      * Width/height are signed WORDs. Keep them signed while validating so
@@ -16331,7 +16396,7 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
 {
     LXA_UNIMPLEMENTED("intuition", "OpenWindowTagList", "partial: ignores WA_BackFill, WA_RptQueue, WA_Pointer, WA_BusyPointer, WA_Checkmark, WA_HelpGroup (Phase 256)");
 
-    BOOL auto_adjust = FALSE;
+    BOOL auto_adjust = (newWindow == NULL);   /* 3.1: the default without a NewWindow */
     BOOL pubname_missing = FALSE;   /* WA_PubScreenName not found / private */
     BOOL pubname_fallback = FALSE;  /* WA_PubScreenFallBack */
     BOOL top_specified = FALSE;
@@ -16753,14 +16818,25 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
             adjust_width = nw.Width;
             adjust_height = nw.Height;
 
-            if (adjust_width <= 0 || adjust_width > adjust_screen->Width)
+            /* a size that is not positive is lxa's tolerance case (3.1
+             * hangs on a negative WA_Height): OpenWindow() below fills the
+             * rest of the screen from the given position */
+            if (adjust_width <= 0)
+                adjust_width = 0;
+            else if (adjust_width > adjust_screen->Width)
                 adjust_width = adjust_screen->Width;
-            if (adjust_height <= 0 || adjust_height > adjust_screen->Height)
+            if (adjust_height <= 0)
+                adjust_height = 0;
+            else if (adjust_height > adjust_screen->Height)
                 adjust_height = adjust_screen->Height;
 
             /* AmigaOS 3.1 reference (gadtoolsgadgets golden): WA_AutoAdjust
              * only moves the window into the screen, it does not place it
              * at the mouse pointer */
+            if (nw.Width > adjust_screen->Width)
+                nw.Width = adjust_screen->Width;
+            if (nw.Height > adjust_screen->Height)
+                nw.Height = adjust_screen->Height;
             if (nw.LeftEdge < 0)
                 nw.LeftEdge = 0;
             if (nw.TopEdge < 0)
