@@ -5879,14 +5879,14 @@ static struct Screen *_intuition_alert_open(struct IntuitionBase *IntuitionBase,
 {
     static struct TextAttr topaz8 = { (STRPTR)"topaz.font", 8, 0, 0 };
     struct TagItem tags[] = {
-        { SA_Width, 640 }, { SA_Height, 256 }, { SA_Depth, 2 },
+        { SA_Width, 640 }, { SA_Height, GfxBase->NormalDisplayRows }, { SA_Depth, 2 },
         { SA_DisplayID, HIRES_KEY }, { SA_Quiet, TRUE }, { SA_ShowTitle, FALSE },
         { SA_Font, (ULONG)&topaz8 }, { SA_Type, CUSTOMSCREEN }, { TAG_DONE, 0 }
     };
     struct Screen *s = _intuition_OpenScreenTagList(IntuitionBase, NULL, tags);
     struct RastPort *rp;
     UBYTE r = 15, g = (alertNumber & DEADEND_ALERT) ? 0 : 10, b = (alertNumber & DEADEND_ALERT) ? 0 : 2;
-    WORD h = height < 8 ? 8 : (height > 256 ? 256 : height);
+    WORD h = height < 8 ? 8 : (height > (WORD)GfxBase->NormalDisplayRows ? (WORD)GfxBase->NormalDisplayRows : height);
 
     if (!s)
         return NULL;

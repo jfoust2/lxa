@@ -141,6 +141,13 @@ uint8_t  g_z3ram[Z3RAM_SIZE];
 uint32_t g_fastram_start = 0x07800000u;
 bool     g_classic = false;
 
+bool     g_ntsc = false;
+
+void lxa_set_ntsc(bool on)
+{
+    g_ntsc = on;
+}
+
 void lxa_set_classic(bool on)
 {
     g_classic = on;
@@ -248,8 +255,6 @@ volatile sig_atomic_t g_pending_irq = 0;
 /* Last input event for IDCMP handling (Phase 14) */
 display_event_t g_last_event = {0};
 
-/* Timer frequency in microseconds (50Hz = 20000us = 20ms) */
-#define TIMER_INTERVAL_US 20000
 
 /* SIGALRM handler - sets Level 3 interrupt pending - exported for lxa_api.c */
 void sigalrm_handler(int sig)
@@ -1208,6 +1213,8 @@ static void print_usage(char *argv[])
     fprintf(stderr, "    --screen       show the whole Workbench screen in one host window\n");
     fprintf(stderr, "    --rootless     give each Amiga window its own host window (default, unless\n");
     fprintf(stderr, "                   --classic is given or config.ini sets rootless_mode = false)\n");
+    fprintf(stderr, "    --ntsc         the NTSC machine: 60 Hz, 640x200 Workbench (also LXA_NTSC=1;\n");
+    fprintf(stderr, "                      default is PAL: 50 Hz, 640x256); --pal forces PAL\n");
     fprintf(stderr, "    --classic      for programs of the 68000 era: all memory below 16 MB and\n");
     fprintf(stderr, "                      MOVE from SR allowed (also LXA_CLASSIC=1)\n");
     fprintf(stderr, "    --rtg          RTG graphics board: Picasso96 modes and chunky screens\n");
@@ -1311,6 +1318,10 @@ int main(int argc, char **argv, char **envp)
     int rootless_option = -1;   /* --rootless / --screen; -1: not given */
     const char *classic_env = getenv("LXA_CLASSIC");
     lxa_set_classic(classic_env && *classic_env == '1');
+    {
+        const char *ntsc_env = getenv("LXA_NTSC");
+        lxa_set_ntsc(ntsc_env && *ntsc_env == '1');
+    }
     int optind=0;
 
     /* Pending assigns from command line flags (applied after config is loaded) */
@@ -1366,6 +1377,11 @@ int main(int argc, char **argv, char **envp)
             continue;
         }
 
+        if (strcmp(argv[optind], "--ntsc") == 0 || strcmp(argv[optind], "--pal") == 0)
+        {
+            lxa_set_ntsc(argv[optind][2] == 'n');
+            continue;
+        }
         if (strcmp(argv[optind], "--classic") == 0)
         {
             lxa_set_classic(true);
@@ -1644,7 +1660,8 @@ int main(int argc, char **argv, char **envp)
     display_init();
 
     /* Phase 201: time model */
-    vclock_config_t vcfg = { .deterministic = deterministic };
+    vclock_config_t vcfg = { .deterministic = deterministic,
+                             .cycles_per_frame = g_ntsc ? VCLOCK_DEFAULT_CPU_HZ / 60u : 0 };
     vclock_init(&vcfg);
     lxa_coverage_init();
     lxa_relay_init_from_env();

@@ -262,7 +262,7 @@
 #define AMIGA_EPOCH_OFFSET 252460800
 
 /* Timer interval */
-#define TIMER_INTERVAL_US 20000
+#define TIMER_INTERVAL_US (g_ntsc ? 16667 : 20000)    /* one frame: 60 Hz NTSC, 50 Hz PAL */
 
 /* =========================================================
  * Struct typedefs (lock, record lock, timer, audio, notify)

@@ -25,6 +25,9 @@
 extern uint32_t g_fastram_start;
 extern bool     g_classic;
 void lxa_set_classic(bool on);
+/* `lxa --ntsc`: the 60 Hz machine with 200 line screens (default: PAL) */
+extern bool     g_ntsc;
+void lxa_set_ntsc(bool on);
 
 #define FASTRAM_START g_fastram_start
 #define FASTRAM_SIZE  (8u * 1024u * 1024u)

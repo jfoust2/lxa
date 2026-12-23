@@ -7079,6 +7079,19 @@ void coldstart (void)
     GfxBase->Bugs = 0x25;
     GfxBase->ColorMask = 0xff000000;
     GfxBase->MonitorFlags = 0x0002;
+    /* The NTSC machine (lxa --ntsc): 60 Hz, 200 line screens, ntsc.monitor
+     * (AmigaOS 3.1 on an NTSC A4000, probe intuition/wbvideo) */
+    if (emucall0(EMU_CALL_VIDEO_NTSC))
+    {
+        GfxBase->NormalDisplayRows = 200;
+        GfxBase->MaxDisplayRow = 261;
+        GfxBase->DisplayFlags = NTSC;
+        GfxBase->NormalDPMX = 1280;
+        GfxBase->NormalDPMY = 1098;
+        GfxBase->monitor_id = NTSC_MONITOR_ID >> 16;
+        GfxBase->current_tot_rows = 262;
+        GfxBase->MonitorFlags = 0x0001;
+    }
     GfxBase->ExtSprites = 0x01;
     /* The system's initial copper list, laid out as on AmigaOS 3.1 (probe
      * graphics/copinit): programs walk it for the sprite pointer moves
@@ -7303,6 +7316,12 @@ void coldstart (void)
     SysBase->PowerSupplyFrequency = 50;
     SysBase->MaxLocMem           = (ULONG)LXA_CHIP_END;
     SysBase->ex_EClockFrequency  = 709379;  /* PAL */
+    if (emucall0(EMU_CALL_VIDEO_NTSC))
+    {
+        SysBase->VBlankFrequency      = 60;
+        SysBase->PowerSupplyFrequency = 60;
+        SysBase->ex_EClockFrequency   = 715909;
+    }
 
     // create a bootstrap process
     struct Process *rootProc = (struct Process *) U_allocTask ((STRPTR)"exec bootstrap", 0, DEFAULT_STACKSIZE, /*isProcess=*/ TRUE);

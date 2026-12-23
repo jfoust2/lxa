@@ -62,7 +62,7 @@ extern void *g_text_hook_userdata;
 /* Configuration constants from lxa.c */
 #define ROM_SIZE (512 * 1024)
 #define ROM_START 0xf80000
-#define TIMER_INTERVAL_US 20000
+#define TIMER_INTERVAL_US (g_ntsc ? 16667 : 20000)
 #define EXECBASE_LIBLIST             378
 #define EXECBASE_TASKREADY           406
 #define INTUITIONBASE_FIRSTSCREEN    60
@@ -463,6 +463,10 @@ int lxa_init(const lxa_config_t *config)
     /* Set up initial memory image */
     const char *classic_env = getenv("LXA_CLASSIC");
     lxa_set_classic(classic_env && *classic_env == '1');
+    {
+        const char *ntsc_env = getenv("LXA_NTSC");
+        lxa_set_ntsc(ntsc_env && *ntsc_env == '1');
+    }
     memset(g_ram, 0, RAM_SIZE);
     memset(g_fastram, 0, FASTRAM_SIZE);
     memset(g_z3ram, 0, Z3RAM_SIZE);
@@ -504,7 +508,8 @@ int lxa_init(const lxa_config_t *config)
     vclock_config_t vcfg = {
         .deterministic = !realtime,
         .cpu_hz = config->cpu_hz,
-        .cycles_per_frame = config->cycles_per_frame,
+        .cycles_per_frame = config->cycles_per_frame ? config->cycles_per_frame
+                          : (g_ntsc ? (config->cpu_hz ? config->cpu_hz : VCLOCK_DEFAULT_CPU_HZ) / 60u : 0),
         .epoch_secs = config->epoch_secs,
     };
     vclock_init(&vcfg);
@@ -1086,7 +1091,10 @@ int lxa_run_until_exit(int timeout_ms)
         /* Periodically trigger VBlank to ensure input events and timer
          * callbacks are processed even when SIGALRM doesn't fire fast
          * enough (common in test/headless mode). */
-        if (++cycle_count % 50 == 0) {
+        /* 50 x 10000 cycles is one PAL frame of the virtual clock.  On the
+         * NTSC machine (416666 cycles a frame) the clock alone raises the
+         * VBlank: an extra one would double the frame rate programs see. */
+        if (++cycle_count % 50 == 0 && !(g_ntsc && vclock_deterministic())) {
             lxa_trigger_vblank();
         }
 

@@ -110,7 +110,7 @@ that stopped it.
 | Analyze! | same | Its "Enter memory to partition (K)" requester. |
 | PageSetter 1.0 (Gold Disk) | same | Own screen with tool box. |
 | Animation: Apprentice (director) | same | |
-| Imagine (NTSC disks) | same | Both stop with "You have an incorrect NTSC/PAL version of Imagine": both machines are PAL. |
+| Imagine 2.0 (NTSC version, integer build) | same | On the NTSC machine (`lxa --ntsc`) it opens its 640x400 title screen; screen dump and picture identical to 3.1 on an NTSC A4000. On a PAL machine both stop with "You have an incorrect NTSC/PAL version of Imagine". |
 | PageStream 2.2 | same | Both ask for volume `Drivers:` when only the program disk is mounted. With the Drivers and Fonts disks mounted it starts on lxa and reports the optional third-party `hotlinks.library` missing. |
 | ProWrite 1.0 | not comparable | Opens its document window on lxa. The reference asks for volume `PRINTERS:` first: lxa has the `PRINTERS:` assign of the Workbench 3.1 startup-sequence, the reference boot does not. ProWrite 3.3 is level B. |
 | InstantSlideShow 1.07 | differs slightly | Same screen and gadgets; the two list scroll bars have a frame one pixel thicker on lxa (roadmap). |

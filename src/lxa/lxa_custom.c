@@ -10,6 +10,7 @@
 #include "lxa_internal.h"
 #include "lxa_memory.h"
 #include "lxa_vclock.h"
+#include "lxa_memmap.h"
 
 /*
  * Hardware blitter emulation state.
@@ -40,9 +41,10 @@ static struct {
  * (HRM); VBlank fires at the frame boundary, so the position is the share of
  * the current frame's emulated cycles.  Programs busy-wait on it (SysInfo
  * waits for VHPOSR line byte 1).  VPOSR: LOF set (non-interlaced long
- * frames), Agnus ID $20 (ECS PAL, as DENISEID reports ECS), V8 in bit 0.
+ * frames), Alice ID $23 (AGA PAL) or $33 (AGA NTSC, lxa --ntsc: 263 lines)
+ * as on the reference A4000 (probe intuition/wbvideo), V8 in bit 0.
  */
-#define BEAM_LINES   313u
+#define BEAM_LINES   (g_ntsc ? 263u : 313u)
 #define BEAM_HCLOCKS 227u
 
 uint16_t custom_read_beam(uint16_t reg)
@@ -53,7 +55,7 @@ uint16_t custom_read_beam(uint16_t reg)
     uint32_t line = pos / BEAM_HCLOCKS, hpos = pos % BEAM_HCLOCKS;
 
     if (reg == CUSTOM_REG_VPOSR)
-        return (uint16_t)(0x8000u | 0x2000u | ((line >> 8) & 1u));
+        return (uint16_t)(0x8000u | (g_ntsc ? 0x3300u : 0x2300u) | ((line >> 8) & 1u));
     return (uint16_t)(((line & 0xffu) << 8) | hpos);
 }
 

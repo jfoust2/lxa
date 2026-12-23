@@ -314,6 +314,13 @@ if(BUILD_GTESTS AND GTEST_FOUND)
         add_gtest_driver(rtg_gtest)
     endif()
 
+    # the NTSC machine (lxa --ntsc)
+    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/ntsc_gtest.cpp)
+        add_gtest_driver(ntsc_gtest)
+        target_compile_definitions(ntsc_gtest PRIVATE
+            LXA_PROBE_REF_DIR="${CMAKE_SOURCE_DIR}/tests/probes")
+    endif()
+
     # RGBBoxes test
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/rgbboxes_gtest.cpp)
         add_gtest_driver(rgbboxes_gtest)

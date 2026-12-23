@@ -440,7 +440,8 @@ static struct Library * __g_lxa_timer_InitDev  ( register struct Library    *dev
     DPRINTF (LOG_DEBUG, "_timer: InitDev() called\n");
     
     timerbase->tb_SegList = seglist;
-    timerbase->tb_EClock = 709379;  /* PAL E-Clock frequency */
+    /* the E clock: 709379 Hz on the PAL machine, 715909 Hz on the NTSC one */
+    timerbase->tb_EClock = emucall0(EMU_CALL_VIDEO_NTSC) ? 715909 : 709379;
     
     /* Initialize the timer request list */
     timerbase->tb_TimerList.mlh_Head = (struct MinNode *)&timerbase->tb_TimerList.mlh_Tail;

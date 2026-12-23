@@ -1061,6 +1061,26 @@ static BOOL graphics_display_id_is_known(ULONG display_id)
 }
 
 /*
+ * The machine's video standard (PAL by default, NTSC with lxa --ntsc; set
+ * from GfxBase->DisplayFlags at coldstart).  The native monitor is
+ * pal.monitor or ntsc.monitor; the default monitor's modes are its modes,
+ * and the other standard's modes exist without a monitor (AmigaOS 3.1 on a
+ * PAL and on an NTSC A4000, probe intuition/wbvideo).
+ */
+static BOOL g_gfx_ntsc;
+#define GFX_NATIVE_MONITOR_ID   (g_gfx_ntsc ? NTSC_MONITOR_ID : PAL_MONITOR_ID)
+#define GFX_FOREIGN_MONITOR_ID  (g_gfx_ntsc ? PAL_MONITOR_ID : NTSC_MONITOR_ID)
+
+/* a mode with NTSC timing: of ntsc.monitor, or of the default monitor on
+ * the NTSC machine */
+static BOOL graphics_id_is_ntsc(ULONG display_id)
+{
+    ULONG mon = display_id & MONITOR_ID_MASK;
+
+    return mon == NTSC_MONITOR_ID || (mon == DEFAULT_MONITOR_ID && g_gfx_ntsc);
+}
+
+/*
  * Which display IDs exist on the emulated machine (AmigaOS 3.1, PAL, no
  * DEVS:Monitors - reference-verified by tests/probes/intuition/screenmodes):
  * the display database knows the default, PAL and NTSC monitors; IDs of
@@ -1084,7 +1104,8 @@ ULONG graphics_display_id_not_available(ULONG display_id)
 {
     if (!graphics_is_native_monitor(display_id))
         return graphics_rtg_avail(display_id);
-    if ((display_id & MONITOR_ID_MASK) == NTSC_MONITOR_ID)
+    /* the other video standard's monitor is not installed */
+    if ((display_id & MONITOR_ID_MASK) == GFX_FOREIGN_MONITOR_ID)
         return DI_AVAIL_NOMONITOR;
     return 0;
 }
@@ -1104,13 +1125,13 @@ static ULONG graphics_virtualize_display_id(ULONG display_id)
     /* Keep HAM/LACE/EHB bits for property reporting, but treat all
      * SUPER_KEY modes the same as HIRES for geometry purposes. */
     if (display_id == INVALID_ID)
-        return PAL_MONITOR_ID | HIRES_KEY;
+        return GFX_NATIVE_MONITOR_ID | HIRES_KEY;
 
     /* If it has HIRES (bit 15) or SUPER (HIRES | bit 5), use HIRES geometry */
     if (display_id & HIRES)
-        return PAL_MONITOR_ID | HIRES_KEY;
+        return GFX_NATIVE_MONITOR_ID | HIRES_KEY;
 
-    return PAL_MONITOR_ID | LORES_KEY;
+    return GFX_NATIVE_MONITOR_ID | LORES_KEY;
 }
 
 static UWORD graphics_display_nominal_width(ULONG display_id)
@@ -1130,7 +1151,7 @@ static WORD graphics_display_xscale(ULONG display_id)
 
 static UWORD graphics_display_nominal_height(ULONG display_id)
 {
-    UWORD height = ((display_id & MONITOR_ID_MASK) == NTSC_MONITOR_ID) ? 200 : 256;
+    UWORD height = graphics_id_is_ntsc(display_id) ? 200 : 256;
 
     if (display_id & LACE)
         height *= 2;
@@ -1155,7 +1176,7 @@ static struct GfxOscanPrefs *g_oscan_prefs;     /* AllocMem'd on first use */
 
 static int graphics_oscan_slot(ULONG display_id)
 {
-    return ((display_id & MONITOR_ID_MASK) == NTSC_MONITOR_ID) ? 1 : 0;
+    return graphics_id_is_ntsc(display_id) ? 1 : 0;
 }
 
 /* one coordinate between mode pixels and hires non-interlaced pixels */
@@ -1202,7 +1223,7 @@ static UWORD graphics_display_total_rows(ULONG display_id)
     if ((display_id & MONITOR_ID_MASK) == NTSC_MONITOR_ID)
         return 262;
 
-    return 262;
+    return g_gfx_ntsc ? 262 : 312;
 }
 
 static ULONG graphics_copy_query(void *dest, ULONG dest_size, const void *src, ULONG src_size)
@@ -6537,7 +6558,7 @@ static LONG _graphics_VBeamPos ( register struct GfxBase * GfxBase __asm("a6"))
     static LONG beam_pos = 0;
     
     /* Simulate a PAL display: 312 lines total */
-    beam_pos = (beam_pos + 1) % 312;
+    beam_pos = (beam_pos + 1) % (g_gfx_ntsc ? 262 : 312);
     
     DPRINTF (LOG_DEBUG, "_graphics: VBeamPos() returning %ld\n", beam_pos);
     return beam_pos;
@@ -9540,6 +9561,7 @@ static BOOL _graphics_VideoControl ( register struct GfxBase * GfxBase __asm("a6
  * that applications never call.
  */
 static const char _g_pal_monitor_name[]     = PAL_MONITOR_NAME;
+static const char _g_ntsc_monitor_name[]    = NTSC_MONITOR_NAME;
 
 static void _init_monitor_spec(struct MonitorSpec *ms, const char *name,
                                UWORD flags, UWORD totalRows, UWORD beamCon0)
@@ -9588,10 +9610,22 @@ void graphics_init_monitor_list(struct GfxBase *gfxBase)
         return;
     }
 
-    _init_monitor_spec(ms_pal, _g_pal_monitor_name,
-                       MSF_REQUEST_PAL,
-                       STANDARD_PAL_ROWS,
-                       STANDARD_PAL_BEAMCON);
+    g_gfx_ntsc = (gfxBase->DisplayFlags & NTSC) != 0;
+    if (g_gfx_ntsc)
+        _init_monitor_spec(ms_pal, _g_ntsc_monitor_name,
+                           MSF_REQUEST_NTSC,
+                           STANDARD_NTSC_ROWS,
+                           STANDARD_NTSC_BEAMCON);
+    else
+        _init_monitor_spec(ms_pal, _g_pal_monitor_name,
+                           MSF_REQUEST_PAL,
+                           STANDARD_PAL_ROWS,
+                           STANDARD_PAL_BEAMCON);
+    /* the view origin's range in colour clocks and lines */
+    ms_pal->ms_LegalView.MinX = 93;
+    ms_pal->ms_LegalView.MinY = g_gfx_ntsc ? 21 : 29;
+    ms_pal->ms_LegalView.MaxX = 135;
+    ms_pal->ms_LegalView.MaxY = g_gfx_ntsc ? 62 : 56;
     AddTail(&gfxBase->MonitorList, (struct Node *)ms_pal);
 
     gfxBase->natural_monitor = (struct MonitorSpec *)ms_pal;
@@ -9767,12 +9801,23 @@ static ULONG _graphics_NextDisplayInfo ( register struct GfxBase * GfxBase __asm
     if (!graphics_is_native_monitor(displayID))
         return graphics_rtg_call(RTG_OP_NEXT_ID, displayID, 0, 0, 0);
 
+    /* on the NTSC machine the native monitor's modes are 0x1xxxx */
+    if (g_gfx_ntsc && (displayID & MONITOR_ID_MASK) == NTSC_MONITOR_ID)
+        displayID ^= NTSC_MONITOR_ID ^ PAL_MONITOR_ID;
+    else if (g_gfx_ntsc && (displayID & MONITOR_ID_MASK) == PAL_MONITOR_ID)
+        return INVALID_ID;
     for (i = 0; i < (sizeof(g_next_display_ids) / sizeof(g_next_display_ids[0])); i++)
     {
         if (g_next_display_ids[i] == displayID)
         {
             if (i + 1 < (sizeof(g_next_display_ids) / sizeof(g_next_display_ids[0])))
-                return g_next_display_ids[i + 1];
+            {
+                ULONG next = g_next_display_ids[i + 1];
+
+                if (g_gfx_ntsc && (next & MONITOR_ID_MASK) == PAL_MONITOR_ID)
+                    next ^= NTSC_MONITOR_ID ^ PAL_MONITOR_ID;
+                return next;
+            }
             return graphics_rtg_call(RTG_OP_NEXT_ID, INVALID_ID, 0, 0, 0);
         }
     }
@@ -9907,7 +9952,7 @@ static ULONG _graphics_GetDisplayInfoData ( register struct GfxBase * GfxBase __
      * emulates a PAL machine (AmigaOS 3.1 reports e.g. PAL|LORES for
      * LORES_KEY, verified on the reference machine). */
     if ((actualDisplayID & MONITOR_ID_MASK) == DEFAULT_MONITOR_ID)
-        actualDisplayID |= PAL_MONITOR_ID;
+        actualDisplayID |= GFX_NATIVE_MONITOR_ID;
 
     lxa_memset(buf, 0, size);
     width = graphics_display_nominal_width(actualDisplayID);
@@ -10041,7 +10086,8 @@ static ULONG _graphics_GetDisplayInfoData ( register struct GfxBase * GfxBase __
             mon.Header.DisplayID = actualDisplayID;
             mon.Header.SkipID = TAG_SKIP;
             mon.Header.Length = graphics_query_header_length(sizeof(mon));
-            mon.Mspc = is_ntsc ? NULL : (struct MonitorSpec *)GfxBase->natural_monitor;
+            mon.Mspc = ((actualDisplayID & MONITOR_ID_MASK) == GFX_FOREIGN_MONITOR_ID)
+                     ? NULL : (struct MonitorSpec *)GfxBase->natural_monitor;
             /* The monitor's view, the same for every mode of a monitor
              * (AmigaOS 3.1 on the reference, probes graphics/mntrdb and
              * exec/machine): view origin 129,44 in colour clocks/lines,
@@ -11246,7 +11292,7 @@ static ULONG _graphics_CoerceMode ( register struct GfxBase * GfxBase __asm("a6"
 
     base_monitor = monitorid & MONITOR_ID_MASK;
     if (base_monitor == 0)
-        base_monitor = PAL_MONITOR_ID;
+        base_monitor = GFX_NATIVE_MONITOR_ID;
 
     mode = (vp->Modes & HIRES) ? HIRES_KEY : LORES_KEY;
     return base_monitor | mode;
@@ -12303,7 +12349,7 @@ static ULONG _graphics_BestModeIDA ( register struct GfxBase * GfxBase __asm("a6
     else if (sourceID != INVALID_ID && (sourceID & MONITOR_ID_MASK) != 0)
         chosenMonitor = sourceID & MONITOR_ID_MASK;
     else
-        chosenMonitor = PAL_MONITOR_ID;   /* Default to PAL */
+        chosenMonitor = GFX_NATIVE_MONITOR_ID;   /* the machine's own monitor */
 
     ULONG candidate = chosenMonitor | baseKey;
 
@@ -12387,7 +12433,7 @@ static ULONG _graphics_BestModeIDA ( register struct GfxBase * GfxBase __asm("a6
         /* Strip exotic bits and try again */
         candidate = chosenMonitor | baseKey;
         if (!graphics_display_id_is_known(candidate))
-            candidate = PAL_MONITOR_ID | HIRES_KEY;  /* guaranteed fallback */
+            candidate = GFX_NATIVE_MONITOR_ID | HIRES_KEY;  /* guaranteed fallback */
     }
 
     DPRINTF(LOG_DEBUG, "_graphics: BestModeIDA() -> 0x%08lx (desiredWidth=%lu mustHave=0x%08lx mustNotHave=0x%08lx)\n",

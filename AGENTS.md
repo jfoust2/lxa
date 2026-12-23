@@ -601,3 +601,11 @@ The built-in library stays private to lxa's ROM and `OpenLibrary()` loads `LIBS:
 - Do not use A4 as a scratch register in ROM inline asm; explicit `__asm("a4")` parameters (icon/workbench tag lists) remain fine.
 - The flag cost about 5 KB of ROM (505,212 -> 510,312 of 524,288 bytes).
 - **Exception reports print all registers** (`*** EXCEPTION CAUGHT: d0=... / a0=...`): exceptions.s saves only D0/D1, the rest are the faulting task's. Follow A4/A5 and the stacked return addresses back to the hunk that holds the bad value (walk the seglist from the program's first hunk to map addresses).
+
+### 6.35 PAL and NTSC Machines (2026-12-23)
+
+- **PAL is the default; `lxa --ntsc`, `LXA_NTSC=1` (liblxa, pylxa, GTest drivers: read at `lxa_init`) select the NTSC machine**: 60 Hz VBlank and power supply, E clock 715909 Hz, `DisplayFlags = NTSC`, 640x200 Workbench, `ntsc.monitor` as default and natural monitor, default-monitor modes with NTSC timing, PAL-monitor modes `DI_AVAIL_NOMONITOR` (on PAL it is the other way round), Alice ID `$33` in VPOSR. The ROM asks the host once with `EMU_CALL_VIDEO_NTSC`.
+- **Oracle**: probe `intuition/wbvideo`; `wbvideo.ref.out` is the PAL A4000, `wbvideo.ntsc.ref.out` the NTSC A4000 (`ntsc_gtest`). Never write `PAL_MONITOR_ID`, 256, 312 or 50 as "the machine's" value in ROM code: use `GFX_NATIVE_MONITOR_ID` / `graphics_id_is_ntsc()` (`lxa_graphics.c`), `GfxBase->NormalDisplayRows`, `SysBase->VBlankFrequency`.
+- **DOS ticks stay 1/50 s on both** (`Delay(100)` is two seconds, `DateStamp` ticks 50 a second).
+- **One virtual-clock frame is cpu_hz/60 cycles on NTSC** (416666 at 25 MHz). Host loops that assume 500000 cycles a frame double the VBlank rate there (`lxa_run_until_exit()` had one).
+- Programs that refuse the wrong standard: Imagine 2.0 NTSC ("You have an incorrect NTSC/PAL version of Imagine"). lxa-play: `"video": "ntsc"` in `app.json`, or `python app.py <name> ntsc`.
