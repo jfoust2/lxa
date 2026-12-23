@@ -11471,6 +11471,10 @@ static void _render_sys_gadget(struct Window *window, struct Gadget *gad)
 
 #define LXA_FRAME_NO_GADGETS      0
 #define LXA_FRAME_BORDER_GADGETS  1
+/* only the title bar, with the system gadgets: SetWindowTitles() leaves the
+ * other three borders and what lies in them alone (probe
+ * intuition/titleborder; Scribble!'s scroll bars) */
+#define LXA_FRAME_TITLE_BAR       3
 #define LXA_FRAME_ALL_GADGETS     2
 static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets);
 static void _render_window_user_gadgets_ex(struct Window *window, BOOL border_only);
@@ -11565,20 +11569,26 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
         SetAPen(rp, fill);
         if (bt > 2)
             RectFill(rp, title_left, 1, title_right, bt - 2);
-        if (bl > 2)
-            RectFill(rp, 1, 1, bl - 2, H - 2);
-        if (br > 2 && (bt > 0 ? bt - 1 : 1) <= H - 2)
-            RectFill(rp, W - br + 1, bt > 0 ? bt - 1 : 1, W - 2, H - 2);
-        if (bb > 2)
-            RectFill(rp, 1, H - bb + 1, W - 2, H - 2);
+        if (user_gadgets != LXA_FRAME_TITLE_BAR)
+        {
+            if (bl > 2)
+                RectFill(rp, 1, 1, bl - 2, H - 2);
+            if (br > 2 && (bt > 0 ? bt - 1 : 1) <= H - 2)
+                RectFill(rp, W - br + 1, bt > 0 ? bt - 1 : 1, W - 2, H - 2);
+            if (bb > 2)
+                RectFill(rp, 1, H - bb + 1, W - 2, H - 2);
+        }
 
         /* outer edge: shine top/left, shadow right/bottom */
         SetAPen(rp, pens[SHINEPEN]);
         RectFill(rp, 0, 0, W - 1, 0);
-        RectFill(rp, 0, 0, 0, H - 1);
-        SetAPen(rp, pens[SHADOWPEN]);
-        RectFill(rp, W - 1, 1, W - 1, H - 1);
-        RectFill(rp, 1, H - 1, W - 1, H - 1);
+        if (user_gadgets != LXA_FRAME_TITLE_BAR)
+        {
+            RectFill(rp, 0, 0, 0, H - 1);
+            SetAPen(rp, pens[SHADOWPEN]);
+            RectFill(rp, W - 1, 1, W - 1, H - 1);
+            RectFill(rp, 1, H - 1, W - 1, H - 1);
+        }
 
         /* inner edge around the contents: shadow top/left, shine right/bottom;
          * none when the window is too low to have contents (DiskMaster's
@@ -11587,10 +11597,13 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
         {
             SetAPen(rp, pens[SHADOWPEN]);
             RectFill(rp, bl - 1, bt - 1, W - br, bt - 1);
-            RectFill(rp, bl - 1, bt - 1, bl - 1, H - bb);
-            SetAPen(rp, pens[SHINEPEN]);
-            RectFill(rp, W - br, bt, W - br, H - bb);
-            RectFill(rp, bl, H - bb, W - br, H - bb);
+            if (user_gadgets != LXA_FRAME_TITLE_BAR)
+            {
+                RectFill(rp, bl - 1, bt - 1, bl - 1, H - bb);
+                SetAPen(rp, pens[SHINEPEN]);
+                RectFill(rp, W - br, bt, W - br, H - bb);
+                RectFill(rp, bl, H - bb, W - br, H - bb);
+            }
         }
 
         /* separator left of the right title bar gadgets */
@@ -11645,12 +11658,17 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
      * when the program put it in front (Sculpt-Animate 4D's two arrows).
      * A frame redraw (activation) takes only the gadgets in the border,
      * also those Intuition found there itself (GACT_BORDERSNIFF). */
-    if (user_gadgets == LXA_FRAME_NO_GADGETS)
+    if (user_gadgets == LXA_FRAME_NO_GADGETS || user_gadgets == LXA_FRAME_TITLE_BAR)
     {
         for (gad = window->FirstGadget; gad; gad = gad->NextGadget)
         {
-            if (_is_sys_gadget(gad) && gad->GadgetRender)
-                _render_sys_gadget(window, gad);
+            if (!_is_sys_gadget(gad) || !gad->GadgetRender)
+                continue;
+            /* a title bar redraw leaves the size gadget alone */
+            if (user_gadgets == LXA_FRAME_TITLE_BAR &&
+                (gad->GadgetType & GTYP_SYSTYPEMASK) == GTYP_SIZING)
+                continue;
+            _render_sys_gadget(window, gad);
         }
     }
     else
@@ -12933,8 +12951,9 @@ VOID _intuition_SetWindowTitles ( register struct IntuitionBase * IntuitionBase 
         /* AmigaOS 3.1 redraws the application's GACT_TOPBORDER gadgets on
          * the new title bar (probe intuition/titlegad: Photon Paint's tool
          * box keeps a label and two arrows there) and no other gadget, not
-         * even one in another border (tests/probes/intuition/gadinfo) */
-        _render_window_frame_ex(window, LXA_FRAME_NO_GADGETS);
+         * even one in another border (tests/probes/intuition/gadinfo).
+         * Only the title bar is repainted (probe intuition/titleborder). */
+        _render_window_frame_ex(window, window->BorderTop > 0 ? LXA_FRAME_TITLE_BAR : LXA_FRAME_NO_GADGETS);
         {
             struct Gadget *tg;
             WORD n = 0, i, k;

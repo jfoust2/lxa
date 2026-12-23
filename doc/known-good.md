@@ -100,6 +100,23 @@ that stopped it.
 | Art Department Professional | not comparable | Opens its panel on lxa; the reference stops at "Couldn't open req.library" (lxa ships req.library, the reference has none). ADPro 2.5.1 is level B. |
 | MorphPlus | not comparable | as ADPro; needs `adpro.library` from the ADPro drawer. |
 | Aegis Draw Plus | not comparable | Opens its drawing window on lxa; did not start on the reference within the capture time (not investigated). |
+| DynaCADD 2.00.01 (Ditek, 68000 and 68030 builds) | same | Screen, window and gadget dump identical to 3.1. On lxa the opening requester, the "No Part currently active" alert and "Activate Part" were clicked through. Needs `PROGDIR:` to follow the program's own drawer (probe `dos/progdir`). |
+| DigiPaint 3 (NewTek) | same | Dump identical to 3.1. |
+| Turbo Silver (Impulse) | same | Dump identical to 3.1. |
+| Directory Master 1.0a | same | Differs only in the free-memory figure it prints. |
+| Sculpt-Animate 4D 2.09c (68020 build) | same | Stops at its manual-word copy protection requester on both; the title bar arrows match after the fix of probe `intuition/titleover`. The requester window is 300 wide on 3.1 and 348 on lxa (not investigated). |
+| Publisher 1000 | same | By eye. SuperBitMap reads outside the window differ (roadmap). |
+| Scribble! 1.0 | same after fix | Scroll bars in the window border survive the title change after the fix of probe `intuition/titleborder`; one frame row differs (roadmap). |
+| Analyze! | same | Its "Enter memory to partition (K)" requester. |
+| PageSetter 1.0 (Gold Disk) | same | Own screen with tool box. |
+| Animation: Apprentice (director) | same | |
+| Imagine (NTSC disks) | same | Both stop with "You have an incorrect NTSC/PAL version of Imagine": both machines are PAL. |
+| PageStream 2.2 | same | Both ask for volume `Drivers:` when only the program disk is mounted. With the Drivers and Fonts disks mounted it starts on lxa and reports the optional third-party `hotlinks.library` missing. |
+| ProWrite 1.0 | not comparable | Opens its document window on lxa. The reference asks for volume `PRINTERS:` first: lxa has the `PRINTERS:` assign of the Workbench 3.1 startup-sequence, the reference boot does not. ProWrite 3.3 is level B. |
+| InstantSlideShow 1.07 | differs slightly | Same screen and gadgets; the two list scroll bars have a frame one pixel thicker on lxa (roadmap). |
+| ExpressCopy restore 1.17 | same layout | The drive list has a different length (lxa mounts more volumes). |
+| 3-D Professional 1.50 | same | "Not enough memory for GS" on both in the 2 MB + 8 MB (lxa classic) and 2 MB + 4 MB (reference) machines: it wants about 9.3 MB. Opens its editor on lxa's default 26 MB machine (not comparable). |
+| Cinema 4D 2.1 (German, 68020 build) | not compared | Opens its editor windows on lxa; its own optional `cinemaausgabe.library` (graphics board output) is reported missing. No usable 3.1 capture yet. |
 
 ## Public domain: AMICUS and Fred Fish disks
 
