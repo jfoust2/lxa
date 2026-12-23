@@ -1,0 +1,7 @@
+Open() returned without a requester = FALSE
+requester title = "System Request"
+gadget 1: Retry
+gadget 0: Cancel
+Open() returned after Cancel = TRUE
+Open() succeeded = FALSE
+IoErr() = 218

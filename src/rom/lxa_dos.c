@@ -3168,6 +3168,28 @@ BPTR _dos_Lock ( register struct DosLibrary * __libBase __asm("a6"),
  * probe dos/volreq; Fred Fish hack locks "hack_game:").  lxa's own code
  * calls _dos_Lock() and never asks.
  */
+/* After a failed Lock()/Open() of `name` by a program: TRUE when the user
+ * chose Retry in the "No disk present" / "Please insert volume" requester
+ * (none when pr_WindowPtr is -1: ErrorReport() then answers Cancel). */
+static BOOL lxa_dos_retry_volume(struct DosLibrary *DOSBase, CONST_STRPTR name)
+{
+    const char *c;
+
+    if (!name)
+        return FALSE;
+    if (IoErr() == ERROR_NO_DISK && lxa_dos_df_unit(name) >= 0)
+        /* "No disk present in device DF0:" */
+        return _dos_ErrorReport(DOSBase, ERROR_NO_DISK, REPORT_TASK, 0,
+                                lxa_dos_df_port(lxa_dos_df_unit(name))) == DOSFALSE;
+    if (IoErr() != ERROR_DEVICE_NOT_MOUNTED)
+        return FALSE;
+    for (c = (const char *)name; *c && *c != ':'; c++)
+        ;
+    if (*c != ':' || c == (const char *)name)
+        return FALSE;
+    return _dos_ErrorReport(DOSBase, ERROR_DEVICE_NOT_MOUNTED, REPORT_INSERT, (ULONG)name, NULL) == DOSFALSE;
+}
+
 BPTR _dos_LockLVO ( register struct DosLibrary * __libBase __asm("a6"),
                                                         register CONST_STRPTR ___name  __asm("d1"),
                                                         register LONG ___type  __asm("d2"))
@@ -3177,24 +3199,26 @@ BPTR _dos_LockLVO ( register struct DosLibrary * __libBase __asm("a6"),
     for (;;)
     {
         BPTR l = _dos_Lock(__libBase, ___name, ___type);
-        const char *c;
 
-        if (!l && IoErr() == ERROR_NO_DISK && lxa_dos_df_unit(___name) >= 0)
-        {
-            /* "No disk present in device DF0:" */
-            if (_dos_ErrorReport(DOSBase, ERROR_NO_DISK, REPORT_TASK, 0,
-                                 lxa_dos_df_port(lxa_dos_df_unit(___name))) != DOSFALSE)
-                return 0;
-            continue;
-        }
-        if (l || IoErr() != ERROR_DEVICE_NOT_MOUNTED || !___name)
+        if (l || !lxa_dos_retry_volume(DOSBase, ___name))
             return l;
-        for (c = (const char *)___name; *c && *c != ':'; c++)
-            ;
-        if (*c != ':' || c == (const char *)___name)
-            return l;
-        if (_dos_ErrorReport(DOSBase, ERROR_DEVICE_NOT_MOUNTED, REPORT_INSERT, (ULONG)___name, NULL) != DOSFALSE)
-            return 0;
+    }
+}
+
+/* Open() as programs call it: the same requesters as Lock() (AmigaOS 3.1,
+ * probe dos/volreqopen; Fish SoftSpan opens "bbs_data:general") */
+BPTR _dos_OpenLVO ( register struct DosLibrary * __libBase __asm("a6"),
+                                                        register CONST_STRPTR ___name  __asm("d1"),
+                                                        register LONG ___mode  __asm("d2"))
+{
+    struct DosLibrary *DOSBase = __libBase;
+
+    for (;;)
+    {
+        BPTR fh = _dos_Open(__libBase, ___name, ___mode);
+
+        if (fh || !lxa_dos_retry_volume(DOSBase, ___name))
+            return fh;
     }
 }
 
@@ -6478,7 +6502,7 @@ LONG _dos_ErrorReport ( register struct DosLibrary * __dos_a6 __asm("a6"),
     struct Process *me;
     struct Window *ref_window = NULL;
     struct IntuitionBase *IntuitionBase;
-    struct IntuiText body_text;
+    struct IntuiText body_text, extra_text[3];
     struct IntuiText retry_text;
     struct IntuiText cancel_text;
     STRPTR body_buf;
@@ -6603,7 +6627,8 @@ LONG _dos_ErrorReport ( register struct DosLibrary * __dos_a6 __asm("a6"),
             {
                 if (have_volume)
                 {
-                    body_format = (CONST_STRPTR)"Please insert volume %s.";
+                    /* AmigaOS 3.1 (Fish SoftSpan, hack) */
+                    body_format = (CONST_STRPTR)"Please insert volume\n%s\nin any drive";
                     fmt_args[0] = volume;
                 }
                 else
@@ -6685,6 +6710,28 @@ LONG _dos_ErrorReport ( register struct DosLibrary * __dos_a6 __asm("a6"),
     body_text.ITextFont = NULL;
     body_text.IText = (UBYTE *)body_buf;
     body_text.NextText = NULL;
+
+    /* one IntuiText per line, 9 pixels apart (AmigaOS 3.1: "Please
+     * insert volume" / name / "in any drive") */
+    {
+        struct IntuiText *prev = &body_text;
+        char *c;
+        int n = 0;
+
+        for (c = (char *)body_buf; *c && n < 3; c++)
+        {
+            if (*c != '\n')
+                continue;
+            *c = 0;
+            extra_text[n] = body_text;
+            extra_text[n].TopEdge = body_text.TopEdge + 9 * (n + 1);
+            extra_text[n].IText = (UBYTE *)(c + 1);
+            extra_text[n].NextText = NULL;
+            prev->NextText = &extra_text[n];
+            prev = &extra_text[n];
+            n++;
+        }
+    }
 
     retry_text.FrontPen = 1;
     retry_text.BackPen = 0;
@@ -12510,7 +12557,7 @@ void lxa_dos_io_settle(void)
         "not.l d1\n\t"                                          \
         "tst.l d0\n\t"           /* flags from the result */    \
         "rts\n");
-DOS_IO_RESULT_IN_D1(_dos_Open)
+DOS_IO_RESULT_IN_D1(_dos_OpenLVO)
 DOS_IO_RESULT_IN_D1(_dos_Read)
 DOS_IO_RESULT_IN_D1(_dos_Write)
 DOS_RESULT_IN_D1(_dos_Input)
@@ -12537,7 +12584,7 @@ APTR __g_lxa_dos_FuncTab [] =
     __g_lxa_dos_CloseLib,
     __g_lxa_dos_ExpungeLib,
     __g_lxa_dos_ExtFuncLib,
-    _dos_Open_D1, // offset = -30
+    _dos_OpenLVO_D1, // offset = -30
     _dos_Close_IO, // offset = -36
     _dos_Read_D1, // offset = -42
     _dos_Write_D1, // offset = -48

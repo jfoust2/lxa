@@ -953,6 +953,12 @@ void vfs_setup_default_assigns(void)
         {"ENV",  "Prefs/Env-Archive"},  /* Environment variables */
         {"ENVARC", "Prefs/Env-Archive"}, /* Environment archive */
         {"FONTS", "Fonts"},  /* Fonts */
+        /* the rest of Workbench 3.1's Startup-Sequence assigns: without
+         * LOCALE: every OpenCatalog() asks for the volume */
+        {"LOCALE", "Locale"},
+        {"HELP", "Locale/Help"},
+        {"KEYMAPS", "Devs/Keymaps"},
+        {"PRINTERS", "Devs/Printers"},
         {NULL, NULL}
     };
     
