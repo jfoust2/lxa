@@ -13921,36 +13921,43 @@ static void _complement_gadget_area(struct Window *window, struct Requester *req
     SetDrMd(rp, JAM2);  /* Restore normal draw mode */
 }
 
-/* Draw Intuition-style disabled ghosting over an already-rendered gadget.
- * Pattern matches the classic 0x5555/0xAAAA checker mask. */
-static void _render_gadget_disabled_overlay(struct RastPort *rp,
+/* Ghosting of a disabled gadget (not GadTools': those draw their own): 3.1
+ * overlays the select box with one dot every four pixels in the window's
+ * BlockPen, rows offset by two, relative to the window: 0x1111 on odd and
+ * 0x4444 on even window rows (probe intuition/ghostgad; 3-D Professional
+ * 1.50 keeps disabled prop gadgets around its drawing area). */
+static void _render_gadget_disabled_overlay(struct Window *window,
+                                            struct RastPort *rp,
                                             LONG left,
                                             LONG top,
                                             LONG width,
                                             LONG height)
 {
-    WORD x0, y0, x1, y1, x, y;
-
     if (!rp || width <= 0 || height <= 0)
         return;
-
-    x0 = (WORD)left;
-    y0 = (WORD)top;
-    x1 = (WORD)(left + width - 1);
-    y1 = (WORD)(top + height - 1);
-
-    SetDrMd(rp, JAM1);
-    SetAPen(rp, 1);
-
-    /* Classic ghosting checker: draw pen 1 on every other pixel. */
-    for (y = y0; y <= y1; y++)
     {
-        WORD parity = (WORD)(y & 1);
-        for (x = (WORD)(x0 + parity); x <= x1; x += 2)
-            WritePixel(rp, x, y);
-    }
+        /* area patterns are aligned to the bitmap horizontally: turn the
+         * pattern by the layer's left edge to make it window-relative */
+        WORD shift = rp->Layer ? (WORD)(rp->Layer->bounds.MinX & 3) : 0;
+        UWORD pat[1];
+        UWORD *oldpat = rp->AreaPtrn;
+        BYTE oldsz = rp->AreaPtSz;
+        UBYTE oldpen = rp->FgPen, olddm = rp->DrawMode;
+        WORD y;
 
-    SetDrMd(rp, JAM2);
+        SetAPen(rp, window ? window->BlockPen : 1);
+        SetDrMd(rp, JAM1);
+        for (y = (WORD)top; y < (WORD)(top + height); y++)
+        {
+            UWORD base = (y & 1) ? 0x1111 : 0x4444;
+            pat[0] = (UWORD)((base >> shift) | (base << (16 - shift)));
+            SetAfPt(rp, pat, 0);
+            RectFill(rp, (WORD)left, y, (WORD)(left + width - 1), y);
+        }
+        SetAfPt(rp, oldpat, oldsz);
+        SetAPen(rp, oldpen);
+        SetDrMd(rp, olddm);
+    }
 }
 
 /* Helper to render a single gadget */
@@ -14039,7 +14046,7 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
             if (gad->Flags & GFLG_DISABLED)
             {
                 _calculate_gadget_box(window, req, gad, &left, &top, &width, &height);
-                _render_gadget_disabled_overlay(brp, left, top, width, height);
+                _render_gadget_disabled_overlay(window, brp, left, top, width, height);
             }
 
             if (gi.gi_DrInfo)
@@ -14592,7 +14599,7 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
 
     if (gad->Flags & GFLG_DISABLED)
     {
-        _render_gadget_disabled_overlay(rp, left, top, width, height);
+        _render_gadget_disabled_overlay(window, rp, left, top, width, height);
     }
     
 }

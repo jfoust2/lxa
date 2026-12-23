@@ -1,0 +1,7 @@
+-- PROGDIR: with pr_HomeDir on RAM:progdir_probe
+PROGDIR:: Ram Disk:progdir_probe
+PROGDIR:Config: Ram Disk:progdir_probe/Config
+PROGDIR:Config/file: Ram Disk:progdir_probe/Config/file
+progdir:config/FILE: Ram Disk:progdir_probe/Config/file
+PROGDIR:missing: NULL, IoErr 205
+Open PROGDIR:Config/file: ok

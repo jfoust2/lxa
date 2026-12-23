@@ -796,6 +796,33 @@ static const char *resolve_amiga_path(const char *name, char *resolved)
         return resolved;
     }
 
+    /* "PROGDIR:" is the directory of the program this process runs: for a
+     * command started from a shell it is the pr_HomeDir the shell set, not
+     * the directory of the program lxa itself was started with (DynaCADD
+     * 2.00 run from a script looked for its Config drawer in SYS:C). */
+    if ((name[0] | 0x20) == 'p' && (name[1] | 0x20) == 'r' && (name[2] | 0x20) == 'o' &&
+        (name[3] | 0x20) == 'g' && (name[4] | 0x20) == 'd' && (name[5] | 0x20) == 'i' &&
+        (name[6] | 0x20) == 'r' && name[7] == ':')
+    {
+        struct Process *me = U_getCurrentProcess();
+
+        if (me && me->pr_Task.tc_Node.ln_Type == NT_PROCESS && me->pr_HomeDir &&
+            NameFromLock(me->pr_HomeDir, (STRPTR)resolved, 256))
+        {
+            int i = 0, j;
+
+            while (resolved[i])
+                i++;
+            if (name[8] && i > 0 && resolved[i - 1] != ':' && i < 255)
+                resolved[i++] = '/';
+            for (j = 8; name[j] && i < 255; j++)
+                resolved[i++] = name[j];
+            resolved[i] = '\0';
+            return resolved;
+        }
+        return name;
+    }
+
     /* Check if this is an absolute path (contains ':') */
     const char *p = name;
     while (*p) {
@@ -6239,7 +6266,14 @@ LONG _dos_MakeLink ( register struct DosLibrary * __dos_a6 __asm("a6"),
             SetIoErr(ERROR_REQUIRED_ARG_MISSING);
             return DOSFALSE;
         }
-        dest_param = (ULONG)resolve_amiga_path((const char *)dest, dest_path);
+        /* a soft link keeps its target as text: "PROGDIR:x" stays that
+         * name (ReadLink returns it), it is not this process's directory */
+        const char *dt = (const char *)dest;
+        if (((dt[0] | 0x20) == 'p') && dt[1] && dt[2] && dt[3] && dt[4] &&
+            dt[5] && dt[6] && dt[7] == ':')
+            dest_param = (ULONG)dest;
+        else
+            dest_param = (ULONG)resolve_amiga_path((const char *)dest, dest_path);
     }
     else
     {
