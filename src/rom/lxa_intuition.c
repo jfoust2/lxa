@@ -68,6 +68,7 @@ extern BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
                                    register LONG gl __asm("d0"),
                                    register LONG gt __asm("d1"));
 extern VOID graphics_screen_sync_viewport_bitmap(struct Screen *screen);
+extern VOID graphics_viewport_push_colormap(struct GfxBase *GfxBase, struct ViewPort *vp);
 
 /*
  * Minimum usable screen/window height threshold.
@@ -13622,6 +13623,10 @@ LONG _intuition_MakeScreen ( register struct IntuitionBase * IntuitionBase __asm
      */
     
     graphics_screen_sync_viewport_bitmap(screen);
+    /* MakeScreen() is MakeVPort() on 3.1: the ViewPort's ColorMap is
+     * loaded (a program may have replaced it) */
+    if (screen)
+        graphics_viewport_push_colormap((struct GfxBase *)GfxBase, &screen->ViewPort);
 
     return 0;  /* Success */
 }

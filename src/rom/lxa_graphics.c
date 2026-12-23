@@ -1850,6 +1850,8 @@ static VOID graphics_viewport_set_bitmap(struct ViewPort *vp, struct BitMap *bm)
     vp->RasInfo->BitMap = bm;
 }
 
+VOID graphics_viewport_push_colormap(struct GfxBase *GfxBase, struct ViewPort *vp);
+
 static VOID graphics_viewport_push_color(struct ViewPort *vp,
                                          ULONG index,
                                          ULONG red8,
@@ -4456,7 +4458,7 @@ static ULONG _graphics_MakeVPort ( register struct GfxBase * GfxBase __asm("a6")
     graphics_free_placeholder_coplist(vp->DspIns);
     vp->DspIns = dsp_list;
 
-    graphics_viewport_attach_colormap(vp);
+    graphics_viewport_push_colormap(GfxBase, vp);
 
     return MVP_OK;
 }
@@ -10952,6 +10954,27 @@ static VOID _graphics_GetRGB32 ( register struct GfxBase * GfxBase __asm("a6"),
         table[i * 3 + 0] = r;
         table[i * 3 + 1] = g;
         table[i * 3 + 2] = b;
+    }
+}
+
+/* Load a ViewPort's ColorMap into the display, as building its copper list
+ * does on 3.1: programs replace vp->ColorMap (or write its ColorTable) and
+ * call MakeScreen()/MakeVPort() (Fish 163 Bankn's readme: GetColorMap(),
+ * four colours into ColorTable, Screen->ViewPort.ColorMap = cm,
+ * MakeScreen(), RethinkDisplay()) */
+VOID graphics_viewport_push_colormap(struct GfxBase *GfxBase, struct ViewPort *vp)
+{
+    struct ColorMap *cm;
+    ULONG rgb[3];
+    UWORD i;
+
+    if (!vp || !(cm = vp->ColorMap))
+        return;
+    graphics_viewport_attach_colormap(vp);
+    for (i = 0; i < cm->Count && i < 256; i++)
+    {
+        _graphics_GetRGB32(GfxBase, cm, i, 1, rgb);
+        graphics_viewport_push_color(vp, i, rgb[0] >> 24, rgb[1] >> 24, rgb[2] >> 24);
     }
 }
 
