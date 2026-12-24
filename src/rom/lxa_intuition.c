@@ -40,6 +40,7 @@
 
 #include "util.h"
 #include "lxa_images.h"
+#include "lxa_screenpriv.h"
 #include "lxa_iprefs.h"
 
 #include <graphics/displayinfo.h>
@@ -269,16 +270,6 @@ static BOOL g_screen_full_palette;  /* OpenScreenTagList(): SA_FullPalette */
 static BOOL g_window_default_pub;   /* next OpenWindow(): Type WBENCHSCREEN means the default public screen */
 static BOOL g_screen_interleaved;   /* OpenScreenTagList(): SA_Interleaved / SA_LikeWorkbench */
 
-/* Intuition's private part behind every Screen: the block that holds the
- * screen's planes (one chip-RAM block, freed by CloseScreen() whatever
- * ChangeScreenBuffer() put into BitMap.Planes[]). */
-struct LXAScreenPriv
-{
-    PLANEPTR planes;
-    ULONG    planes_size;
-};
-#define LXA_SCREEN_ALLOC_SIZE (sizeof(struct Screen) + sizeof(struct LXAScreenPriv))
-#define LXA_SCREEN_PRIV(s)    ((struct LXAScreenPriv *)((struct Screen *)(s) + 1))
 static BOOL g_sysreq_layout;        /* BuildSysRequest(): body extent below */
 static WORD g_sysreq_w, g_sysreq_h;
 static struct IntuiText *g_sysreq_body, *g_sysreq_pos, *g_sysreq_neg;
@@ -1062,7 +1053,7 @@ static VOID _intuition_init_iprefs(struct LXAIntuitionBase *base)
 /* one colour into a ColorMap and the host palette */
 static VOID _intuition_set_screen_color(struct Screen *screen, ULONG index, const ULONG *rgb)
 {
-    ULONG display_handle = (ULONG)screen->ExtData;
+    ULONG display_handle = LXA_SCREEN_DISPLAY(screen);
 
     if (!screen->ViewPort.ColorMap || index >= (ULONG)screen->ViewPort.ColorMap->Count)
         return;
@@ -1991,7 +1982,7 @@ struct ModelData {
 };
 
 /*
- * ZipWindow zoom data — stored via window->ExtData.
+ * ZipWindow zoom data — stored in LXA_WINDOW_ZOOM().
  * Holds the "alternate" position/size for ZipWindow toggling,
  * and a flag indicating which state the window is currently in.
  */
@@ -5567,13 +5558,13 @@ static void _intuition_host_show_front(struct IntuitionBase *IntuitionBase, BOOL
     ULONG count = 0, index = 0;
 
     if (IntuitionBase->FirstScreen)
-        emucall2(EMU_CALL_INT_FRONT_SCREEN, (ULONG)IntuitionBase->FirstScreen->ExtData, raise);
+        emucall2(EMU_CALL_INT_FRONT_SCREEN, LXA_SCREEN_DISPLAY(IntuitionBase->FirstScreen), raise);
     for (s = IntuitionBase->FirstScreen; s; s = s->NextScreen)
-        if (s->ExtData)
+        if (LXA_SCREEN_DISPLAY(s))
             count++;
     for (s = IntuitionBase->FirstScreen; s; s = s->NextScreen)
-        if (s->ExtData)
-            emucall3(EMU_CALL_INT_SCREEN_STACK, (count << 16) | index++, (ULONG)s->ExtData,
+        if (LXA_SCREEN_DISPLAY(s))
+            emucall3(EMU_CALL_INT_SCREEN_STACK, (count << 16) | index++, LXA_SCREEN_DISPLAY(s),
                      ((ULONG)(UWORD)s->TopEdge << 16) | (UWORD)s->LeftEdge);
 }
 
@@ -5621,7 +5612,7 @@ LONG _intuition_CloseScreen ( register struct IntuitionBase * IntuitionBase __as
     }
 
     /* Get the display handle */
-    display_handle = (ULONG)screen->ExtData;
+    display_handle = LXA_SCREEN_DISPLAY(screen);
 
     /* Close host display */
     if (display_handle)
@@ -5837,11 +5828,11 @@ VOID _intuition_CloseWindow ( register struct IntuitionBase * IntuitionBase __as
         }
     }
 
-    /* Free ZoomData if we allocated it (via WA_Zoom / ExtData) */
-    if (window->ExtData)
+    /* Free ZoomData if we allocated it (WA_Zoom) */
+    if (LXA_WINDOW_ZOOM(window))
     {
-        FreeMem(window->ExtData, sizeof(struct ZoomData));
-        window->ExtData = NULL;
+        FreeMem(LXA_WINDOW_ZOOM(window), sizeof(struct ZoomData));
+        LXA_WINDOW_ZOOM(window) = NULL;
     }
 
     /* If this was the active window, clear ActiveWindow; the screen bar
@@ -5861,7 +5852,7 @@ VOID _intuition_CloseWindow ( register struct IntuitionBase * IntuitionBase __as
     }
 
     /* Free the Window structure */
-    FreeMem(window, sizeof(struct Window));
+    FreeMem(window, LXA_WINDOW_ALLOC_SIZE);
 
     if (bar_screen)
         _render_screen_title_bar(bar_screen);
@@ -9345,7 +9336,7 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
 
             if (handle)
                 for (s = IntuitionBase->FirstScreen; s; s = s->NextScreen)
-                    if ((ULONG)s->ExtData == handle)
+                    if (LXA_SCREEN_DISPLAY(s) == handle)
                     {
                         screen = s;
                         break;
@@ -10753,8 +10744,7 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
         return NULL;
     }
 
-    /* Store display handle in ExtData (we'll use this to identify the screen) */
-    screen->ExtData = (UBYTE *)display_handle;
+    LXA_SCREEN_DISPLAY(screen) = display_handle;
 
     /* Initialize screen fields */
     screen->LeftEdge = newScreen->LeftEdge;
@@ -12040,7 +12030,7 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
              (ULONG)newWindow->Flags);
 
     /* Allocate Window structure */
-    window = (struct Window *)AllocMem(sizeof(struct Window), MEMF_PUBLIC | MEMF_CLEAR);
+    window = (struct Window *)AllocMem(LXA_WINDOW_ALLOC_SIZE, MEMF_PUBLIC | MEMF_CLEAR);
     if (!window)
     {
         LPRINTF (LOG_ERROR, "_intuition: OpenWindow() out of memory for Window\n");
@@ -12281,7 +12271,7 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
          * In rootless mode this also creates a separate host window with pixel buffer.
          * In non-rootless mode the slot is used for tracking only. */
         ULONG window_handle;
-        ULONG screen_handle = (ULONG)screen->ExtData;
+        ULONG screen_handle = LXA_SCREEN_DISPLAY(screen);
         ULONG window_flags = _window_uses_native_host(screen, rootless_mode) ? 1UL : 0UL;
 
         window_handle = emucall5(EMU_CALL_INT_OPEN_WINDOW,
@@ -12303,7 +12293,7 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
         {
             if (window_handle)
                 emucall1(EMU_CALL_INT_CLOSE_WINDOW, window_handle);
-            FreeMem(window, sizeof(struct Window));
+            FreeMem(window, LXA_WINDOW_ALLOC_SIZE);
             return NULL;
         }
 
@@ -12330,7 +12320,7 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
             {
                 emucall1(EMU_CALL_INT_CLOSE_WINDOW, host_window_handle);
             }
-            FreeMem(window, sizeof(struct Window));
+            FreeMem(window, LXA_WINDOW_ALLOC_SIZE);
             return NULL;
         }
     }
@@ -14115,9 +14105,6 @@ static void _render_gadget_disabled_overlay(struct Window *window,
     if (!rp || width <= 0 || height <= 0)
         return;
     {
-        /* area patterns are aligned to the bitmap horizontally: turn the
-         * pattern by the layer's left edge to make it window-relative */
-        WORD shift = rp->Layer ? (WORD)(rp->Layer->bounds.MinX & 3) : 0;
         UWORD pat[1];
         UWORD *oldpat = rp->AreaPtrn;
         BYTE oldsz = rp->AreaPtSz;
@@ -14128,8 +14115,7 @@ static void _render_gadget_disabled_overlay(struct Window *window,
         SetDrMd(rp, JAM1);
         for (y = (WORD)top; y < (WORD)(top + height); y++)
         {
-            UWORD base = (y & 1) ? 0x1111 : 0x4444;
-            pat[0] = (UWORD)((base >> shift) | (base << (16 - shift)));
+            pat[0] = (y & 1) ? 0x1111 : 0x4444;
             SetAfPt(rp, pat, 0);
             RectFill(rp, (WORD)left, y, (WORD)(left + width - 1), y);
         }
@@ -14152,6 +14138,22 @@ static void _render_gadget(struct Window *window, struct Requester *req, struct 
     if (!req)
         req = _gadget_requester(window, gad);
     saved = *window->RPort;
+    /* and what the program left in it does not reach the gadget: outline
+     * mode, area and line patterns, the write mask and the draw mode
+     * (AmigaOS 3.1, probe intuition/gadrpstate; Fish 793 SOUNDEffect calls
+     * SetOPen() and its string and proportional gadgets got outlines) */
+    {
+        struct RastPort *wrp = window->RPort;
+
+        wrp->Flags &= ~AREAOUTLINE;
+        wrp->AreaPtrn = NULL;
+        wrp->AreaPtSz = 0;
+        wrp->LinePtrn = 0xFFFF;
+        wrp->Flags |= FRST_DOT;
+        wrp->linpatcnt = 15;
+        wrp->Mask = 0xFF;
+        SetDrMd(wrp, JAM1);
+    }
     _render_gadget_impl(window, req, gad);
     *window->RPort = saved;
 
@@ -14759,20 +14761,8 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
              * + font baseline), justified per GACT_STRINGCENTER/RIGHT, with
              * a full-height block cursor (COMPLEMENT) when the gadget is
              * selected. */
-            LONG len = 0;
+            LONG len;
             WORD disp, fit, tw, textX;
-
-            while (si->Buffer[len] != '\0' && len < si->MaxChars)
-                len++;
-            si->NumChars = (WORD)len;
-            if (si->BufferPos > len)
-                si->BufferPos = (WORD)len;
-            disp = si->DispPos;
-            if (disp < 0 || disp > len || TextLength(rp, si->Buffer, (UWORD)len) <= width)
-                disp = 0;
-            if (si->BufferPos < disp)
-                disp = si->BufferPos;
-            si->DispPos = disp;
 
             /* the text area is whole characters wide and one line high;
              * only it is cleared, the rest of the gadget box keeps what
@@ -14789,7 +14779,9 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
             SetDrMd(rp, JAM2);
             RectFill(rp, left, top, left + aw - 1, top + ah - 1);
 
-            fit = lxa_text_fit(rp, si->Buffer + disp, (WORD)(len - disp), aw);
+            fit = lxa_string_layout(rp, si, aw);
+            len = si->NumChars;
+            disp = si->DispPos;
             tw = fit > 0 ? TextLength(rp, si->Buffer + disp, fit) : 0;
             textX = left;
             if (gad->Activation & GACT_STRINGCENTER)
@@ -15299,7 +15291,7 @@ VOID _intuition_ZipWindow ( register struct IntuitionBase * IntuitionBase __asm(
 
     if (!window) return;
 
-    struct ZoomData *zd = (struct ZoomData *)window->ExtData;
+    struct ZoomData *zd = LXA_WINDOW_ZOOM(window);
 
     /* the window is in its alternate (zoomed) box (AmigaOS 3.1: zooming
      * an asl requester sets WFLG_ZOOMED, scenario gallery-asl-screenmode) */
@@ -15959,17 +15951,15 @@ static void _sysreq_draw_body(struct RastPort *rp, struct EasyReqData *erd, WORD
     BYTE old_sz = rp->AreaPtSz;
     WORD box_x = erd->box_x + dx, box_y = erd->box_y + dy;
     WORD box_w = erd->box_w, box_h = erd->box_h;
-    WORD wleft = erd->win ? erd->win->LeftEdge : 0;
 
-    /* (x + y) odd -> SHINEPEN in window coordinates; the pattern bits are
-     * aligned to bitmap columns */
+    /* (x + y) odd -> SHINEPEN in window coordinates */
     SetAPen(rp, rpens[SHINEPEN]);
     SetBPen(rp, rpens[BACKGROUNDPEN]);
     SetDrMd(rp, JAM2);
     for (y = erd->iy0 + dy; y <= erd->iy1 + dy; y++)
     {
-        /* bit 15 of the pattern is bitmap column 0 (even) */
-        BOOL shine_even = (((wleft + dx + y - dy + 1) & 1) == 0);
+        /* bit 15 of the pattern is RastPort column 0 (even) */
+        BOOL shine_even = (((dx + y - dy + 1) & 1) == 0);
         row_pat = shine_even ? 0xAAAA : 0x5555;
         rp->AreaPtrn = &row_pat; rp->AreaPtSz = 0;
         RectFill(rp, erd->ix0 + dx, y, erd->ix1 + dx, y);
@@ -16237,22 +16227,26 @@ struct Window * _intuition_BuildEasyRequestArgs ( register struct IntuitionBase 
     WORD border_top = scr->WBorTop + char_h + 1;
     WORD border_bottom = scr->WBorBottom;
 
-    WORD box_w = body_pixel_w + 50;
+    /* a lores screen has narrower horizontal gaps (probe intuition/reqwide) */
+    BOOL lores = !(scr->Flags & SCREENHIRES);
+    WORD side = lores ? 2 : 4;
+
+    WORD box_w = body_pixel_w + (lores ? 30 : 50);
     WORD box_h = body_pixel_h + 2 * char_h;
     /* AutoRequest(): the body texts' own extent (BuildSysRequest) */
     if (g_sysreq_layout)
     {
-        box_w = g_sysreq_w + 44;
+        box_w = g_sysreq_w + (lores ? 24 : 44);
         box_h = g_sysreq_h + 4;
     }
-    /* AmigaOS 3.1 reference: at least 12 pixels between buttons */
-    if (box_w < total_gad_width + (num_gadgets - 1) * 12)
-        box_w = total_gad_width + (num_gadgets - 1) * 12;
-    WORD box_x = border_left + 4;
+    /* AmigaOS 3.1 reference: at least 12 pixels (lores: 6) between buttons */
+    if (box_w < total_gad_width + (num_gadgets - 1) * (lores ? 6 : 12))
+        box_w = total_gad_width + (num_gadgets - 1) * (lores ? 6 : 12);
+    WORD box_x = border_left + side;
     WORD box_y = border_top + 2;
     WORD gad_row_y = box_y + box_h + 1;
 
-    WORD win_w = border_left + 4 + box_w + 4 + border_right;
+    WORD win_w = border_left + side + box_w + side + border_right;
     WORD win_h = gad_row_y + gad_height + 2 + border_bottom;
 
     /* ---- Step 5: Position: AmigaOS 3.1 opens requesters at the top left
@@ -16265,14 +16259,12 @@ struct Window * _intuition_BuildEasyRequestArgs ( register struct IntuitionBase 
     const char *title = (const char *)easyStruct->es_Title;
     if (!title)
     {
-        if (window && window->Title)
-            title = (const char *)window->Title;
-        else
-            title = "System Request";
+        /* an untitled reference window gives an untitled requester */
+        title = window ? (const char *)window->Title : "System Request";
     }
     /* the title (plus the bar's gadgets) fits into the window */
     {
-        WORD tw = (WORD)TextLength(srp, (STRPTR)title, (UWORD)strlen(title)) + 40;
+        WORD tw = title ? (WORD)TextLength(srp, (STRPTR)title, (UWORD)strlen(title)) + (lores ? 30 : 40) : 0;
         if (win_w < tw)
         {
             box_w += tw - win_w;
@@ -16289,6 +16281,13 @@ struct Window * _intuition_BuildEasyRequestArgs ( register struct IntuitionBase 
         text_x = box_x + (box_w - g_sysreq_w) / 2;
         text_y = box_y + (box_h - g_sysreq_h) / 2;
     }
+
+    /* a requester wider than the screen is cut off at the screen's edge, its
+     * layout stays (AmigaOS 3.1, probe intuition/reqwide; Fish 40 SpriteEd's
+     * AutoRequest() on a 320 pixel screen - lxa answered it TRUE without
+     * showing it) */
+    if (win_w > scr->Width)
+        win_w = scr->Width;
 
     /* ---- Step 7: the buttons ----
      * AmigaOS 3.1 (goldens gallery-easyrequest, gallery-autorequest): the
@@ -17085,7 +17084,7 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
             zd->zd_Width  = zoom_coords[2];
             zd->zd_Height = zoom_coords[3];
             zd->zd_IsZoomed = FALSE;
-            win->ExtData = (UBYTE *)zd;
+            LXA_WINDOW_ZOOM(win) = zd;
             /* the alternate box is always reachable, whatever the limits */
             if (zd->zd_Width > 0 && (UWORD)zd->zd_Width > win->MaxWidth)
                 win->MaxWidth = zd->zd_Width;
@@ -17523,7 +17522,7 @@ struct Screen * _intuition_OpenScreenTagList ( register struct IntuitionBase * I
          * same tag list makes Intuition ignore SA_Colors altogether. */
         if (sa_colors && !sa_colors32 && screen->ViewPort.ColorMap)
         {
-            ULONG display_handle = (ULONG)screen->ExtData;
+            ULONG display_handle = LXA_SCREEN_DISPLAY(screen);
             const struct ColorSpec *cs;
 
             for (cs = sa_colors; cs->ColorIndex != -1; cs++)
@@ -17548,7 +17547,7 @@ struct Screen * _intuition_OpenScreenTagList ( register struct IntuitionBase * I
          */
         if (sa_colors32 && screen->ViewPort.ColorMap)
         {
-            ULONG display_handle = (ULONG)screen->ExtData;
+            ULONG display_handle = LXA_SCREEN_DISPLAY(screen);
             const ULONG *ptr = sa_colors32;
 
             while (*ptr != 0)
@@ -18414,8 +18413,8 @@ ULONG _intuition_ChangeScreenBuffer ( register struct IntuitionBase * IntuitionB
     sc->BitMap.Depth = newBm->Depth;
     sc->BitMap.BytesPerRow = newBm->BytesPerRow;
     sc->BitMap.pad = newBm->pad;
-    if (sc->ExtData)
-        emucall3(EMU_CALL_INT_SET_SCREEN_BITMAP, (ULONG)sc->ExtData,
+    if (LXA_SCREEN_DISPLAY(sc))
+        emucall3(EMU_CALL_INT_SET_SCREEN_BITMAP, LXA_SCREEN_DISPLAY(sc),
                  (ULONG)&sc->BitMap.Planes[0],
                  ((ULONG)sc->BitMap.BytesPerRow << 16) | (ULONG)sc->BitMap.Depth);
     

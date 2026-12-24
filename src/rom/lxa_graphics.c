@@ -49,6 +49,7 @@ extern struct UtilityBase *UtilityBase;
 
 #define LXA_RTG_M68K
 #include "lxa_rtg.h"
+#include "lxa_screenpriv.h"
 
 /* Forward declarations for Topaz font (defined later in this file) */
 static struct TextFont g_topaz8_font, g_topaz9_font;
@@ -1822,7 +1823,7 @@ static ULONG graphics_viewport_display_handle(struct ViewPort *vp)
      * graphics/loadrgb4copy). */
     if (!screen && vp && vp->ColorMap && vp->ColorMap->cm_vp && vp->ColorMap->cm_vp != vp)
         screen = graphics_viewport_screen(vp->ColorMap->cm_vp);
-    return screen ? (ULONG)screen->ExtData : 0;
+    return screen ? LXA_SCREEN_DISPLAY(screen) : 0;
 }
 
 VOID graphics_screen_sync_viewport_bitmap(struct Screen *screen)
@@ -1865,7 +1866,7 @@ static VOID graphics_screen_adopt_bitmap(struct Screen *screen,
     if (screen->ViewPort.RasInfo)
         screen->ViewPort.RasInfo->BitMap = &screen->BitMap;
 
-    handle = (ULONG)screen->ExtData;
+    handle = LXA_SCREEN_DISPLAY(screen);
     if (handle)
     {
         bpr_depth = ((ULONG)screen->BitMap.BytesPerRow << 16) |
@@ -2205,9 +2206,11 @@ static void FillRectDirect(struct BitMap *bm, WORD xMin, WORD yMin, WORD xMax, W
  * FillRectPattern - like FillRectDirect but applies the RastPort's area
  * pattern (rp->AreaPtrn / rp->AreaPtSz), as AmigaOS 3.1 does:
  *
- *  - the pattern is anchored to the bitmap: pixel (X,Y) uses bit
+ *  - the pattern is anchored to the RastPort's own coordinates, not to the
+ *    screen (probe graphics/patalign: a window's pattern is the same
+ *    wherever the window is): pixel (X,Y) of the RastPort uses bit
  *    15 - (X & 15) of row (Y & (rows - 1)); offX/offY give the position of
- *    bm's pixel (0,0) in that coordinate space (backing-store bitmaps);
+ *    bm's pixel (0,0) in RastPort coordinates;
  *  - AreaPtSz >= 0: one pattern of 2^AreaPtSz rows for all planes;
  *    AreaPtSz < 0: a multicolour pattern of 2^-AreaPtSz rows per plane,
  *    the planes stored one after the other;
@@ -5470,7 +5473,7 @@ VOID _graphics_RefreshAllScreens(void)
         graphics_screen_sync_viewport_bitmap(screen);
 
         /* Refresh the screen's display from its planar bitmap */
-        ULONG display_handle = (ULONG)screen->ExtData;
+        ULONG display_handle = LXA_SCREEN_DISPLAY(screen);
         if (display_handle)
         {
             /* The screen's BitMap.Planes[] array contains the plane addresses.
@@ -5775,7 +5778,8 @@ static void gfx_fill_rect(struct RastPort *rp, WORD xMin, WORD yMin, WORD xMax, 
                                         (WORD)(clipYMin - cr->bounds.MinY),
                                         (WORD)(clipXMax - cr->bounds.MinX),
                                         (WORD)(clipYMax - cr->bounds.MinY),
-                                        cr->bounds.MinX, cr->bounds.MinY);
+                                        (WORD)(cr->bounds.MinX - LAYER_ORIGIN_X(layer)),
+                                        (WORD)(cr->bounds.MinY - LAYER_ORIGIN_Y(layer)));
                     else
                         FillRectDirect(cr->BitMap,
                                        (WORD)(clipXMin - cr->bounds.MinX),
@@ -5788,7 +5792,8 @@ static void gfx_fill_rect(struct RastPort *rp, WORD xMin, WORD yMin, WORD xMax, 
                 {
                     /* Visible: fill directly on screen */
                     if (usePattern)
-                        FillRectPattern(rp, bm, clipXMin, clipYMin, clipXMax, clipYMax, 0, 0);
+                        FillRectPattern(rp, bm, clipXMin, clipYMin, clipXMax, clipYMax,
+                                        (WORD)-LAYER_ORIGIN_X(layer), (WORD)-LAYER_ORIGIN_Y(layer));
                     else
                         FillRectDirect(bm, clipXMin, clipYMin, clipXMax, clipYMax, pen, drawmode, mask);
                 }

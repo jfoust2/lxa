@@ -245,6 +245,17 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.5** (2026-12-24) - Fred Fish rounds 27 to 29 (36 disks, 274 programs; 345 disks and 3,016 programs in all). Each fix has a probe whose expected output comes from AmigaOS 3.1.
+- graphics: an area pattern is lined up with the window it is drawn in, not with the screen (probe `graphics/patalign`; three places that had worked around it no longer do).
+- Intuition: a system requester wider than its screen is cut off at the screen's edge instead of not opening, requesters on low-resolution screens have 3.1's narrower spacing, and an untitled reference window gives an untitled requester (Fish 40 SpriteEd's two `AutoRequest()` calls were answered "yes" unseen; probe `intuition/reqwide`).
+- Intuition: outline mode, patterns, draw mode and write mask that a program leaves in its window's RastPort no longer reach the gadgets Intuition draws (Fish 793 SOUNDEffect; probe `intuition/gadrpstate`).
+- Intuition: `Screen.ExtData` and `Window.ExtData` belong to the program; lxa kept its display handle and zoom box there (Fish 514 TLog's screen stayed in the default colours; probe `intuition/reqwide`).
+- Intuition and gadtools: a string gadget scrolls its text the way 3.1 does when a program sets the cursor position itself (Fish 928 MiserPrint's "Port" field was empty; probe `gadtools/strrefresh`).
+- gadtools: `GT_RefreshWindow()` draws only what GadTools itself owns - listview lines, slider levels, text and number values - and `RefreshGList()` leaves those alone (Fish 890 SltChr's characters were painted over; probe `gadtools/refreshwin`).
+- gadtools: the colour grid of a palette gadget has 3.1's rows, cell sizes and selection frame, and a listview joined to a string gadget keeps its full height (Fish 731 GadToolsBox; probes `gadtools/palettegrid`, `gadtools/lvstring`). A cycle gadget without labels is refused.
+- asl: the file requester lists the drawer it was opened with, not a name that is being typed while it is still drawing (`filereq_gtest`).
+- console.device: the cursor of an inactive window is dithered (Fish 129 MRBackup; probe `console/inactivecursor`).
+
 **Version 0.17.4** (2026-12-24) - Fred Fish rounds 24 to 26 (36 disks, 321 programs; 309 disks and 2,742 programs in all). Each fix has a probe whose expected output comes from AmigaOS 3.1.
 - Intuition: a `PREDRAWN` requester shows the program's `ImageBMap` and nothing else (Fish 801 Convert's "about" panel was missing; probe `intuition/reqpredrawn`).
 - Intuition: an IntuiText is drawn in the style of its `ITextFont` - bold, underlined, italic - and the RastPort gets its own style back (Fish 346 TextPaint; probe `intuition/itextstyle`).

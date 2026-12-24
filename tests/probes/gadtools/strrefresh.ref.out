@@ -1,0 +1,145 @@
+-- enabled
+created with abc: pen 1 pixels 60, pen 0 pixels 1444, NumChars 3 BufferPos 0 DispPos 0 DispCount 3
+buffer changed, Remove/Add/RefreshGList: pen 1 pixels 322, pen 0 pixels 1182, NumChars 18 BufferPos 0 DispPos 0 DispCount 18
+buffer changed to x: pen 1 pixels 19, pen 0 pixels 1485, NumChars 1 BufferPos 0 DispPos 0 DispCount 1
+buffer changed in place, RefreshGList: pen 1 pixels 105, pen 0 pixels 1399, NumChars 6 BufferPos 0 DispPos 0 DispCount 6
+GTST_String: pen 1 pixels 189, pen 0 pixels 1315, NumChars 12 BufferPos 0 DispPos 0 DispCount 12
+GA_Disabled toggled: pen 1 pixels 515, pen 0 pixels 989, NumChars 12 BufferPos 0 DispPos 0 DispCount 12
+-- disabled
+created with abc: pen 1 pixels 423, pen 0 pixels 1081, NumChars 3 BufferPos 0 DispPos 0 DispCount 3
+2222222222222222222222222222222222222222
+2211111111111111111111111111111111111111
+2211000000000000000000000000000000000000
+2211000100010001100100010001000100010001
+2211000001000101110001000100010001000100
+2211000111110001111100011111000100010001
+2211000001011101110111011100010001000100
+2211000111111001100110011001000100010001
+2211000111011101110111011100010001000100
+2211000111111001111100011111000100010001
+2211000001000100010001000100010001000100
+2211000000000000000000000000000000000000
+2212222222222222222222222222222222222222
+2111111111111111111111111111111111111111
+buffer changed, Remove/Add/RefreshGList: pen 1 pixels 616, pen 0 pixels 888, NumChars 18 BufferPos 0 DispPos 0 DispCount 18
+buffer changed to x: pen 1 pixels 391, pen 0 pixels 1113, NumChars 1 BufferPos 0 DispPos 0 DispCount 1
+buffer changed in place, RefreshGList: pen 1 pixels 456, pen 0 pixels 1048, NumChars 6 BufferPos 0 DispPos 0 DispCount 6
+GTST_String: pen 1 pixels 515, pen 0 pixels 989, NumChars 12 BufferPos 0 DispPos 0 DispCount 12
+GA_Disabled toggled: pen 1 pixels 189, pen 0 pixels 1315, NumChars 12 BufferPos 0 DispPos 0 DispCount 12
+-- enabled, program sets NumChars
+created with abc: pen 1 pixels 60, pen 0 pixels 1444, NumChars 3 BufferPos 0 DispPos 0 DispCount 3
+buffer changed, Remove/Add/RefreshGList: pen 1 pixels 322, pen 0 pixels 1182, NumChars 18 BufferPos 0 DispPos 0 DispCount 18
+buffer changed to x: pen 1 pixels 19, pen 0 pixels 1485, NumChars 1 BufferPos 0 DispPos 0 DispCount 1
+buffer changed in place, RefreshGList: pen 1 pixels 105, pen 0 pixels 1399, NumChars 6 BufferPos 0 DispPos 0 DispCount 6
+GTST_String: pen 1 pixels 189, pen 0 pixels 1315, NumChars 12 BufferPos 0 DispPos 0 DispCount 12
+GA_Disabled toggled: pen 1 pixels 515, pen 0 pixels 989, NumChars 12 BufferPos 0 DispPos 0 DispCount 12
+-- disabled, program sets NumChars
+created with abc: pen 1 pixels 423, pen 0 pixels 1081, NumChars 3 BufferPos 0 DispPos 0 DispCount 3
+2222222222222222222222222222222222222222
+2211111111111111111111111111111111111111
+2211000000000000000000000000000000000000
+2211000100010001100100010001000100010001
+2211000001000101110001000100010001000100
+2211000111110001111100011111000100010001
+2211000001011101110111011100010001000100
+2211000111111001100110011001000100010001
+2211000111011101110111011100010001000100
+2211000111111001111100011111000100010001
+2211000001000100010001000100010001000100
+2211000000000000000000000000000000000000
+2212222222222222222222222222222222222222
+2111111111111111111111111111111111111111
+buffer changed, Remove/Add/RefreshGList: pen 1 pixels 616, pen 0 pixels 888, NumChars 18 BufferPos 0 DispPos 0 DispCount 18
+buffer changed to x: pen 1 pixels 391, pen 0 pixels 1113, NumChars 1 BufferPos 0 DispPos 0 DispCount 1
+buffer changed in place, RefreshGList: pen 1 pixels 456, pen 0 pixels 1048, NumChars 6 BufferPos 0 DispPos 0 DispCount 6
+GTST_String: pen 1 pixels 515, pen 0 pixels 989, NumChars 12 BufferPos 0 DispPos 0 DispCount 12
+GA_Disabled toggled: pen 1 pixels 189, pen 0 pixels 1315, NumChars 12 BufferPos 0 DispPos 0 DispCount 12
+-- GadTools string gadget, program sets the positions
+gadget width 100
+len 8 BufferPos 0 DispPos 0 -> NumChars 8 BufferPos 0 DispPos 0 DispCount 8 ink 1..62
+len 8 BufferPos 8 DispPos 8 -> NumChars 8 BufferPos 8 DispPos 0 DispCount 8 ink 1..62
+len 8 BufferPos 8 DispPos 0 -> NumChars 8 BufferPos 8 DispPos 0 DispCount 8 ink 1..62
+len 8 BufferPos 0 DispPos 8 -> NumChars 8 BufferPos 0 DispPos 0 DispCount 8 ink 1..62
+len 8 BufferPos 4 DispPos 6 -> NumChars 8 BufferPos 4 DispPos 0 DispCount 8 ink 1..62
+len 8 BufferPos 20 DispPos 20 -> NumChars 8 BufferPos 8 DispPos 0 DispCount 8 ink 1..62
+len 8 BufferPos 0 DispPos 3 -> NumChars 8 BufferPos 0 DispPos 0 DispCount 8 ink 1..62
+len 18 BufferPos 0 DispPos 0 -> NumChars 18 BufferPos 0 DispPos 0 DispCount 12 ink 1..93
+len 18 BufferPos 18 DispPos 18 -> NumChars 18 BufferPos 18 DispPos 7 DispCount 11 ink 1..85
+len 18 BufferPos 18 DispPos 0 -> NumChars 18 BufferPos 18 DispPos 7 DispCount 11 ink 1..85
+len 18 BufferPos 0 DispPos 18 -> NumChars 18 BufferPos 0 DispPos 0 DispCount 12 ink 1..93
+len 18 BufferPos 5 DispPos 10 -> NumChars 18 BufferPos 5 DispPos 5 DispCount 12 ink 3..94
+len 18 BufferPos 10 DispPos 5 -> NumChars 18 BufferPos 10 DispPos 5 DispCount 12 ink 3..94
+len 18 BufferPos 0 DispPos 4 -> NumChars 18 BufferPos 0 DispPos 0 DispCount 12 ink 1..93
+len 30 BufferPos 30 DispPos 30 -> NumChars 30 BufferPos 30 DispPos 19 DispCount 11 ink 1..86
+len 30 BufferPos 0 DispPos 30 -> NumChars 30 BufferPos 0 DispPos 0 DispCount 12 ink 1..93
+len 30 BufferPos 15 DispPos 0 -> NumChars 30 BufferPos 15 DispPos 4 DispCount 12 ink 1..94
+len 30 BufferPos 15 DispPos 20 -> NumChars 30 BufferPos 15 DispPos 15 DispCount 12 ink 1..94
+len 30 BufferPos 29 DispPos 3 -> NumChars 30 BufferPos 29 DispPos 18 DispCount 12 ink 1..94
+len 0 BufferPos 0 DispPos 0 -> NumChars 0 BufferPos 0 DispPos 0 DispCount 0 ink -1..-1
+len 0 BufferPos 5 DispPos 5 -> NumChars 0 BufferPos 0 DispPos 0 DispCount 0 ink -1..-1
+-- plain Intuition string gadget
+gadget width 100
+len 8 BufferPos 0 DispPos 0 -> NumChars 8 BufferPos 0 DispPos 0 DispCount 8 ink 1..62
+len 8 BufferPos 8 DispPos 8 -> NumChars 8 BufferPos 8 DispPos 0 DispCount 8 ink 1..62
+len 8 BufferPos 8 DispPos 0 -> NumChars 8 BufferPos 8 DispPos 0 DispCount 8 ink 1..62
+len 8 BufferPos 0 DispPos 8 -> NumChars 8 BufferPos 0 DispPos 0 DispCount 8 ink 1..62
+len 8 BufferPos 4 DispPos 6 -> NumChars 8 BufferPos 4 DispPos 0 DispCount 8 ink 1..62
+len 8 BufferPos 20 DispPos 20 -> NumChars 8 BufferPos 8 DispPos 0 DispCount 8 ink 1..62
+len 8 BufferPos 0 DispPos 3 -> NumChars 8 BufferPos 0 DispPos 0 DispCount 8 ink 1..62
+len 18 BufferPos 0 DispPos 0 -> NumChars 18 BufferPos 0 DispPos 0 DispCount 12 ink 1..93
+len 18 BufferPos 18 DispPos 18 -> NumChars 18 BufferPos 18 DispPos 7 DispCount 11 ink 1..85
+len 18 BufferPos 18 DispPos 0 -> NumChars 18 BufferPos 18 DispPos 7 DispCount 11 ink 1..85
+len 18 BufferPos 0 DispPos 18 -> NumChars 18 BufferPos 0 DispPos 0 DispCount 12 ink 1..93
+len 18 BufferPos 5 DispPos 10 -> NumChars 18 BufferPos 5 DispPos 5 DispCount 12 ink 3..94
+len 18 BufferPos 10 DispPos 5 -> NumChars 18 BufferPos 10 DispPos 5 DispCount 12 ink 3..94
+len 18 BufferPos 0 DispPos 4 -> NumChars 18 BufferPos 0 DispPos 0 DispCount 12 ink 1..93
+len 30 BufferPos 30 DispPos 30 -> NumChars 30 BufferPos 30 DispPos 19 DispCount 11 ink 1..86
+len 30 BufferPos 0 DispPos 30 -> NumChars 30 BufferPos 0 DispPos 0 DispCount 12 ink 1..93
+len 30 BufferPos 15 DispPos 0 -> NumChars 30 BufferPos 15 DispPos 4 DispCount 12 ink 1..94
+len 30 BufferPos 15 DispPos 20 -> NumChars 30 BufferPos 15 DispPos 15 DispCount 12 ink 1..94
+len 30 BufferPos 29 DispPos 3 -> NumChars 30 BufferPos 29 DispPos 18 DispCount 12 ink 1..94
+len 0 BufferPos 0 DispPos 0 -> NumChars 0 BufferPos 0 DispPos 0 DispCount 0 ink -1..-1
+len 0 BufferPos 5 DispPos 5 -> NumChars 0 BufferPos 0 DispPos 0 DispCount 0 ink -1..-1
+-- ghosting dots of disabled gadgets
+button top 20 height 12: 13131313131-
+string top 20 height 12: --13131313--
+integer top 20 height 12: --13131313--
+checkbox top 20 height 12: ------------
+button top 20 height 13: 131313131313-
+string top 20 height 13: ---31313131--
+integer top 20 height 13: ---31313131--
+checkbox top 20 height 13: -------------
+button top 20 height 14: 1313131313131-
+string top 20 height 14: ---31313131---
+integer top 20 height 14: ---31313131---
+checkbox top 20 height 14: --------------
+button top 20 height 15: 13131313131313-
+string top 20 height 15: ---313131313---
+integer top 20 height 15: ---313131313---
+checkbox top 20 height 15: ---------------
+button top 21 height 12: 31313131313-
+string top 21 height 12: --31313131--
+integer top 21 height 12: --31313131--
+checkbox top 21 height 12: ------------
+button top 21 height 13: 313131313131-
+string top 21 height 13: ---13131313--
+integer top 21 height 13: ---13131313--
+checkbox top 21 height 13: -------------
+button top 21 height 14: 3131313131313-
+string top 21 height 14: ---13131313---
+integer top 21 height 14: ---13131313---
+checkbox top 21 height 14: --------------
+button top 21 height 15: 31313131313131-
+string top 21 height 15: ---131313131---
+integer top 21 height 15: ---131313131---
+checkbox top 21 height 15: ---------------
+-- integer gadget
+created with 42: pen 1 pixels 48, pen 0 pixels 752, NumChars 2 BufferPos 0 DispPos 0 DispCount 2
+GTIN_Number 12345: pen 1 pixels 113, pen 0 pixels 687, NumChars 5 BufferPos 0 DispPos 0 DispCount 5
+LongInt 12345
+-- ghosting dots by window position
+window at 2,12: button top 20 height 12: 13131313131-
+window at 0,13: button top 20 height 12: 13131313131-
+window at 2,13: button top 20 height 12: 13131313131-
+window at 1,12: button top 20 height 12: 13131313131-
+window at 3,13: button top 20 height 12: 13131313131-

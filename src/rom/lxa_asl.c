@@ -813,7 +813,9 @@ static BOOL do_file_request(struct LXAFileRequester *fr)
     /* Read and display directory contents */
     fib = AllocMem(sizeof(struct FileInfoBlock), MEMF_PUBLIC);
     if (fib) {          /* "" is the current directory */
-        lock = Lock(drawerBuf, ACCESS_READ);
+        /* the drawer the requester was opened with: drawerBuf is the string
+         * gadget's buffer and the user may already be typing into it */
+        lock = Lock(fr->fr_Drawer ? (STRPTR)fr->fr_Drawer : (STRPTR)"", ACCESS_READ);
         if (lock) {
             if (Examine(lock, fib)) {
                 entryY = listTop + 10;

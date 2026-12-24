@@ -1,0 +1,56 @@
+-- clean RastPort
+string: 921 327 0 0
+prop old: 624 376 0 0
+prop new: 292 524 184 0
+button: 451 269 0 0
+image: 56 72 0 0
+after: FgPen 1 BgPen 0 AOlPen 0 DrawMode 1 outline 0 AreaPtrn NULL AreaPtSz 0 LinePtrn 0xffff Mask 0xff
+-- SetOPen 3
+string: 921 327 0 0
+prop old: 624 376 0 0
+prop new: 292 524 184 0
+button: 451 269 0 0
+image: 56 72 0 0
+after: FgPen 1 BgPen 0 AOlPen 3 DrawMode 1 outline 1 AreaPtrn NULL AreaPtSz 0 LinePtrn 0xffff Mask 0xff
+-- area pattern
+string: 921 327 0 0
+prop old: 624 376 0 0
+prop new: 292 524 184 0
+button: 451 269 0 0
+image: 56 72 0 0
+after: FgPen 1 BgPen 0 AOlPen 0 DrawMode 1 outline 0 AreaPtrn set AreaPtSz 1 LinePtrn 0xffff Mask 0xff
+-- line pattern F0F0
+string: 921 327 0 0
+prop old: 624 376 0 0
+prop new: 292 524 184 0
+button: 451 269 0 0
+image: 56 72 0 0
+after: FgPen 1 BgPen 0 AOlPen 0 DrawMode 1 outline 0 AreaPtrn NULL AreaPtSz 0 LinePtrn 0xf0f0 Mask 0xff
+-- Mask 2
+string: 921 327 0 0
+prop old: 624 376 0 0
+prop new: 292 524 184 0
+button: 451 269 0 0
+image: 56 72 0 0
+after: FgPen 1 BgPen 0 AOlPen 0 DrawMode 1 outline 0 AreaPtrn NULL AreaPtSz 0 LinePtrn 0xffff Mask 0x02
+-- JAM2 INVERSVID pens 2/3
+string: 921 327 0 0
+prop old: 624 376 0 0
+prop new: 292 524 184 0
+button: 451 269 0 0
+image: 56 72 0 0
+after: FgPen 2 BgPen 3 AOlPen 0 DrawMode 5 outline 0 AreaPtrn NULL AreaPtSz 0 LinePtrn 0xffff Mask 0xff
+-- COMPLEMENT
+string: 921 327 0 0
+prop old: 624 376 0 0
+prop new: 292 524 184 0
+button: 451 269 0 0
+image: 56 72 0 0
+after: FgPen 1 BgPen 0 AOlPen 0 DrawMode 2 outline 0 AreaPtrn NULL AreaPtSz 0 LinePtrn 0xffff Mask 0xff
+-- everything
+string: 921 327 0 0
+prop old: 624 376 0 0
+prop new: 292 524 184 0
+button: 451 269 0 0
+image: 56 72 0 0
+after: FgPen 3 BgPen 2 AOlPen 2 DrawMode 1 outline 1 AreaPtrn set AreaPtSz 1 LinePtrn 0xaaaa Mask 0xff

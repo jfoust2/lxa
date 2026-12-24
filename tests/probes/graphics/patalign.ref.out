@@ -1,0 +1,18 @@
+-- borderless smart refresh windows
+window at 0,12: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131
+window at 1,12: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131
+window at 2,12: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131
+window at 3,12: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131
+window at 0,13: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131
+window at 5,14: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131
+window at 16,15: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131
+window at 7,15: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131
+-- GimmeZeroZero windows
+window at 3,12: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131
+window at 0,13: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131
+window at 5,14: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131
+window at 16,15: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131
+-- simple refresh windows
+window at 0,13: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131
+window at 5,14: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131
+window at 16,15: RectFill at 20,20 3131 at 21,33 1313 16x4 pattern at 70,20 048c AreaEnd at 20,50 3131

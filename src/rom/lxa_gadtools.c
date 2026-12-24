@@ -139,6 +139,7 @@ struct GTGadgetData
     UWORD pal_depth;
     UWORD pal_offset;
     WORD pal_cols, pal_rows;
+    BOOL pal_indicator;         /* GTPA_IndicatorWidth/Height: the selected colour is framed */
     BOOL border;            /* GTTX_Border / GTNM_Border */
     WORD text_x, text_w;    /* TEXT/NUMBER: extent of the text last drawn */
     /* the group */
@@ -379,6 +380,13 @@ static BOOL g_gt_in_pass;
 #define GT_TEXT_FRAME 0
 #define GT_TEXT_FULL  1
 #define GT_TEXT_ONLY  2
+/* GT_RefreshWindow()/GT_BeginRefresh(): only what Intuition does not draw -
+ * the lines of a listview, a slider's level text and the text of
+ * TEXT_KIND/NUMBER_KIND gadgets (glyphs only, nothing is cleared).  Buttons,
+ * checkboxes, string, mx, cycle, palette and scroller gadgets are not
+ * touched (probe gadtools/refreshwin; Fish 890 SltChr prints its characters
+ * over a grid of empty buttons and then calls GT_RefreshWindow()). */
+#define GT_TEXT_GTOWN 3
 static UBYTE g_gt_text_mode = GT_TEXT_FRAME;
 
 VOID _gadtools_RefreshPass(register LONG begin __asm("d0"))
@@ -472,11 +480,19 @@ static void gt_lv_show_selected(struct GTGadgetData *data, struct Window *win)
         len++;
     }
     si->Buffer[len] = '\0';
-    si->NumChars = len;
+    /* (at creation 3.1 leaves NumChars alone: rendering counts) */
+    if (win)
+        si->NumChars = len;
     si->BufferPos = 0;
     si->DispPos = 0;
     if (win)
-        RefreshGList(sg, win, NULL, 1);
+        {
+            UBYTE oldmode = g_gt_text_mode;
+
+            g_gt_text_mode = GT_TEXT_FULL;
+            RefreshGList(sg, win, NULL, 1);
+            g_gt_text_mode = oldmode;
+        }
 }
 
 static void gt_lv_clamp_top(struct GTGadgetData *data)
@@ -595,9 +611,9 @@ LONG _gadtools_HandleClick(register struct Gadget *gad __asm("a0"),
             WORD cols = data->pal_cols ? data->pal_cols : 1;
             WORD rows = data->pal_rows ? data->pal_rows : 1;
             WORD bw = (data->box_w - 5) / cols;
-            WORD bh = (data->box_h - 5) / rows;
+            WORD bh = (data->box_h - 3) / rows;
             WORD c = (bw > 0) ? (WORD)((relx - 3) / bw) : 0;
-            WORD r = (bh > 0) ? (WORD)((rely - 3) / bh) : 0;
+            WORD r = (bh > 0) ? (WORD)((rely - 2) / bh) : 0;
             WORD i;
             if (c < 0) c = 0;
             if (c >= cols) c = cols - 1;
@@ -1624,7 +1640,12 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
             struct StringInfo *si = NULL;
             struct StringExtend *se;
             ULONG maxchars;
-            WORD dy = (H - fh + 1) >> 1;
+            /* the string area is the font high or, in a taller gadget,
+             * what a 3-row margin leaves (AmigaOS 3.1, probe
+             * gadtools/lvstring: 200x20 -> 14 rows at +3, 200x12 -> 8
+             * rows at +2) */
+            WORD sh = (H - 6 > fh) ? H - 6 : fh;
+            WORD dy = (H - sh + 1) >> 1;
             UWORD act = GACT_RELVERIFY | GACT_STRINGEXTEND;
             ULONG just = GetTagData(STRINGA_Justification, GACT_STRINGLEFT, taglist);
 
@@ -1635,7 +1656,7 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
             mg = gt_member(&b, GT_ROLE_MAIN, GTYP_STRGADGET,
                              GFLG_EXTENDED | GFLG_GADGIMAGE | dis |
                              (GetTagData(GA_TabCycle, TRUE, taglist) ? GFLG_TABCYCLE : 0),
-                             act, L + 6, T + dy, W - 12, fh);
+                             act, L + 6, T + dy, W - 12, sh);
             /* the ridge frame around the string area */
             gt_images(&b, mg, -6, -dy, W, H, FRAME_RIDGE, FALSE, FALSE);
             gt_label(&b, mg, PLACETEXT_LEFT, L, T, W, H, us, GMORE_BOUNDS | GMORE_GADGETHELP);
@@ -1721,6 +1742,12 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
 
             data->kind = GT_KIND_CYCLE;
             data->aux = (APTR)GetTagData(GTCY_Labels, 0, taglist);
+            /* no GTCY_Labels, no gadget (AmigaOS 3.1, probe gadtools/strrefresh) */
+            if (!data->aux)
+            {
+                b.failed = TRUE;
+                break;
+            }
             data->value = (LONG)GetTagData(GTCY_Active, 0, taglist);
             data->max_pixel_len = (ULONG)W;
             mg = gt_member(&b, GT_ROLE_MAIN, GTYP_BOOLGADGET,
@@ -2035,8 +2062,17 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
                 data->lv_showsel = FALSE;
             if (sg == (struct Gadget *)~0)
                 sg = NULL;
+            /* The string gadget goes below the list, inside the listview's
+             * height; it must be as wide as the listview and leave room for
+             * a line, or there is no gadget (AmigaOS 3.1, probe
+             * gadtools/lvstring; Fish 731 GadToolsBox demo: 283x40 with a
+             * 12-row string shows three lines) */
             if (sg && (sdata = gt_get_data(sg)) && sdata->kind == GT_KIND_STRING)
-                avail = H - sdata->box_h - 2;
+            {
+                avail = H - sdata->box_h;
+                if (sdata->box_w != W)
+                    b.failed = TRUE;
+            }
             else
                 sg = NULL;
             /* line height: the font plus LAYOUTA_Spacing, or GTLV_ItemHeight
@@ -2047,6 +2083,8 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
                 data->lv_ih = fh + (WORD)GetTagData(LAYOUTA_Spacing, 0, taglist);
             if (data->lv_ih <= 0)
                 data->lv_ih = fh;
+            if (sg && avail - 4 < data->lv_ih)
+                b.failed = TRUE;
             frameH = ((avail - 4) / data->lv_ih) * data->lv_ih + 4;
             ah = (frameH / 4 < data->lv_ih) ? frameH / 4 : data->lv_ih;
             data->arrows = ah;
@@ -2110,22 +2148,58 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
 
         case PALETTE_KIND:
         {
-            WORD n, cols, rows, bestc = 1, bestm = -1;
+            WORD n, cols, rows, bestc = 1;
+            ULONG besta = 0, bestb = 0;
+            ULONG rx = 22, ry = 44;
+            BOOL have = FALSE;
             ULONG defplace = GetTagData(GTPA_IndicatorWidth, 0, taglist) ? PLACETEXT_LEFT : PLACETEXT_ABOVE;
 
             data->kind = GT_KIND_PALETTE;
             data->pal_depth = (UWORD)GetTagData(GTPA_Depth, 1, taglist);
             data->pal_offset = (UWORD)GetTagData(GTPA_ColorOffset, 0, taglist);
             data->value = (LONG)GetTagData(GTPA_Color, 1, taglist);
+            data->pal_indicator = FindTagItem(GTPA_IndicatorWidth, taglist) ||
+                                  FindTagItem(GTPA_IndicatorHeight, taglist);
             n = 1 << data->pal_depth;
-            /* colour boxes in the grid whose boxes are the most square */
-            for (cols = 1; cols <= n; cols <<= 1)
+            if (data->vi && data->vi->vi_DrawInfo && data->vi->vi_DrawInfo->dri_Resolution.X &&
+                data->vi->vi_DrawInfo->dri_Resolution.Y)
             {
-                WORD bw = (W - 5) / cols, bh = (H - 5) / (n / cols);
-                WORD m = bw < bh ? bw : bh;
-                if (m > bestm)
+                rx = data->vi->vi_DrawInfo->dri_Resolution.X;
+                ry = data->vi->vi_DrawInfo->dri_Resolution.Y;
+            }
+            /* (only the ratio counts: keep the products below within 32 bits) */
+            {
+                ULONG g = rx, h2 = ry;
+                while (h2)
                 {
-                    bestm = m;
+                    ULONG t = g % h2;
+                    g = h2;
+                    h2 = t;
+                }
+                rx /= g;
+                ry /= g;
+            }
+            /* The grid whose cells are closest to square on the screen:
+             * the cell is (W - 5) / cols - 3 by (H - 3) / rows - 1 pixels
+             * and |width * resX / (height * resY) - 1| is the smallest
+             * (AmigaOS 3.1, probe gadtools/palettegrid: 47 sizes on four
+             * screen modes; Fish 731 GadToolsBox demo). */
+            for (cols = n; cols >= 1; cols >>= 1)
+            {
+                WORD cw = (W - 5) / cols - 3, ch = (H - 3) / (n / cols) - 1;
+                ULONG pw, ph, a;
+
+                if (cw <= 0 || ch <= 0)
+                    continue;
+                pw = (ULONG)cw * rx;
+                ph = (ULONG)ch * ry;
+                a = pw > ph ? pw - ph : ph - pw;
+                /* a / ph < besta / bestb */
+                if (!have || a * bestb < besta * ph)
+                {
+                    have = TRUE;
+                    besta = a;
+                    bestb = ph;
                     bestc = cols;
                 }
             }
@@ -2134,7 +2208,7 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
             data->pal_cols = cols;
             data->pal_rows = rows;
             data->box_w = ((W - 5) / cols) * cols + 5;
-            data->box_h = ((H - 5) / rows) * rows + 5;
+            data->box_h = ((H - 3) / rows) * rows + 3;
             mg = gt_palette_new(&b, L, T, data->box_w, data->box_h);
             if (mg)
             {
@@ -2584,6 +2658,10 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
     if (data->kind == GT_KIND_BUTTON && gt_gad(mg) &&
         (mg->GadgetRender != gt_gad(mg)->render_img || mg->GadgetText != gt_gad(mg)->own_text))
         return FALSE;
+    if (g_gt_text_mode == GT_TEXT_GTOWN && data->kind != GT_KIND_TEXT &&
+        data->kind != GT_KIND_NUMBER && data->kind != GT_KIND_LISTVIEW &&
+        !(data->kind == GT_KIND_SLIDER && data->level_text))
+        return TRUE;
     if (g_gt_in_pass)
     {
         if (data->drawn_pass == g_gt_pass)
@@ -2746,18 +2824,12 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
             RectFill(rp, mgl, mgt, mgl + gw - 1, mgt + gh2 - 1);
             if (si && si->Buffer)
             {
-                WORD len = gt_strlen(si->Buffer);
+                /* rendering takes the buffer as it is and settles the
+                 * display position (AmigaOS 3.1) */
+                WORD fit = lxa_string_layout(rp, si, gw);
+                WORD len = si->NumChars;
                 WORD disp = si->DispPos;
 
-                /* rendering takes the buffer as it is (AmigaOS 3.1) */
-                si->NumChars = len;
-                if (si->BufferPos > len)
-                    si->BufferPos = len;
-                WORD fit;
-
-                if (disp < 0 || disp > len)
-                    disp = 0;
-                fit = lxa_text_fit(rp, si->Buffer + disp, len - disp, gw);
                 /* GTST_Justification / GACT_STRINGCENTER, GACT_STRINGRIGHT
                  * (AmigaOS 3.1: LightRAVE's display list shows the
                  * selected device centred) */
@@ -2791,12 +2863,20 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
 
         case GT_KIND_SLIDER:
         {
-            lxa_draw_frame(rp, FRAME_BUTTON, FALSE, L, T, W, H, IDS_NORMAL, TRUE, pens);
-            gt_draw_prop(rp, (struct PropInfo *)mg->SpecialInfo, mgl, mgt, mg->Width, mg->Height, pens);
-            if (data->level_text)
+            BOOL own = g_gt_text_mode == GT_TEXT_GTOWN;
+            BOOL glist = g_gt_in_pass && g_gt_text_mode == GT_TEXT_FRAME;
+
+            if (!own)
+            {
+                lxa_draw_frame(rp, FRAME_BUTTON, FALSE, L, T, W, H, IDS_NORMAL, TRUE, pens);
+                gt_draw_prop(rp, (struct PropInfo *)mg->SpecialInfo, mgl, mgt, mg->Width, mg->Height, pens);
+            }
+            if (data->level_text && !glist)
             {
                 struct IntuiText *lt = data->level_text;
-                /* clear the level text field before redrawing it */
+                /* clear the level text field before redrawing it (the
+                 * level is GadTools' own: a plain RefreshGList() does not
+                 * draw it, probe gadtools/refreshwin) */
                 SetAPen(rp, pens[BACKGROUNDPEN]);
                 if (data->erase_w > 0)
                     RectFill(rp, L + data->erase_x0, T + lt->TopEdge,
@@ -2806,6 +2886,8 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
                 gt_draw_text(rp, L + lt->LeftEdge, T + lt->TopEdge, lt->IText, gt_strlen(lt->IText),
                              pens[TEXTPEN], -1);
             }
+            if (own)
+                break;
             if (data->label_gad)
                 gt_draw_label_chain(rp, data->label_gad, ox + data->label_gad->LeftEdge,
                                     oy + data->label_gad->TopEdge, data, pens);
@@ -2848,13 +2930,22 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
             WORD lines, i, y;
             struct Node *n;
 
+            BOOL own = g_gt_text_mode == GT_TEXT_GTOWN;
+            /* the program's RefreshGList(): the lines are GadTools' own and
+             * stay as they are (probe gadtools/refreshwin) */
+            BOOL glist = g_gt_in_pass && g_gt_text_mode == GT_TEXT_FRAME;
+
             /* read-only lists sit in a recessed frame (AmigaOS 3.1) */
-            lxa_draw_frame(rp, FRAME_BUTTON, data->lv_readonly, L, T, lw, H, IDS_NORMAL, TRUE, pens);
+            if (!own)
+                lxa_draw_frame(rp, FRAME_BUTTON, data->lv_readonly, L, T, lw, H, IDS_NORMAL, TRUE, pens);
             WORD ih = gt_lv_item_height(data);
             lines = mg->Height / ih;
-            SetAPen(rp, pens[BACKGROUNDPEN]);
-            RectFill(rp, L + 2, T + 2, L + lw - 3, T + H - 3);
-            n = (list && list != (struct List *)~0) ? list->lh_Head : NULL;
+            if (!glist)
+            {
+                SetAPen(rp, pens[BACKGROUNDPEN]);
+                RectFill(rp, L + 2, T + 2, L + lw - 3, T + H - 3);
+            }
+            n = (!glist && list && list != (struct List *)~0) ? list->lh_Head : NULL;
             for (i = 0; n && n->ln_Succ && i < data->lv_top; i++)
                 n = n->ln_Succ;
             for (i = 0, y = mgt; n && n->ln_Succ && i < lines; i++, y += ih, n = n->ln_Succ)
@@ -2875,6 +2966,8 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
                                  sel ? pens[FILLTEXTPEN] : pens[TEXTPEN], -1);
                 }
             }
+            if (own)
+                break;
             /* scroller with arrows */
             if (data->lv_prop && data->arrow_dec && data->arrow_inc)
             {
@@ -2902,15 +2995,28 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
             WORD cols = data->pal_cols ? data->pal_cols : ncol, rows = data->pal_rows ? data->pal_rows : 1;
             WORD i, bw, bh;
 
-            /* AmigaOS 3.1: colour boxes on a (W - 5) / n pitch, 3 pixels apart */
+            /* AmigaOS 3.1: cells on a (W - 5) / cols by (H - 3) / rows
+             * pitch, 3 pixels apart and one row apart; with an indicator
+             * tag the selected colour has a recessed frame around it */
             bw = (W - 5) / cols;
-            bh = (H - 5) / rows;
+            bh = (H - 3) / rows;
             lxa_draw_frame(rp, FRAME_BUTTON, FALSE, L, T, W, H, IDS_NORMAL, FALSE, pens);
+            if (data->pal_indicator && W > 4 && H > 2)
+            {
+                SetAPen(rp, pens[BACKGROUNDPEN]);
+                RectFill(rp, L + 2, T + 1, L + W - 3, T + H - 2);
+            }
             for (i = 0; i < ncol; i++)
             {
                 WORD x = L + 4 + (i % cols) * bw, y = T + 2 + (i / cols) * bh;
+
+                if (bw < 4 || bh < 2)
+                    break;
                 SetAPen(rp, data->pal_offset + i);
-                RectFill(rp, x, y, x + bw - 4, y + bh - ((i / cols) < rows - 1 ? 2 : 0));
+                RectFill(rp, x, y, x + bw - 4, y + bh - 2);
+                if (data->pal_indicator && data->value == data->pal_offset + i)
+                    lxa_draw_frame(rp, FRAME_BUTTON, TRUE, x - 2, y - 1, bw + 1, bh + 1,
+                                   IDS_NORMAL, FALSE, pens);
             }
             gt_draw_label_chain(rp, mg, mgl, mgt, data, pens);
             if (disabled)
@@ -2924,7 +3030,7 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
             STRPTR s = data->level_buffer;
             WORD ty = T + (H - fh + 1) / 2;
 
-            if (data->border && g_gt_text_mode != GT_TEXT_ONLY)
+            if (data->border && g_gt_text_mode != GT_TEXT_ONLY && g_gt_text_mode != GT_TEXT_GTOWN)
                 lxa_draw_frame(rp, FRAME_BUTTON, TRUE, L, T, W, H, IDS_NORMAL, TRUE, pens);
             if (g_gt_text_mode == GT_TEXT_FRAME)
             {
@@ -2932,7 +3038,7 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
                 break;
             }
             /* the new text replaces the old one */
-            if (data->text_w > 0)
+            if (data->text_w > 0 && g_gt_text_mode != GT_TEXT_GTOWN)
             {
                 SetAPen(rp, pens[BACKGROUNDPEN]);
                 RectFill(rp, L + data->text_x, ty, L + data->text_x + data->text_w - 1, ty + fh - 1);
@@ -3142,7 +3248,10 @@ void _gadtools_GT_SetGadgetAttrsA ( register struct GadToolsBase *GadToolsBase _
             }
             si->Buffer[len] = '\0';
             si->NumChars = len;
-            si->BufferPos = len;
+            /* (AmigaOS 3.1, probe gadtools/strrefresh: the cursor goes to
+             * the start) */
+            si->BufferPos = 0;
+            si->DispPos = 0;
             needs_refresh = TRUE;
         }
     }
@@ -3158,7 +3267,8 @@ void _gadtools_GT_SetGadgetAttrsA ( register struct GadToolsBase *GadToolsBase _
             data->value = value;
             si->LongInt = value;
             si->NumChars = gt_format_long(si->Buffer, si->MaxChars, value);
-            si->BufferPos = si->NumChars;
+            si->BufferPos = 0;
+            si->DispPos = 0;
             needs_refresh = TRUE;
         }
     }
@@ -3368,8 +3478,7 @@ void _gadtools_GT_SetGadgetAttrsA ( register struct GadToolsBase *GadToolsBase _
     if (needs_refresh && win)
     {
         BOOL text = data && (data->kind == GT_KIND_TEXT || data->kind == GT_KIND_NUMBER);
-        if (text)
-            g_gt_text_mode = GT_TEXT_ONLY;
+        g_gt_text_mode = text ? GT_TEXT_ONLY : GT_TEXT_FULL;
         RefreshGList(data && data->pub ? data->pub : gad, win, req, 1);
         g_gt_text_mode = GT_TEXT_FRAME;
     }
@@ -4260,7 +4369,13 @@ static BOOL gt_translate_imsg(struct IntuiMessage *m)
                 data->lv_top = (WORD)(((ULONG)pi->VertPot * (ULONG)hidden + 0x7FFF) / 0xFFFF);
             gt_lv_clamp_top(data);
             if (m->IDCMPWindow)
-                RefreshGList(data->pub, m->IDCMPWindow, NULL, 1);
+                {
+                    UBYTE oldmode = g_gt_text_mode;
+
+                    g_gt_text_mode = GT_TEXT_FULL;
+                    RefreshGList(data->pub, m->IDCMPWindow, NULL, 1);
+                    g_gt_text_mode = oldmode;
+                }
         }
         return FALSE;   /* scrolling a listview is GadTools' business */
     }
@@ -4380,7 +4495,7 @@ void _gadtools_GT_RefreshWindow ( register struct GadToolsBase *GadToolsBase __a
     if (!gadgets)
         return;
 
-    g_gt_text_mode = GT_TEXT_FULL;
+    g_gt_text_mode = GT_TEXT_GTOWN;
     RefreshGList(gadgets, win, req, -1);
     g_gt_text_mode = GT_TEXT_FRAME;
 }

@@ -1,0 +1,56 @@
+-- requesters on a 320 pixel screen
+10 characters: window 0,0 178x62 gadget 6,44 88x14 gadget 100,44 72x14 ink 45..130
+30 characters: window 0,0 282x62 gadget 6,44 88x14 gadget 204,44 72x14 ink 21..259
+32 characters: window 0,0 298x62 gadget 6,44 88x14 gadget 220,44 72x14 ink 21..275
+33 characters: window 0,0 306x62 gadget 6,44 88x14 gadget 228,44 72x14 ink 21..283
+34 characters: window 0,0 314x62 gadget 6,44 88x14 gadget 236,44 72x14 ink 21..291
+35 characters: window 0,0 320x62 gadget 6,44 88x14 gadget 244,44 72x14 ink 21..299
+36 characters: window 0,0 320x62 gadget 6,44 88x14 gadget 252,44 72x14 ink 21..307
+38 characters: window 0,0 320x62 gadget 6,44 88x14 gadget 268,44 72x14 ink 21..310
+40 characters: window 0,0 320x62 gadget 6,44 88x14 gadget 284,44 72x14 ink 21..310
+44 characters: window 0,0 320x62 gadget 6,44 88x14 gadget 316,44 72x14 ink 21..310
+60 characters: window 0,0 320x62 gadget 6,44 88x14 gadget 444,44 72x14 ink 21..310
+-- EasyRequests on a 320 pixel screen
+10 characters: window 0,0 178x56 gadget 6,38 88x14 gadget 100,38 72x14 ink 49..127
+30 characters: window 0,0 282x56 gadget 6,38 88x14 gadget 204,38 72x14 ink 21..259
+32 characters: window 0,0 298x56 gadget 6,38 88x14 gadget 220,38 72x14 ink 21..275
+33 characters: window 0,0 306x56 gadget 6,38 88x14 gadget 228,38 72x14 ink 21..283
+34 characters: window 0,0 314x56 gadget 6,38 88x14 gadget 236,38 72x14 ink 21..291
+35 characters: window 0,0 320x56 gadget 6,38 88x14 gadget 244,38 72x14 ink 21..299
+36 characters: window 0,0 320x56 gadget 6,38 88x14 gadget 252,38 72x14 ink 21..307
+38 characters: window 0,0 320x56 gadget 6,38 88x14 gadget 268,38 72x14 ink 21..310
+40 characters: window 0,0 320x56 gadget 6,38 88x14 gadget 284,38 72x14 ink 21..310
+44 characters: window 0,0 320x56 gadget 6,38 88x14 gadget 316,38 72x14 ink 21..310
+60 characters: window 0,0 320x56 gadget 6,38 88x14 gadget 444,38 72x14 ink 21..310
+4 characters: window 0,0 74x56 gadget 17,38 40x14 ink 21..51
+4 characters: window 0,0 184x56 gadget 6,38 48x14 gadget 60,38 48x14 gadget 114,38 64x14 ink 76..106
+4 characters: window 0,0 206x56 gadget 83,38 40x14 ink 87..117
+4 characters: window 0,0 152x56 gadget 56,38 40x14 ink 60..90
+-- hires
+4 characters: window 0,0 188x62 gadget 8,44 88x14 gadget 108,44 72x14 ink 50..135
+4 characters: window 0,0 98x56 gadget 29,38 40x14 ink 33..63
+4 characters: window 0,0 98x56 gadget 29,38 40x14 ink 33..63
+4 characters: window 0,0 216x56 gadget 88,38 40x14 ink 92..122
+30 characters: window 0,0 306x56 gadget 133,38 40x14 ink 33..271
+76 characters: window 0,0 640x56 gadget 8,38 88x14 gadget 594,38 72x14 ink 33..630
+76 characters: window 0,0 640x62 gadget 8,44 88x14 gadget 594,44 72x14 ink 33..630
+-- hires, reference window with a title
+4 characters: window 0,0 188x62 gadget 8,44 88x14 gadget 108,44 72x14 ink 50..135
+4 characters: window 0,0 176x56 gadget 68,38 40x14 ink 72..102
+4 characters: window 0,0 98x56 gadget 29,38 40x14 ink 33..63
+4 characters: window 0,0 216x56 gadget 88,38 40x14 ink 92..122
+30 characters: window 0,0 306x56 gadget 133,38 40x14 ink 33..271
+76 characters: window 0,0 640x56 gadget 8,38 88x14 gadget 594,38 72x14 ink 33..630
+76 characters: window 0,0 640x62 gadget 8,44 88x14 gadget 594,44 72x14 ink 33..630
+-- lores, reference window with a title
+4 characters: window 0,0 178x62 gadget 6,44 88x14 gadget 100,44 72x14 ink 45..130
+4 characters: window 0,0 166x56 gadget 63,38 40x14 ink 67..97
+4 characters: window 0,0 74x56 gadget 17,38 40x14 ink 21..51
+4 characters: window 0,0 206x56 gadget 83,38 40x14 ink 87..117
+30 characters: window 0,0 282x56 gadget 121,38 40x14 ink 21..259
+76 characters: window 0,0 320x56 gadget 6,38 88x14 gadget 572,38 72x14 ink 21..310
+76 characters: window 0,0 320x62 gadget 6,44 88x14 gadget 572,44 72x14 ink 21..310
+-- ExtData
+window NULL screen NULL
+after ZipWindow: ours 1
+closed

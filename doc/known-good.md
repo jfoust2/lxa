@@ -1,6 +1,6 @@
 # Programs known to work on lxa
 
-Last updated 2026-12-23 (Windows port, branch `windows-port`).
+Last updated 2026-12-24 (Windows port, branch `windows-port`).
 
 This page lists programs that have been run on lxa, grouped by how strong the evidence is. "Works" is
 never a guess here: each entry names what was checked. AmigaOS 3.1 on an emulated A4000 is the reference
@@ -140,18 +140,18 @@ runs.
 
 ### Fred Fish
 
-Twenty-six random samples of twelve disks each were run on the Windows build between 2026-12-20 and
-2026-12-24: 309 disks, 2,742 programs, each started without arguments and left alone for about 12
+Twenty-nine random samples of twelve disks each were run on the Windows build between 2026-12-20 and
+2026-12-24: 345 disks, 3,016 programs, each started without arguments and left alone for about 12
 emulated seconds.
 
 | status | programs |
 |---|---|
-| window open | 1,099 |
-| exit 0 | 915 |
-| running without a window | 163 |
-| exit 1-20 (usage message, missing argument or file) | 361 |
-| other exit code | 141 |
-| CPU exception | 60 |
+| window open | 1,224 |
+| exit 0 | 998 |
+| running without a window | 183 |
+| exit 1-20 (usage message, missing argument or file) | 395 |
+| other exit code | 146 |
+| CPU exception | 67 |
 | load error | 3 |
 
 The full list, disk by disk, is in [sweeps/2026-12-23-fish-programs.md](sweeps/2026-12-23-fish-programs.md).
@@ -204,6 +204,30 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 | DefPubScreen, AZap | 928, 759 | same, with reqtools.library |
 | Post | 468 | same, with arp.library |
 | PowerPlayer | 960 | runs with the powerpacker.library in its own Libs drawer |
+| DirMaster | 108 | same as 3.1 |
+| Tek | 108 | same as 3.1 |
+| AIBB 2 | 439 | same as 3.1 |
+| DeluxeChanger | 439 | same as 3.1 |
+| GuruSettings | 542 | same as 3.1 |
+| VCLI | 542 | same as 3.1 |
+| ReflexFinal | 793 | same as 3.1 |
+| SOUNDEffect 1.30 | 793 | *fixed*: outline mode left in the window reached its gadgets |
+| Scypmon 1.7 | 878 | same as 3.1 |
+| Logic Shop 1.1 | 890 | same as 3.1 |
+| SltChr | 890 | *fixed*: its characters were painted over by the buttons |
+| Turbo Imploder 4.0 | 984 | start screen |
+| WindowDaemon 1.6.10 | 984 | same as 3.1 |
+| MemoPad 1.2 | 160 | same as 3.1 |
+| Enigmas | 367 | same as 3.1 |
+| DirUtil II 1.4 | 40 | same as 3.1 |
+| DOSHelper 1.60 | 40 | same as 3.1 |
+| Amiga Monitor 0.21 | 40 | title screen |
+| SpriteEd | 40 | *fixed*: its requesters were too wide for the screen and never appeared |
+| Eddie B's Training Log | 514 | *fixed*: its colours were lost |
+| Conquest Combat Simulator | 533 | same as 3.1 |
+| OctaMEDPlayer 1.01 | 533 | window; no module played |
+| FullView | 869 | file requester |
+| QuickFile 2.02 | 972 | same as 3.1 |
 
 ## Fails the same way on AmigaOS 3.1 (not lxa bugs)
 

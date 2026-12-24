@@ -94,6 +94,7 @@ struct LxaConUnit {
     /* Cursor state */
     BOOL   cursor_visible;       /* Whether cursor should be displayed */
     BOOL   cursor_drawn;         /* Whether cursor is currently rendered */
+    BOOL   cursor_drawn_ghost;   /* drawn dithered: the window was not active */
     WORD   cursor_drawn_x;       /* cell the drawn cursor complements */
     WORD   cursor_drawn_y;
     BOOL   in_write;             /* CMD_WRITE in progress: VBlank hook keeps off */
@@ -2042,6 +2043,12 @@ VOID _console_VBlankHook(void)
              * the text belong to the writer until it is done */
             continue;
         }
+        /* the cursor follows the window's activation */
+        if (unit && unit->cursor_drawn && unit->cu.cu_Window &&
+            unit->cursor_drawn_ghost != !(unit->cu.cu_Window->Flags & WFLG_WINDOWACTIVE)) {
+            console_hide_cursor(unit);
+            console_draw_cursor(unit);
+        }
         if (unit && unit->pending_read) {
             /* This unit has a pending async read - process input */
             console_process_input(unit);
@@ -2595,6 +2602,28 @@ static void console_clear_display(struct LxaConUnit *unit)
     unit->cu.cu_YCP = 0;
 }
 
+/* complement the cursor's cell: all of it, or the dither of a cursor in
+ * an inactive window */
+static void console_xor_cursor(struct LxaConUnit *unit, struct RastPort *rp,
+                               WORD x1, WORD y1, WORD x2, WORD y2)
+{
+    static const UWORD dither[2] = { 0x5555, 0xAAAA };
+    UWORD *old_ptrn = rp->AreaPtrn;
+    BYTE old_sz = rp->AreaPtSz;
+
+    SetDrMd(rp, COMPLEMENT);
+    SetAPen(rp, 1);  /* Will be XORed */
+    if (unit->cursor_drawn_ghost)
+    {
+        rp->AreaPtrn = (UWORD *)dither;
+        rp->AreaPtSz = 1;
+    }
+    RectFill(rp, x1, y1, x2, y2);
+    rp->AreaPtrn = old_ptrn;
+    rp->AreaPtSz = old_sz;
+    SetDrMd(rp, unit->cu.cu_DrawMode);  /* Restore draw mode */
+}
+
 /*
  * Draw cursor at current position (XOR block cursor)
  */
@@ -2611,19 +2640,19 @@ static void console_draw_cursor(struct LxaConUnit *unit)
     window = unit->cu.cu_Window;
     rp = window->RPort;
     if (!rp) return;
-    
+
     /* Calculate pixel rectangle for cursor */
     x1 = unit->cu.cu_XROrigin + (unit->cu.cu_XCP * unit->cu.cu_XRSize);
     y1 = unit->cu.cu_YROrigin + (unit->cu.cu_YCP * unit->cu.cu_YRSize);
     x2 = x1 + unit->cu.cu_XRSize - 1;
     y2 = y1 + unit->cu.cu_YRSize - 1;
-    
-    /* Draw cursor as XOR block (COMPLEMENT mode) */
-    SetDrMd(rp, COMPLEMENT);
-    SetAPen(rp, 1);  /* Will be XORed */
-    RectFill(rp, x1, y1, x2, y2);
-    SetDrMd(rp, unit->cu.cu_DrawMode);  /* Restore draw mode */
-    
+
+    /* Draw cursor as XOR block (COMPLEMENT mode); in a window that is
+     * not the active one every second pixel only (AmigaOS 3.1, probe
+     * console/inactivecursor; Fish 129 MRBackup) */
+    unit->cursor_drawn_ghost = !(window->Flags & WFLG_WINDOWACTIVE);
+    console_xor_cursor(unit, rp, x1, y1, x2, y2);
+
     unit->cursor_drawn = TRUE;
     unit->cursor_drawn_x = x1;
     unit->cursor_drawn_y = y1;
@@ -2637,14 +2666,14 @@ static void console_hide_cursor(struct LxaConUnit *unit)
     struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
-    
+
     if (!unit || !unit->cu.cu_Window) return;
     if (!unit->cursor_drawn) return;  /* Not drawn */
-    
+
     window = unit->cu.cu_Window;
     rp = window->RPort;
     if (!rp) return;
-    
+
     /* Calculate pixel rectangle for cursor */
     /* the cell the cursor was drawn in: a write may have moved the
      * cursor since it was shown */
@@ -2652,13 +2681,10 @@ static void console_hide_cursor(struct LxaConUnit *unit)
     y1 = unit->cursor_drawn_y;
     x2 = x1 + unit->cu.cu_XRSize - 1;
     y2 = y1 + unit->cu.cu_YRSize - 1;
-    
+
     /* Erase cursor with XOR (same as draw) */
-    SetDrMd(rp, COMPLEMENT);
-    SetAPen(rp, 1);
-    RectFill(rp, x1, y1, x2, y2);
-    SetDrMd(rp, unit->cu.cu_DrawMode);
-    
+    console_xor_cursor(unit, rp, x1, y1, x2, y2);
+
     unit->cursor_drawn = FALSE;
 }
 
@@ -2671,7 +2697,7 @@ static int parse_csi_params(const char *buf, int len, int *params, int max_param
     int count = 0;
     int value = 0;
     BOOL have_value = FALSE;
-    
+
     for (int i = 0; i < len && count < max_params; i++) {
         char c = buf[i];
         if (c >= '0' && c <= '9') {

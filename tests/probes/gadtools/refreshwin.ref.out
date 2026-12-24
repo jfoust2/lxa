@@ -1,0 +1,84 @@
+-- drawn when the window opened (before GT_RefreshWindow), then painted over
+button: 0
+checkbox: 0
+integer: 0
+string: 0
+listview: 0
+mx: 0
+cycle: 0
+palette: 0
+scroller: 0
+slider: 0
+text: 0
+number: 0
+text no border: 0
+-- first GT_RefreshWindow
+button: 0
+checkbox: 0
+integer: 0
+string: 0
+listview: 2400
+mx: 0
+cycle: 0
+palette: 0
+scroller: 0
+slider: 128
+text: 42
+number: 18
+text no border: 42
+-- second GT_RefreshWindow
+button: 0
+checkbox: 0
+integer: 0
+string: 0
+listview: 2400
+mx: 0
+cycle: 0
+palette: 0
+scroller: 0
+slider: 128
+text: 42
+number: 18
+text no border: 42
+-- RefreshGList of the whole list
+button: 1440
+checkbox: 387
+integer: 1465
+string: 1467
+listview: 696
+mx: 396
+cycle: 1526
+palette: 1204
+scroller: 1295
+slider: 1228
+text: 355
+number: 360
+text no border: 91
+-- RefreshGadgets from the window's first gadget
+button: 1440
+checkbox: 387
+integer: 1465
+string: 1467
+listview: 696
+mx: 396
+cycle: 1526
+palette: 1204
+scroller: 1295
+slider: 1228
+text: 355
+number: 360
+text no border: 91
+-- GT_BeginRefresh/GT_EndRefresh without damage
+button: 0
+checkbox: 0
+integer: 0
+string: 0
+listview: 0
+mx: 0
+cycle: 0
+palette: 0
+scroller: 0
+slider: 0
+text: 0
+number: 0
+text no border: 0

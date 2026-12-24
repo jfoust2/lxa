@@ -486,16 +486,15 @@ void lxa_draw_frame(struct RastPort *rp, ULONG type, BOOL recessed, WORD x, WORD
 /*
  * Ghosting of disabled gadgets: AmigaOS 3.1 overlays a sparse dot pattern
  * in BLOCKPEN (one dot every four pixels, alternate rows offset by two):
- * 0x1111 on even, 0x4444 on odd rows.  Gadget ghosting is aligned to the
- * screen bitmap in both directions (a window at an odd top edge starts its
- * rows with 0x1111 on odd RastPort rows: Exchange, golden exchange-gate);
- * phase_y is the screen row of RastPort row 0, negated.  Menus pass their
- * own phase (the bottom of the screen bar).
+ * 0x1111 on even, 0x4444 on odd rows counted from phase_y.  Gadget ghosting
+ * goes by RastPort coordinates wherever the window is: 0x1111 on odd rows
+ * (probe gadtools/strrefresh; Exchange, golden exchange-gate).  Menus pass
+ * their own phase (the bottom of the screen bar).
  */
 void lxa_ghost_rect(struct RastPort *rp, WORD x0, WORD y0, WORD x1, WORD y1, const UWORD *pens)
 {
     lxa_ghost_rect_pen(rp, x0, y0, x1, y1, (pens ? pens : g_default_pens)[BLOCKPEN],
-                       (rp && rp->Layer) ? -rp->Layer->bounds.MinY : 0);
+                       1);
 }
 
 /* the same pattern in any pen (menus ghost with BARBLOCKPEN) */
@@ -525,6 +524,60 @@ void lxa_ghost_rect_pen(struct RastPort *rp, WORD x0, WORD y0, WORD x1, WORD y1,
     SetAfPt(rp, oldpat, oldsz);
     SetAPen(rp, oldpen);
     SetDrMd(rp, olddm);
+}
+
+/*
+ * What a string gadget shows, as AmigaOS 3.1 works it out each time it
+ * renders the gadget (probe gadtools/strrefresh, the same for GadTools and
+ * plain string gadgets): NumChars is the length of the buffer, BufferPos is
+ * kept inside it, and DispPos is moved so that the cursor's cell is inside
+ * `width` pixels and no room is left unused at the end of the text.
+ * MiserPrint (Fish 928) sets BufferPos and DispPos to the length of a new
+ * text itself.  Returns the number of characters to draw (DispCount).
+ */
+WORD lxa_string_layout(struct RastPort *rp, struct StringInfo *si, WORD width)
+{
+    WORD len = 0, disp, bp, cell, w, fit;
+
+    if (!rp || !si || !si->Buffer)
+        return 0;
+    while (si->Buffer[len] != '\0' && len < si->MaxChars)
+        len++;
+    si->NumChars = len;
+    if (si->BufferPos > len)
+        si->BufferPos = len;
+    if (si->BufferPos < 0)
+        si->BufferPos = 0;
+    bp = si->BufferPos;
+    disp = si->DispPos;
+    if (disp < 0)
+        disp = 0;
+    if (disp > bp)
+        disp = bp;
+    /* the cursor: the character at BufferPos, or a space after the text */
+    cell = (bp < len) ? TextLength(rp, si->Buffer + bp, 1) : TextLength(rp, (STRPTR)" ", 1);
+    /* forward until the cursor's cell is inside */
+    w = (bp > disp ? TextLength(rp, si->Buffer + disp, bp - disp) : 0) + cell;
+    while (w > width && disp < bp)
+    {
+        w -= TextLength(rp, si->Buffer + disp, 1);
+        disp++;
+    }
+    /* back while more of the text fits */
+    w = (len > disp ? TextLength(rp, si->Buffer + disp, len - disp) : 0) + (bp == len ? cell : 0);
+    while (disp > 0)
+    {
+        WORD cw = TextLength(rp, si->Buffer + disp - 1, 1);
+
+        if (w + cw > width)
+            break;
+        w += cw;
+        disp--;
+    }
+    si->DispPos = disp;
+    fit = lxa_text_fit(rp, si->Buffer + disp, len - disp, width);
+    si->DispCount = fit;
+    return fit;
 }
 
 /* number of characters of s (len) that fit into width pixels */

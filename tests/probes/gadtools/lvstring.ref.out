@@ -1,0 +1,502 @@
+-- height 40, ShowSelected NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x32 norender noselect notext nospecial mx=0
+gad2 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x16 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0xbfff
+gad3 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,60,16x8 render select notext nospecial mx=0
+ext more=0x00000001 box=284,60,16x8
+image0 box=0,0,16x8 depth=-1
+select:
+image0 box=0,0,16x8 depth=-1
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,68,16x8 render select notext nospecial mx=0
+ext more=0x00000001 box=284,68,16x8
+image0 box=0,0,16x8 depth=-1
+select:
+image0 box=0,0,16x8 depth=-1
+gad5 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x36 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x36
+image0 box=0,0,16x20 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x36 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x36
+image0 box=0,0,184x36 depth=-1
+-- height 40, string 200x14 just below (y 81)
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,63,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=100,81,200x14
+image0 box=-6,-3,200x14 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x16 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x6 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0x3fff
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,50,16x5 render select notext nospecial mx=0
+ext more=0x00000001 box=284,50,16x5
+image0 box=0,0,16x5 depth=-1
+select:
+image0 box=0,0,16x5 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,55,16x5 render select notext nospecial mx=0
+ext more=0x00000001 box=284,55,16x5
+image0 box=0,0,16x5 depth=-1
+select:
+image0 box=0,0,16x5 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x20 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x20
+image0 box=0,0,16x10 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x20 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x34
+image0 box=0,0,184x20 depth=-1
+-- height 40, string 200x14 elsewhere (300,10)
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,63,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=300,10,200x14
+image0 box=-6,-3,200x14 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x16 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x6 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0x3fff
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,50,16x5 render select notext nospecial mx=0
+ext more=0x00000001 box=284,50,16x5
+image0 box=0,0,16x5 depth=-1
+select:
+image0 box=0,0,16x5 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,55,16x5 render select notext nospecial mx=0
+ext more=0x00000001 box=284,55,16x5
+image0 box=0,0,16x5 depth=-1
+select:
+image0 box=0,0,16x5 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x20 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x20
+image0 box=0,0,16x10 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x20 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x34
+image0 box=0,0,184x20 depth=-1
+-- height 40, string 120x12 at (20,150)
+string = non-NULL
+result = NULL
+-- height 44, string 200x14 at y 85
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,71,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=100,85,200x14
+image0 box=-6,-3,200x14 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x24 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0x7fff
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,54,16x7 render select notext nospecial mx=0
+ext more=0x00000001 box=284,54,16x7
+image0 box=0,0,16x7 depth=-1
+select:
+image0 box=0,0,16x7 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,61,16x7 render select notext nospecial mx=0
+ext more=0x00000001 box=284,61,16x7
+image0 box=0,0,16x7 depth=-1
+select:
+image0 box=0,0,16x7 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x28 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x28
+image0 box=0,0,16x14 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x28 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x42
+image0 box=0,0,184x28 depth=-1
+-- height 52, string 200x14 at y 93
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,79,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=100,93,200x14
+image0 box=-6,-3,200x14 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x32 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x16 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0xbfff
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,60,16x8 render select notext nospecial mx=0
+ext more=0x00000001 box=284,60,16x8
+image0 box=0,0,16x8 depth=-1
+select:
+image0 box=0,0,16x8 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,68,16x8 render select notext nospecial mx=0
+ext more=0x00000001 box=284,68,16x8
+image0 box=0,0,16x8 depth=-1
+select:
+image0 box=0,0,16x8 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x36 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x36
+image0 box=0,0,16x20 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x36 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x50
+image0 box=0,0,184x36 depth=-1
+-- height 60, string 200x14 at y 101
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,87,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=100,101,200x14
+image0 box=-6,-3,200x14 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x40 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x24 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0xffff
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,68,16x8 render select notext nospecial mx=0
+ext more=0x00000001 box=284,68,16x8
+image0 box=0,0,16x8 depth=-1
+select:
+image0 box=0,0,16x8 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,76,16x8 render select notext nospecial mx=0
+ext more=0x00000001 box=284,76,16x8
+image0 box=0,0,16x8 depth=-1
+select:
+image0 box=0,0,16x8 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x44 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x44
+image0 box=0,0,16x28 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x44 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x58
+image0 box=0,0,184x44 depth=-1
+-- height 61, string 200x14 at y 102
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,87,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=100,102,200x14
+image0 box=-6,-3,200x14 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x40 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x24 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0xffff
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,68,16x8 render select notext nospecial mx=0
+ext more=0x00000001 box=284,68,16x8
+image0 box=0,0,16x8 depth=-1
+select:
+image0 box=0,0,16x8 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,76,16x8 render select notext nospecial mx=0
+ext more=0x00000001 box=284,76,16x8
+image0 box=0,0,16x8 depth=-1
+select:
+image0 box=0,0,16x8 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x44 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x44
+image0 box=0,0,16x28 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x44 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x58
+image0 box=0,0,184x44 depth=-1
+-- height 66, string 200x20 at y 110
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,87,188x14 render noselect notext special mx=0
+ext more=0x00000001 box=100,110,200x20
+image0 box=-6,-3,200x20 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x40 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x24 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0xffff
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,68,16x8 render select notext nospecial mx=0
+ext more=0x00000001 box=284,68,16x8
+image0 box=0,0,16x8 depth=-1
+select:
+image0 box=0,0,16x8 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,76,16x8 render select notext nospecial mx=0
+ext more=0x00000001 box=284,76,16x8
+image0 box=0,0,16x8 depth=-1
+select:
+image0 box=0,0,16x8 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x44 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x44
+image0 box=0,0,16x28 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x44 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x64
+image0 box=0,0,184x44 depth=-1
+-- height 30, string 200x14 at y 71
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,55,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=100,71,200x14
+image0 box=-6,-3,200x14 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x8 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x2 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0x0000
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,46,16x3 render select notext nospecial mx=0
+ext more=0x00000001 box=284,46,16x3
+image0 box=0,0,16x3 depth=-1
+select:
+image0 box=0,0,16x3 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,49,16x3 render select notext nospecial mx=0
+ext more=0x00000001 box=284,49,16x3
+image0 box=0,0,16x3 depth=-1
+select:
+image0 box=0,0,16x3 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x12 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x12
+image0 box=0,0,16x6 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x12 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x26
+image0 box=0,0,184x12 depth=-1
+-- height 20, string 200x14 at y 61
+string = non-NULL
+result = NULL
+-- height 40, string 200x12 just below (y 81)
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,71,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=100,81,200x12
+image0 box=-6,-2,200x12 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x24 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0x7fff
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,54,16x7 render select notext nospecial mx=0
+ext more=0x00000001 box=284,54,16x7
+image0 box=0,0,16x7 depth=-1
+select:
+image0 box=0,0,16x7 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,61,16x7 render select notext nospecial mx=0
+ext more=0x00000001 box=284,61,16x7
+image0 box=0,0,16x7 depth=-1
+select:
+image0 box=0,0,16x7 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x28 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x28
+image0 box=0,0,16x14 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x28 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x40
+image0 box=0,0,184x28 depth=-1
+-- height 40, string 200x13 just below (y 81)
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,63,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=100,81,200x13
+image0 box=-6,-3,200x13 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x16 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x6 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0x3fff
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,50,16x5 render select notext nospecial mx=0
+ext more=0x00000001 box=284,50,16x5
+image0 box=0,0,16x5 depth=-1
+select:
+image0 box=0,0,16x5 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,55,16x5 render select notext nospecial mx=0
+ext more=0x00000001 box=284,55,16x5
+image0 box=0,0,16x5 depth=-1
+select:
+image0 box=0,0,16x5 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x20 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x20
+image0 box=0,0,16x10 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x20 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x33
+image0 box=0,0,184x20 depth=-1
+-- height 40, string 200x12 at y 60
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,71,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=100,60,200x12
+image0 box=-6,-2,200x12 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x24 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0x7fff
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,54,16x7 render select notext nospecial mx=0
+ext more=0x00000001 box=284,54,16x7
+image0 box=0,0,16x7 depth=-1
+select:
+image0 box=0,0,16x7 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,61,16x7 render select notext nospecial mx=0
+ext more=0x00000001 box=284,61,16x7
+image0 box=0,0,16x7 depth=-1
+select:
+image0 box=0,0,16x7 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x28 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x28
+image0 box=0,0,16x14 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x28 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x40
+image0 box=0,0,184x28 depth=-1
+-- height 40, string 120x14 at (20,150)
+string = non-NULL
+result = NULL
+-- height 48, string 200x12 at y 89
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,79,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=100,89,200x12
+image0 box=-6,-2,200x12 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x32 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x16 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0xbfff
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,60,16x8 render select notext nospecial mx=0
+ext more=0x00000001 box=284,60,16x8
+image0 box=0,0,16x8 depth=-1
+select:
+image0 box=0,0,16x8 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,68,16x8 render select notext nospecial mx=0
+ext more=0x00000001 box=284,68,16x8
+image0 box=0,0,16x8 depth=-1
+select:
+image0 box=0,0,16x8 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x36 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x36
+image0 box=0,0,16x20 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x36 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x48
+image0 box=0,0,184x36 depth=-1
+-- height 36, string 200x12 at y 77
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,63,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=100,77,200x12
+image0 box=-6,-2,200x12 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x16 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x6 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0x3fff
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,50,16x5 render select notext nospecial mx=0
+ext more=0x00000001 box=284,50,16x5
+image0 box=0,0,16x5 depth=-1
+select:
+image0 box=0,0,16x5 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,55,16x5 render select notext nospecial mx=0
+ext more=0x00000001 box=284,55,16x5
+image0 box=0,0,16x5 depth=-1
+select:
+image0 box=0,0,16x5 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x20 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x20
+image0 box=0,0,16x10 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x20 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x32
+image0 box=0,0,184x20 depth=-1
+-- height 28, string 200x12 at y 69
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,55,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=100,69,200x12
+image0 box=-6,-2,200x12 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x8 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x2 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0x0000
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,46,16x3 render select notext nospecial mx=0
+ext more=0x00000001 box=284,46,16x3
+image0 box=0,0,16x3 depth=-1
+select:
+image0 box=0,0,16x3 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,49,16x3 render select notext nospecial mx=0
+ext more=0x00000001 box=284,49,16x3
+image0 box=0,0,16x3 depth=-1
+select:
+image0 box=0,0,16x3 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x12 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x12
+image0 box=0,0,16x6 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x12 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x24
+image0 box=0,0,184x12 depth=-1
+-- height 26, string 200x12 at y 67
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,55,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=100,67,200x12
+image0 box=-6,-2,200x12 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x8 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x2 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0x0000
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,46,16x3 render select notext nospecial mx=0
+ext more=0x00000001 box=284,46,16x3
+image0 box=0,0,16x3 depth=-1
+select:
+image0 box=0,0,16x3 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,49,16x3 render select notext nospecial mx=0
+ext more=0x00000001 box=284,49,16x3
+image0 box=0,0,16x3 depth=-1
+select:
+image0 box=0,0,16x3 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x12 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x12
+image0 box=0,0,16x6 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x12 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x24
+image0 box=0,0,184x12 depth=-1
+-- height 40, string 120x14 just below
+string = non-NULL
+result = NULL
+-- height 40, string 199x14 just below
+string = non-NULL
+result = NULL
+-- height 40, string 201x14 just below
+string = non-NULL
+result = NULL
+-- height 40, string 260x14 just below
+string = non-NULL
+result = NULL
+-- height 40, string 200x14 at (20,150)
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,63,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=20,150,200x14
+image0 box=-6,-3,200x14 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x16 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x6 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0x3fff
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,50,16x5 render select notext nospecial mx=0
+ext more=0x00000001 box=284,50,16x5
+image0 box=0,0,16x5 depth=-1
+select:
+image0 box=0,0,16x5 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,55,16x5 render select notext nospecial mx=0
+ext more=0x00000001 box=284,55,16x5
+image0 box=0,0,16x5 depth=-1
+select:
+image0 box=0,0,16x5 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x20 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x20
+image0 box=0,0,16x10 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x20 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x34
+image0 box=0,0,184x20 depth=-1
+-- height 40, string 200x14 at (101,81)
+string = non-NULL
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=8 type=0x0104 flags=0x8204 act=0x2001 box=106,63,188x8 render noselect notext special mx=0
+ext more=0x00000001 box=101,81,200x14
+image0 box=-6,-3,200x14 depth=-1
+str buf="Two" max=41 num=0 pos=0 disp=0 undo ext font pen0=1 pen1=0 apen0=1 apen1=0 modes=0x00000000 nohook nowork
+gad2 id=7 type=0x0101 flags=0x0007 act=0x000b box=102,42,180x16 norender noselect notext nospecial mx=0
+gad3 id=7 type=0x0103 flags=0x0007 act=0x000b box=288,42,8x6 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000d hpot=0x0000 vpot=0x0000 hbody=0x0000 vbody=0x3fff
+gad4 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,50,16x5 render select notext nospecial mx=0
+ext more=0x00000001 box=284,50,16x5
+image0 box=0,0,16x5 depth=-1
+select:
+image0 box=0,0,16x5 depth=-1
+gad5 id=7 type=0x0101 flags=0x8006 act=0x0003 box=284,55,16x5 render select notext nospecial mx=0
+ext more=0x00000001 box=284,55,16x5
+image0 box=0,0,16x5 depth=-1
+select:
+image0 box=0,0,16x5 depth=-1
+gad6 id=7 type=0x0100 flags=0x8007 act=0x0000 box=284,40,16x20 render noselect notext nospecial mx=0
+ext more=0x00000001 box=284,40,16x20
+image0 box=0,0,16x10 depth=-1
+gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x20 render noselect notext nospecial mx=0
+ext more=0x00000003 box=100,40,200x34
+image0 box=0,0,184x20 depth=-1
