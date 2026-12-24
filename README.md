@@ -1,7 +1,7 @@
 # lxa
 **Linux Amiga Emulation Layer**
 
-lxa runs AmigaOS executables natively on Linux, similar to how WINE runs Windows programs. It combines a 68000 CPU emulator with AmigaOS library implementations, bridging system calls to Linux I/O and filesystem operations.
+lxa runs AmigaOS executables natively on Linux, similar to how WINE runs Windows programs. Since version 0.15 it also builds and runs natively on Windows (MinGW-w64) and since 0.16 on macOS; see [Building](doc/building.md) and, for what has been run on it, [Known-Good Programs](doc/known-good.md). It combines a 68000 CPU emulator with AmigaOS library implementations, bridging system calls to Linux I/O and filesystem operations.
 
 The long-term goal is for lxa to become a **viable development platform for Amiga software on Linux** — enabling Amiga developers to write, test, and run productivity applications and IDEs directly on commodity hardware (Linux PC, Raspberry Pi) without needing real Amiga hardware. RTG (Retargetable Graphics) via Picasso96 is the primary display strategy, targeting full true-color screens at arbitrary resolutions.
 
@@ -148,6 +148,9 @@ lxa [options] [program]
 - `-d` - Enable debug output
 - `-v` - Verbose mode
 - `--audio` / `--no-audio` - Play or mute host sound output
+- `--ntsc` - The NTSC machine (60 Hz, 640x200 Workbench); PAL is the default
+- `--classic` - The machine of 68000-era programs: fast RAM below 16 MB, no Zorro III RAM
+- `--screen` / `--rootless` - Show whole Amiga screens, or each Amiga window as a host window
 
 `rootless_mode = true` keeps the Workbench screen hidden and exposes application windows as separate host windows, which is the recommended default for app launches.
 
@@ -231,12 +234,56 @@ Built-in C: commands with full AmigaDOS template support:
 - **[Architecture](doc/architecture.md)** - Internal design and components
 - **[Building](doc/building.md)** - Detailed build instructions
 - **[Configuration](doc/configuration.md)** - Configuration guide
+- **[Known-Good Programs](doc/known-good.md)** - Programs run on lxa, with the evidence for each
+- **[Disk Images](doc/disk-images.md)** - Reading ADF and hard disk images with `lxa-image`
 - **[Testing](doc/testing.md)** - Testing guide for developers
 - **[Developer Guide](doc/developer-guide.md)** - Development workflow and standards
 - **[AGENTS.md](AGENTS.md)** - AI agent development guidelines
 - **[roadmap.md](roadmap.md)** - Project roadmap and status
 
 ## Current Status
+
+**Version 0.17.0** (2026-12-23) - The NTSC machine, and a round of commercial programs. `lxa --ntsc` (or `LXA_NTSC=1`) selects the NTSC A4000 as AmigaOS 3.1 reports it: 60 Hz VBlank and power supply, E clock 715909 Hz, a 640x200 Workbench, `ntsc.monitor` as default monitor and NTSC mode timing. PAL stays the default (probe `intuition/wbvideo`, captured on the reference in both standards; `ntsc_gtest`). Imagine 2.0 (NTSC), which refuses a PAL machine, opens its title screen as on 3.1. `doc/known-good.md` is new: the programs run on lxa, with the evidence for each. The rest was found by starting commercial programs and Fred Fish samples side by side with 3.1; each item has a probe captured on the reference.
+- Intuition: old-look screens whose DetailPen equals the BlockPen get the pens of a 0,1 screen (Photon Paint); prop gadgets are drawn in the window's or screen's pens (DiskMaster); `SetWindowTitles()` repaints only the title bar and redraws the program's gadgets in it (Photon Paint, Scribble!); disabled gadgets get 3.1's ghost pattern (3-D Professional); a window that does not fit its screen is not opened unless `WA_AutoAdjust` applies (DynaCADD); a frame redraw draws the gadget list last to first (Sculpt-Animate 4D); `ModifyProp()` redraws the gadget and those after it (Aegis Draw); `WA_ScreenTitle` works and the screen bar returns to its own title when the active window closes; custom knob images are placed from the Pot (ConcertCraft); imageclass objects start with PlanePick 0; a screen without a depth has one plane; `SCREENBEHIND` screens open at the back of the list.
+- graphics: `MakeVPort()` and `MakeScreen()` load the ViewPort's ColorMap.
+- dos: `PROGDIR:` follows `pr_HomeDir` (DynaCADD started from a script); an assign whose lock a program replaces in the DosList takes effect (Project D); `Lock()` on `CON:`/`RAW:` fails with ERROR_ACTION_NOT_KNOWN; the "No disk present" requester has 3.1's text.
+- commodities: `AttachCxObj()` and `ClearCxObjError()` leave in D0 what 3.1 leaves, and a scan of `GfxBase->copinit` ends on every word phase (Fish KCommodity runs).
+
+**Version 0.16.1** (2026-12-22) - Programs with their own drawers, and Fred Fish sample rounds.
+- The ROM and lxa's disk libraries never use A4 (`-ffixed-a4`): programs built with small data rely on A4 arriving unchanged in their hooks, as it does through 3.1's assembler libraries. Aladdin 4D 2.1 loads its scenes (probe `iffparse/hooka4`). Exception reports print all registers.
+- lxa records every library, device, font, volume and assign a program asks for and does not get: first hit in `lxa.log`, a summary at the end of the run, `lxa_get_missing_log()` for tests, JSON with `LXA_MISSING_JSON`. `tools/rdd/appmanifest.py` keeps the list in an application manifest across runs. A program's own `fonts/` drawer joins `FONTS:`.
+- Shell and dos: commands are found in every directory of a multi-directory `C:` (Commodore's Installer completes the Caligari24 install); `ENV:Sys`, `LOCALE:`, `HELP:`, `KEYMAPS:` and `PRINTERS:` exist as after a 3.1 boot; `Open()` brings up the "Please insert volume" requester as `Lock()` does; `System()`, `NewShell` and `NP_ConsoleTask` give a child its console task.
+- Intuition: menu boxes reach to the end of wide item text and a sub-menu box starts at its first sub-item (Professional Draw); the screen bar shows the active window's screen title; `DrawImage()` takes its planes by PlanePick; selected GADGHCOMP and GADGHIMAGE gadgets are drawn selected; a string gadget clears only its text area; `CUSTOMBITMAP` screens show the program's own planes (VistaPro); `ShowTitle()` redraws the windows it uncovers; the bar of a `SCREENQUIET` screen is never drawn.
+- GadTools: a listview reports its item on the GADGETUP only and `GTLV_ShowSelected` shows the label (LightRAVE); string gadgets honour centre and right justification; TEXT_KIND/NUMBER_KIND and replaced button imagery are drawn as on 3.1 (reqtools requesters).
+- console.device: the cursor is shown after every write and never drawn inside one; a unit starts in LF mode; a run of characters is drawn with one `Text()` so bold and italic glyphs keep their overhang.
+- audio.device: `ADCMD_LOCK`. ARexx: a host command's return code is parsed within its string.
+
+**Version 0.16.0** (2026-12-21) - macOS, disk images, and three 3-D programs.
+- lxa's host side builds and passes its suite natively on an Apple Silicon Mac (`doc/building.md`); `SPAsin()`/`SPAcos()` are computed in double so they match 3.1 there too.
+- `lxa-image`, a read-only reader and extractor for ADF floppies, RDB hard disks and hardfiles (OFS and FFS): commands `info`, `ls` and `extract`, with protection bits, comments and dates kept (`doc/disk-images.md`).
+- ROM budget: code outside the hot paths is built with `-Os`, which freed 25.6 kB; every build prints the free space (`doc/rom-budget.md`).
+- Display: a front screen that starts below the top of the display shows the screens behind it above it, each in its own resolution and colours. `MoveScreen()`, `ScreenPosition()` and `OpenScreen()` keep 3.1's limits (Sculpt 3D's Observer strip, VideoScape 3D).
+- Intuition: requester gadgets take mouse and keyboard input (Sculpt 3D's dialogs); the menu button is no IDCMP_MOUSEBUTTONS without `WFLG_RMBTRAP`, and qualifiers carry every held button; `CloseWindow()` repaints the title bar it uncovers; a sub-menu box covers only its sub-items; `DisplayAlert()` shows the alert on a screen of its own.
+- graphics: `ClipBlit()` and `BltBitMapRastPort()` honour the destination's write mask; RastPort minterms are computed as on 3.1 and `RectFill()` honours minterms a program wrote (Deluxe Paint II/III).
+- dos: the file-system port answers packets sent with `DoPkt()` (set date, protect, comment, locate, examine, rename, delete, ...) and `DeviceProc()` resolves relative names (LHArc sets file dates); RAM: lists newest entries first.
+- audio.device: a write cycle takes its real time (VideoScape 3D's render no longer stalls the system).
+- Host keyboard: numeric keypad and punctuation keys; Control+Alt (Control+Option) turns the digit row into the keypad for keyboards without one; auto-repeat carries IEQUALIFIER_REPEAT; `LXA_KEYTRACE=1` prints each key event.
+- exec: `WaitIO()`/`DoIO()` leave 3.1's value in D1, and a write to an FPU control register leaves the FPU in its null state.
+
+**Version 0.15.1** (2026-12-20) - Behaviour of Kickstart 1.3 and 3.1 that old programs depend on, found with the AMICUS disks and a Fred Fish sample (`doc/sweeps/2026-12-20-fish-sample.md`).
+- dos and Shell: a command in a script gets the shell's standard input, not the script; the CLI unloads what `cli_Module` holds when a command ends (PowerPacker- and Imploder-crunched programs, detaching programs); `RunCommand()` keeps the longword below `tc_SPLower` free (Aztec C) and starts with IoErr 0; a `CreateNewProc()` child sees the stack it asked for; file dates are in local time; `Info()` reports sizes that fit 32 bits.
+- exec: library calls return with N/Z set from D0 where 3.1 does (probe `exec/retflags`, 63 calls); `MEMF_REVERSE` works; `GetSysTime()` never repeats or goes backwards; the CIA resources have 3.1's IntVector layout and the system's own vectors are taken (Fish StopWatch).
+- Intuition: prop gadgets are grabbed on the knob, drag along each free axis and page by one knob, with Pots computed as on 3.1 (probe `intuition/propclick`); borderless windows keep their filled title strip (Turbo Silver); `SetWindowTitles()` and `WindowLimits()` set their fields as on 3.1.
+- Math: mathffp keeps D1 as 1.3 and 3.1 do; mathieeedoubbas rounds like the FPU on the default 68040 machine and like Kickstart's software routines with `--classic`.
+- asl: a file requester without a drawer lists the current directory.
+- Windows host: a directory can be renamed while files inside it are open; `MakeLink(LINK_SOFT)` fails cleanly where the host cannot make symbolic links.
+
+**Version 0.15.0** (2026-12-19) - Native Windows port. `lxa.exe`, `liblxa.dll` and the test drivers build with MinGW-w64 and run without WSL (`doc/building.md`). The POSIX calls lxa uses are provided by `src/lxa/win32`: host paths, Amiga file names that Windows forbids, NTFS streams for protection bits and comments, 64-bit file IDs for locks, console input and the frame timer. Also new:
+- Classic mode, `lxa --classic` (or `LXA_CLASSIC=1`), for programs of the 68000 era: fast RAM at $200000, no Zorro III RAM, MOVE from SR allowed in user mode. The A4000 of the reference stays the default.
+- Display: HAM and Extra-Halfbrite screens show their colours; host windows have the pixel shape of the Amiga screen mode; the front screen is the one shown after `ScreenToBack()`/`ScreenToFront()`/`CloseScreen()`; Escape is a key of the Amiga program instead of quitting lxa; `--screen` and `--rootless` choose the window mode.
+- Intuition: window dragging with an outline, windows kept on the screen, IDCMP_MOUSEMOVE only when asked for, redraw of uncovered frames with one IDCMP_REFRESHWINDOW per window (measured on Kickstart 1.3 and AmigaOS 3.1); `WBENCHSCREEN` windows open on the frontmost screen of that type; backdrop windows get input last; redrawing a frame or gadget leaves the program's RastPort alone.
+- Math: mathffp `SPMul()`, `SPDiv()`, `SPFix()` and the overflow cases are bit-exact with Kickstart 1.3 and 3.1 (InterChange wrote 199 for 200).
+- narrator.device and printer.device accept the shorter requests of 1.x programs.
 
 **Version 0.14.0** - Phase 252: BOOPSI class completeness. itexticlass, frbuttonclass, groupgclass and pointerclass exist, sysiclass draws every image as on AmigaOS 3.1 (old look, scaled to the screen font, window and screen gadgets stretched to the title bar height), and buttongclass/propgclass objects are 3.1's custom gadgets. Intuition drives custom gadgets with GM_HITTEST/GM_GOACTIVE/GM_HANDLEINPUT, so colorwheel, gradientslider and tapedeck gadgets follow the mouse with 3.1's event sequence, and ObtainGIRPort hands out a RastPort copy. System requesters are built like 3.1's (frbuttonclass buttons on the caller's IntuiTexts, the body drawn by a trailing gadget's image), and old-look screens, window titles and menus in larger fonts match the reference pixel for pixel.
 
