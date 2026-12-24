@@ -245,6 +245,15 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.4** (2026-12-24) - Fred Fish rounds 24 to 26 (36 disks, 321 programs; 309 disks and 2,742 programs in all). Each fix has a probe whose expected output comes from AmigaOS 3.1.
+- Intuition: a `PREDRAWN` requester shows the program's `ImageBMap` and nothing else (Fish 801 Convert's "about" panel was missing; probe `intuition/reqpredrawn`).
+- Intuition: an IntuiText is drawn in the style of its `ITextFont` - bold, underlined, italic - and the RastPort gets its own style back (Fish 346 TextPaint; probe `intuition/itextstyle`).
+- graphics: `LoadRGB4()`, `SetRGB4()` and `SetRGB32()` through a copy of a screen's ViewPort recolour that screen, and `ColorMap.cm_vp` keeps pointing at the screen's ViewPort (Fish 129 MRBackup 2.1 stayed in the default colours; probe `graphics/loadrgb4copy`).
+- graphics: Bobs and VSprites are drawn through the RastPort's layer, at layer coordinates and clipped at its edge (Fish 586 The Gallows drew its Bobs 11 rows too high in a GIMMEZEROZERO window; probe `graphics/bobwindow`).
+- graphics: `SetRGB4()` and `SetRGB4CM()` treat gun values above 15 as 3.1 does - they differ from each other (Fish 958 Test Maker; probe `graphics/setrgb4wide`).
+- gadtools: a slider's level text is placed by its own width unless `GTSL_MaxPixelLen` is given, and it is part of the gadget's bounds (Fish 928 MiserPrint showed "14" left of the label instead of beside the slider; probe `gadtools/sliderlevel`).
+- `MoveSprite()` now reports that simple sprites are not displayed (stub inventory; roadmap Phase 256).
+
 **Version 0.17.3** (2026-12-24) - Three more Fred Fish rounds (36 disks, 295 programs; 273 disks and 2,421 programs in all, `doc/sweeps/2026-12-23-fish-programs.md`). Each fix below has a probe whose expected output comes from AmigaOS 3.1.
 - console.device: a line feed that directly follows an automatic wrap at the last column does not move down a second time, and a backspace in column 0 goes to the end of the line above (Fish 527 PicBase showed an empty line in its information window; probe `console/lastcol`).
 - Intuition: `ActivateGadget()` of a `GACT_IMMEDIATE` string gadget sends IDCMP_GADGETDOWN, and it refuses while another gadget is active (Fish 574 NewZAP waited for that message; probe `intuition/actgadmsg`).

@@ -577,6 +577,14 @@
  },
  {
   "lib": "graphics",
+  "function": "MoveSprite",
+  "kind": "partial",
+  "detail": "partial: position is recorded, simple sprites are not displayed (Phase 256)",
+  "file": "src/rom/lxa_graphics.c",
+  "symbol": "_graphics_MoveSprite"
+ },
+ {
+  "lib": "graphics",
   "function": "private2",
   "kind": "private",
   "detail": "private/reserved slot",

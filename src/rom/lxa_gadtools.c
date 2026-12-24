@@ -132,6 +132,10 @@ struct GTGadgetData
     WORD lv_scroll_w;
     WORD lv_ih;          /* LISTVIEW line height: font + LAYOUTA_Spacing, or GTLV_ItemHeight */
     WORD level_x0;          /* slider level field, relative to the box */
+    WORD level_w;           /* its width: GTSL_MaxPixelLen, else the text's own width */
+    WORD erase_x0;          /* what the level has covered since it was last drawn */
+    WORD erase_w;
+    UBYTE max_pixel_given;  /* GTSL_MaxPixelLen was in the tag list */
     UWORD pal_depth;
     UWORD pal_offset;
     WORD pal_cols, pal_rows;
@@ -985,23 +989,36 @@ static void gt_position_slider_level_text(struct GTGadgetData *data,
     H = data->box_h;
     fh = gt_font_ysize(data->font);
 
+    WORD box;
+
+    /* Without GTSL_MaxPixelLen the level's field is as wide as the text
+     * itself: on 3.1 "14" stands directly left of the slider whatever
+     * GTSL_MaxLevelLen says (probe gadtools/sliderlevel; Fish 928
+     * MiserPrint).  With it the text is justified inside that width. */
     text_width = gt_text_width(data->font, level_text->IText, gt_strlen(level_text->IText));
-    if (text_width > (WORD)data->max_pixel_len)
-        text_width = (WORD)data->max_pixel_len;
-
-    if (data->justification == GTJ_RIGHT)
-        text_left = (WORD)data->max_pixel_len - text_width;
-    else if (data->justification == GTJ_CENTER)
-        text_left = ((WORD)data->max_pixel_len - text_width) / 2;
+    if (data->max_pixel_given)
+    {
+        box = (WORD)data->max_pixel_len;
+        if (text_width > box)
+            text_width = box;
+        if (data->justification == GTJ_RIGHT)
+            text_left = box - text_width;
+        else if (data->justification == GTJ_CENTER)
+            text_left = (box - text_width) / 2;
+        else
+            text_left = 0;
+        if (text_left < 0)
+            text_left = 0;
+    }
     else
+    {
+        box = text_width;
         text_left = 0;
-
-    if (text_left < 0)
-        text_left = 0;
+    }
 
     if (place & PLACETEXT_LEFT)
     {
-        level_text->LeftEdge = -((WORD)data->max_pixel_len) - 8 + text_left;
+        level_text->LeftEdge = -box - 8 + text_left;
         level_text->TopEdge  = (H - fh + 1) >> 1;
     }
     else if (place & PLACETEXT_RIGHT)
@@ -1011,13 +1028,25 @@ static void gt_position_slider_level_text(struct GTGadgetData *data,
     }
     else if (place & PLACETEXT_ABOVE)
     {
-        level_text->LeftEdge = (W - (WORD)data->max_pixel_len) / 2 + text_left;
+        level_text->LeftEdge = (W - box) / 2 + text_left;
         level_text->TopEdge  = -fh - 4;
     }
     else
     {
-        level_text->LeftEdge = (W - (WORD)data->max_pixel_len) / 2 + text_left;
+        level_text->LeftEdge = (W - box) / 2 + text_left;
         level_text->TopEdge  = H + 3;
+    }
+    /* remember everything the level has covered until it is redrawn */
+    {
+        WORD x0 = level_text->LeftEdge - text_left;
+        WORD e0 = data->erase_w > 0 ? data->erase_x0 : x0;
+        WORD e1 = data->erase_w > 0 ? data->erase_x0 + data->erase_w : x0 + box;
+
+        if (x0 < e0) e0 = x0;
+        if (x0 + box > e1) e1 = x0 + box;
+        data->erase_x0 = e0;
+        data->erase_w = e1 - e0;
+        data->level_w = box;
     }
     data->level_x0 = level_text->LeftEdge - text_left;
 }
@@ -1872,6 +1901,7 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
                 data->max_pixel_len = GetTagData(GTSL_MaxPixelLen,
                                                  (ULONG)(max_level_len * gt_text_width(font, (CONST_STRPTR)"0", 1)),
                                                  taglist);
+                data->max_pixel_given = gt_find_tagitem(GTSL_MaxPixelLen, taglist) != NULL;
                 data->disp_func = (LONG (*)(struct Gadget *, LONG))GetTagData(GTSL_DispFunc, 0, taglist);
                 data->level_buffer = (STRPTR)AllocMem(max_level_len + 1, MEMF_CLEAR | MEMF_PUBLIC);
                 if (!data->format || !data->level_buffer)
@@ -1957,8 +1987,32 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
             gt_images(&b, pub, 0, 0, fw, fhh, FRAME_BUTTON, FALSE, FALSE);
             gt_label(&b, pub, PLACETEXT_LEFT, L, T, W, H, us, GMORE_BOUNDS | GMORE_GADGETHELP);
             /* the slider level beside the box widens the bounds */
-            if (pub && data->level_text && (data->level_place & PLACETEXT_RIGHT))
-                ((struct ExtGadget *)pub)->BoundsWidth += (WORD)data->max_pixel_len;
+            if (pub && data->level_text && data->level_buffer)
+            {
+                struct ExtGadget *eg = (struct ExtGadget *)pub;
+                struct IntuiText *lt = data->level_text;
+                WORD lfh = gt_font_ysize(data->font);
+                WORD x0, x1;
+
+                data->box_w = W;
+                data->box_h = H;
+                gt_format_slider_level(data->level_buffer, data->max_level_len + 1, data->format,
+                                       data->disp_func ? data->disp_func(pub, data->value) : data->value);
+                gt_position_slider_level_text(data, lt, W, H);
+                x0 = L + data->level_x0;
+                /* right of the box the field starts 8 pixels away (the text
+                 * itself at 7: its first column is empty) */
+                x1 = x0 + data->level_w + ((data->level_place & PLACETEXT_RIGHT) ? 1 : 0);
+                WORD y0 = T + lt->TopEdge, y1 = y0 + lfh + ((data->level_place & (PLACETEXT_ABOVE | PLACETEXT_BELOW)) ? 4 : 0);
+                WORD bx1 = eg->BoundsLeftEdge + eg->BoundsWidth, by1 = eg->BoundsTopEdge + eg->BoundsHeight;
+
+                if (x0 < eg->BoundsLeftEdge) eg->BoundsLeftEdge = x0;
+                if (y0 < eg->BoundsTopEdge) eg->BoundsTopEdge = y0;
+                if (x1 > bx1) bx1 = x1;
+                if (y1 > by1) by1 = y1;
+                eg->BoundsWidth = bx1 - eg->BoundsLeftEdge;
+                eg->BoundsHeight = by1 - eg->BoundsTopEdge;
+            }
             break;
         }
 
@@ -2744,8 +2798,11 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
                 struct IntuiText *lt = data->level_text;
                 /* clear the level text field before redrawing it */
                 SetAPen(rp, pens[BACKGROUNDPEN]);
-                RectFill(rp, L + data->level_x0, T + lt->TopEdge,
-                         L + data->level_x0 + (WORD)data->max_pixel_len - 1, T + lt->TopEdge + fh - 1);
+                if (data->erase_w > 0)
+                    RectFill(rp, L + data->erase_x0, T + lt->TopEdge,
+                             L + data->erase_x0 + data->erase_w - 1, T + lt->TopEdge + fh - 1);
+                data->erase_x0 = data->level_x0;
+                data->erase_w = data->level_w;
                 gt_draw_text(rp, L + lt->LeftEdge, T + lt->TopEdge, lt->IText, gt_strlen(lt->IText),
                              pens[TEXTPEN], -1);
             }

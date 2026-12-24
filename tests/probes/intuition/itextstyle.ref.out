@@ -1,0 +1,48 @@
+-- plain
+IntuiTextLength = 56
+pixels = 161
+pixels in the underline row = 4
+rightmost pixel = 54
+AlgoStyle after = 0x00000000
+-- bold
+IntuiTextLength = 56
+pixels = 223
+pixels in the underline row = 5
+rightmost pixel = 55
+AlgoStyle after = 0x00000000
+-- underlined
+IntuiTextLength = 56
+pixels = 211
+pixels in the underline row = 54
+rightmost pixel = 55
+AlgoStyle after = 0x00000000
+-- italic
+IntuiTextLength = 56
+pixels = 161
+pixels in the underline row = 4
+rightmost pixel = 56
+AlgoStyle after = 0x00000000
+-- bold underlined
+IntuiTextLength = 56
+pixels = 273
+pixels in the underline row = 55
+rightmost pixel = 56
+AlgoStyle after = 0x00000000
+-- plain font, RastPort bold
+IntuiTextLength = 56
+pixels = 161
+pixels in the underline row = 4
+rightmost pixel = 54
+AlgoStyle after = 0x00000002
+-- no font, RastPort bold
+IntuiTextLength = 56
+pixels = 223
+pixels in the underline row = 5
+rightmost pixel = 55
+AlgoStyle after = 0x00000002
+-- no font, RastPort plain
+IntuiTextLength = 56
+pixels = 161
+pixels in the underline row = 4
+rightmost pixel = 54
+AlgoStyle after = 0x00000000

@@ -15,10 +15,10 @@
 
 #define LXA_VERSION_MAJOR   0
 #define LXA_VERSION_MINOR   17
-#define LXA_VERSION_PATCH   3
+#define LXA_VERSION_PATCH   4
 
 
-#define LXA_VERSION_STRING  "0.17.3"
+#define LXA_VERSION_STRING  "0.17.4"
 
 /* Build date - automatically set by compiler */
 #define LXA_BUILD_DATE      __DATE__

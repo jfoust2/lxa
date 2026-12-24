@@ -1,0 +1,151 @@
+-- no format
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=7 type=0x0103 flags=0x0007 act=0x000b box=104,42,112x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000b hpot=0xaf27 vpot=0x0000 hbody=0x0ccc vbody=0x0000
+gad2 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,120x14 render noselect text nospecial mx=0
+ext more=0x00000003 box=68,40,152x14
+itext0 t="LPI" l=-32 tp=3 fp=1 bp=0 dm=0 font=topaz.font/8
+image0 box=0,0,120x14 depth=-1
+-- %ld, maxlen 2
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=7 type=0x0103 flags=0x0007 act=0x000b box=104,42,112x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000b hpot=0xaf27 vpot=0x0000 hbody=0x0ccc vbody=0x0000
+gad2 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,120x14 render noselect text nospecial mx=0
+ext more=0x00000003 box=68,40,152x14
+itext0 t="LPI" l=-32 tp=3 fp=1 bp=0 dm=0 font=topaz.font/8
+image0 box=0,0,120x14 depth=-1
+-- %ld, maxlen 5
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=7 type=0x0103 flags=0x0007 act=0x000b box=104,42,112x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000b hpot=0xaf27 vpot=0x0000 hbody=0x0ccc vbody=0x0000
+gad2 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,120x14 render noselect text nospecial mx=0
+ext more=0x00000003 box=68,40,152x14
+itext0 t="LPI" l=-32 tp=3 fp=1 bp=0 dm=0 font=topaz.font/8
+image0 box=0,0,120x14 depth=-1
+-- %ld, maxlen 11
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=7 type=0x0103 flags=0x0007 act=0x000b box=104,42,112x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000b hpot=0xaf27 vpot=0x0000 hbody=0x0ccc vbody=0x0000
+gad2 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,120x14 render noselect text nospecial mx=0
+ext more=0x00000003 box=68,40,152x14
+itext0 t="LPI" l=-32 tp=3 fp=1 bp=0 dm=0 font=topaz.font/8
+image0 box=0,0,120x14 depth=-1
+-- %2ld, maxlen 2
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=7 type=0x0103 flags=0x0007 act=0x000b box=104,42,112x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000b hpot=0xaf27 vpot=0x0000 hbody=0x0ccc vbody=0x0000
+gad2 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,120x14 render noselect text nospecial mx=0
+ext more=0x00000003 box=68,40,152x14
+itext0 t="LPI" l=-32 tp=3 fp=1 bp=0 dm=0 font=topaz.font/8
+image0 box=0,0,120x14 depth=-1
+-- %2ld, maxlen 11
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=7 type=0x0103 flags=0x0007 act=0x000b box=104,42,112x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000b hpot=0xaf27 vpot=0x0000 hbody=0x0ccc vbody=0x0000
+gad2 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,120x14 render noselect text nospecial mx=0
+ext more=0x00000003 box=68,40,152x14
+itext0 t="LPI" l=-32 tp=3 fp=1 bp=0 dm=0 font=topaz.font/8
+image0 box=0,0,120x14 depth=-1
+-- %ld, no maxlen
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=7 type=0x0103 flags=0x0007 act=0x000b box=104,42,112x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000b hpot=0xaf27 vpot=0x0000 hbody=0x0ccc vbody=0x0000
+gad2 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,120x14 render noselect text nospecial mx=0
+ext more=0x00000003 box=68,40,152x14
+itext0 t="LPI" l=-32 tp=3 fp=1 bp=0 dm=0 font=topaz.font/8
+image0 box=0,0,120x14 depth=-1
+-- %ld, maxlen 5, no label
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=7 type=0x0103 flags=0x0007 act=0x000b box=104,42,112x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000b hpot=0xaf27 vpot=0x0000 hbody=0x0ccc vbody=0x0000
+gad2 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,120x14 render noselect notext nospecial mx=0
+ext more=0x00000003 box=76,40,144x14
+image0 box=0,0,120x14 depth=-1
+-- %ld, maxlen 5, label right
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=7 type=0x0103 flags=0x0007 act=0x000b box=104,42,112x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000b hpot=0xaf27 vpot=0x0000 hbody=0x0ccc vbody=0x0000
+gad2 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,120x14 render noselect text nospecial mx=0
+ext more=0x00000003 box=76,40,176x14
+itext0 t="LPI" l=127 tp=3 fp=1 bp=0 dm=0 font=topaz.font/8
+image0 box=0,0,120x14 depth=-1
+-- %ld, maxlen 5, level right
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=7 type=0x0103 flags=0x0007 act=0x000b box=104,42,112x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000b hpot=0xaf27 vpot=0x0000 hbody=0x0ccc vbody=0x0000
+gad2 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,120x14 render noselect text nospecial mx=0
+ext more=0x00000003 box=68,40,176x14
+itext0 t="LPI" l=-32 tp=3 fp=1 bp=0 dm=0 font=topaz.font/8
+image0 box=0,0,120x14 depth=-1
+-- %ld, maxlen 5, level above
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=7 type=0x0103 flags=0x0007 act=0x000b box=104,42,112x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000b hpot=0xaf27 vpot=0x0000 hbody=0x0ccc vbody=0x0000
+gad2 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,120x14 render noselect text nospecial mx=0
+ext more=0x00000003 box=68,28,152x26
+itext0 t="LPI" l=-32 tp=3 fp=1 bp=0 dm=0 font=topaz.font/8
+image0 box=0,0,120x14 depth=-1
+-- %ld, maxlen 5, label and level left, long label
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=7 type=0x0103 flags=0x0007 act=0x000b box=104,42,112x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000b hpot=0xaf27 vpot=0x0000 hbody=0x0ccc vbody=0x0000
+gad2 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,120x14 render noselect text nospecial mx=0
+ext more=0x00000003 box=-20,40,240x14
+itext0 t="Lines per inch" l=-120 tp=3 fp=1 bp=0 dm=0 font=topaz.font/8
+image0 box=0,0,120x14 depth=-1
+-- Lines %ld, maxlen 9
+gad0 id=0 type=0x0100 flags=0x0003 act=0x0000 box=0,0,0x0 norender noselect notext nospecial mx=0
+gad1 id=7 type=0x0103 flags=0x0007 act=0x000b box=104,42,112x10 render noselect notext special mx=0
+image0 box=0,0,0x0 depth=0 nodata pick=0x00 onoff=0x00
+prop flags=0x000b hpot=0xaf27 vpot=0x0000 hbody=0x0ccc vbody=0x0000
+gad2 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,120x14 render noselect notext nospecial mx=0
+ext more=0x00000003 box=28,40,192x14
+image0 box=0,0,120x14 depth=-1
+-- pixels: %ld, maxlen 2
+left: -23 .. -10
+right: none
+above: none
+-- pixels: %ld, maxlen 5
+left: -23 .. -10
+right: none
+above: none
+-- pixels: %ld, maxlen 11
+left: -23 .. -10
+right: none
+above: none
+-- pixels: %4ld, maxlen 5
+left: -23 .. -10
+right: none
+above: none
+-- pixels: %ld, maxlen 5, right
+left: none
+right: 128 .. 141
+above: none
+-- pixels: %ld, maxlen 5, above
+left: none
+right: none
+above: 53 .. 66
+-- pixels: %ld, maxlen 5, MaxPixelLen 64
+left: -71 .. -58
+right: none
+above: none
+-- pixels: MaxPixelLen 64, GTJ_RIGHT
+left: -23 .. -10
+right: none
+above: none
+-- pixels: MaxPixelLen 64, GTJ_CENTER
+left: -47 .. -34
+right: none
+above: none

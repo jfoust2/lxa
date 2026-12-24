@@ -140,18 +140,18 @@ runs.
 
 ### Fred Fish
 
-Twenty-three random samples of twelve disks each were run on the Windows build between 2026-12-20 and
-2026-12-24: 273 disks, 2,421 programs, each started without arguments and left alone for about 12
+Twenty-six random samples of twelve disks each were run on the Windows build between 2026-12-20 and
+2026-12-24: 309 disks, 2,742 programs, each started without arguments and left alone for about 12
 emulated seconds.
 
 | status | programs |
 |---|---|
-| window open | 972 |
-| exit 0 | 798 |
-| running without a window | 145 |
-| exit 1-20 (usage message, missing argument or file) | 324 |
-| other exit code | 130 |
-| CPU exception | 49 |
+| window open | 1,099 |
+| exit 0 | 915 |
+| running without a window | 163 |
+| exit 1-20 (usage message, missing argument or file) | 361 |
+| other exit code | 141 |
+| CPU exception | 60 |
 | load error | 3 |
 
 The full list, disk by disk, is in [sweeps/2026-12-23-fish-programs.md](sweeps/2026-12-23-fish-programs.md).
@@ -182,6 +182,15 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 | AIB, AmiGantt, Hanoi | 623, 248, 54 | same as 3.1 |
 | FMsynth, D110 editor demo, GfxMem, Eaters, Powerpacker Patcher | 956, 515, 14, 660, 515 | same as 3.1 |
 | Arq, ToolManager 1.4, AutoCLI, IR-Runner | 527, 567, 943 | same as 3.1 (no window when started without the Workbench) |
+| Convert | 801 | *fixed*: predrawn requester |
+| MRBackup 2.1 | 129 | *fixed*: colours loaded through a copy of the ViewPort |
+| TextPaint | 346 | *fixed*: bold and underlined IntuiText (needs its own xcolor.library) |
+| The Gallows | 586 | *fixed*: Bobs in a window |
+| MiserPrint | 928 | *fixed*: slider level text; its Port string still differs (roadmap Phase 256) |
+| Test Maker | 958 | *fixed*: `SetRGB4()` with wide values |
+| Az, Glib, Heart3d, MegaBall, MineClearer, P-Compress, P-Writer, P-Animate Editor, EraseDisk, Luna, Steal, PhoneBill, Minesweeper | 228, 236, 477, 541, 595, 650, 801, 917, 960 | same as 3.1 |
+| CloseMe, DSM, BlitLab, Pz15, CassEti, IFSLab, MemSnap, ABackup, BioRhythm | 167, 191, 346, 696, 759 | same as 3.1 |
+| MandelMountains, Pcopy, Maths Adventure, HDClick, K4 Editor, Annotate, PriMan | 383, 602, 605, 657, 928 | same as 3.1 |
 | SunClock | 704 | same as 3.1 |
 | LandScape | 521 | same as 3.1 |
 | Larn | 63 | same as 3.1 |
@@ -191,6 +200,10 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 | SeePix, VLT, LSlab | 785, 410, 478 | same, with arp.library |
 | Columns, FontConv `fc` | 900, 528 | same, with arp.library |
 | IR-Editor | 943 | same, with req.library |
+| Contour 4D, Tree 4D | 586 | same, with req.library |
+| DefPubScreen, AZap | 928, 759 | same, with reqtools.library |
+| Post | 468 | same, with arp.library |
+| PowerPlayer | 960 | runs with the powerpacker.library in its own Libs drawer |
 
 ## Fails the same way on AmigaOS 3.1 (not lxa bugs)
 

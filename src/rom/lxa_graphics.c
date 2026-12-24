@@ -1536,6 +1536,43 @@ static BOOL graphics_bob_save_bitmap(struct RastPort *rp, struct VSprite *vSprit
     return TRUE;
 }
 
+/*
+ * GELs are drawn through the RastPort's layer on 3.1: a Bob's X/Y are
+ * layer coordinates and the Bob is clipped at the layer's edge (probe
+ * graphics/bobwindow; Fish 586 The Gallows draws Bobs into a
+ * GIMMEZEROZERO window).  Turns a w x h box at x,y of rp into bitmap
+ * coordinates; *sx,*sy receive what was clipped off at the left and top.
+ * Returns FALSE when nothing is left.
+ */
+static BOOL graphics_gel_box(struct RastPort *rp, WORD *x, WORD *y, WORD *sx, WORD *sy,
+                             WORD *w, WORD *h)
+{
+    struct Layer *l = rp->Layer;
+    LONG x0, y0, x1, y1, cx0, cy0, cx1, cy1;
+
+    *sx = 0;
+    *sy = 0;
+    if (!l)
+        return TRUE;
+    x0 = (LONG)*x + l->bounds.MinX - l->Scroll_X;
+    y0 = (LONG)*y + l->bounds.MinY - l->Scroll_Y;
+    x1 = x0 + *w - 1;
+    y1 = y0 + *h - 1;
+    cx0 = x0 < l->bounds.MinX ? l->bounds.MinX : x0;
+    cy0 = y0 < l->bounds.MinY ? l->bounds.MinY : y0;
+    cx1 = x1 > l->bounds.MaxX ? l->bounds.MaxX : x1;
+    cy1 = y1 > l->bounds.MaxY ? l->bounds.MaxY : y1;
+    if (cx0 > cx1 || cy0 > cy1)
+        return FALSE;
+    *sx = (WORD)(cx0 - x0);
+    *sy = (WORD)(cy0 - y0);
+    *x = (WORD)cx0;
+    *y = (WORD)cy0;
+    *w = (WORD)(cx1 - cx0 + 1);
+    *h = (WORD)(cy1 - cy0 + 1);
+    return TRUE;
+}
+
 static VOID graphics_save_bob_background(struct RastPort *rp, struct VSprite *vSprite)
 {
     struct BitMap save_bm;
@@ -1543,8 +1580,13 @@ static VOID graphics_save_bob_background(struct RastPort *rp, struct VSprite *vS
     if (!graphics_bob_save_bitmap(rp, vSprite, &save_bm))
         return;
 
-    BltBitMapCore(rp->BitMap, vSprite->X, vSprite->Y, &save_bm, 0, 0,
-                  (WORD)(vSprite->Width << 4), vSprite->Height, 0xC0, 0xFF, NULL, 0);
+    {
+        WORD x = vSprite->X, y = vSprite->Y, sx, sy;
+        WORD w = (WORD)(vSprite->Width << 4), h = vSprite->Height;
+
+        if (graphics_gel_box(rp, &x, &y, &sx, &sy, &w, &h))
+            BltBitMapCore(rp->BitMap, x, y, &save_bm, sx, sy, w, h, 0xC0, 0xFF, NULL, 0);
+    }
 }
 
 /* put back the background a SAVEBACK Bob covered at OldX/OldY */
@@ -1559,8 +1601,11 @@ static VOID graphics_restore_bob_background(struct RastPort *rp, struct VSprite 
     if ((vSprite->Flags & (SAVEBACK | BACKSAVED)) == (SAVEBACK | BACKSAVED) &&
         (bob->Flags & SAVEBOB) == 0 && graphics_bob_save_bitmap(rp, vSprite, &save_bm))
     {
-        BltBitMapCore(&save_bm, 0, 0, rp->BitMap, vSprite->OldX, vSprite->OldY,
-                      (WORD)(vSprite->Width << 4), vSprite->Height, 0xC0, 0xFF, NULL, 0);
+        WORD x = vSprite->OldX, y = vSprite->OldY, sx, sy;
+        WORD w = (WORD)(vSprite->Width << 4), h = vSprite->Height;
+
+        if (graphics_gel_box(rp, &x, &y, &sx, &sy, &w, &h))
+            BltBitMapCore(&save_bm, sx, sy, rp->BitMap, x, y, w, h, 0xC0, 0xFF, NULL, 0);
     }
     vSprite->Flags &= ~BACKSAVED;
 }
@@ -1679,11 +1724,18 @@ static VOID graphics_draw_vsprite(struct GfxBase *GfxBase,
                                   struct VSprite *vSprite)
 {
     struct BitMap src_bm;
+    WORD gx, gy, gsx, gsy, gw, gh;
 
     if (!rp || !rp->BitMap || !vSprite)
         return;
 
     if (!graphics_build_vsprite_bitmap(vSprite, &src_bm))
+        return;
+    gx = vSprite->X;
+    gy = vSprite->Y;
+    gw = (WORD)(vSprite->Width << 4);
+    gh = vSprite->Height;
+    if (!graphics_gel_box(rp, &gx, &gy, &gsx, &gsy, &gw, &gh))
         return;
 
     /*
@@ -1715,24 +1767,22 @@ static VOID graphics_draw_vsprite(struct GfxBase *GfxBase,
                                         (PLANEPTR)0xFFFFFFFF : NULL;
         }
 
-        BltBitMapCore(&pick_bm, 0, 0, rp->BitMap, vSprite->X, vSprite->Y,
-                      (WORD)(vSprite->Width << 4), vSprite->Height, 0xC0, pick,
+        BltBitMapCore(&pick_bm, gsx, gsy, rp->BitMap, gx, gy, gw, gh, 0xC0, pick,
                       (vSprite->Flags & OVERLAY) ? shadow : NULL, src_bm.BytesPerRow);
         if (shadow)
-            BltBitMapCore(&pick_bm, 0, 0, rp->BitMap, vSprite->X, vSprite->Y,
-                          (WORD)(vSprite->Width << 4), vSprite->Height, 0xC0,
+            BltBitMapCore(&pick_bm, gsx, gsy, rp->BitMap, gx, gy, gw, gh, 0xC0,
                           (UBYTE)~pick, shadow, src_bm.BytesPerRow);
         return;
     }
 
     BltBitMapCore(&src_bm,
-                  0,
-                  0,
+                  gsx,
+                  gsy,
                   rp->BitMap,
-                  vSprite->X,
-                  vSprite->Y,
-                  (WORD)(vSprite->Width << 4),
-                  vSprite->Height,
+                  gx,
+                  gy,
+                  gw,
+                  gh,
                   0xC0,
                   0xFF,
                   (vSprite->VSBob && vSprite->VSBob->ImageShadow) ?
@@ -1766,6 +1816,12 @@ static ULONG graphics_viewport_display_handle(struct ViewPort *vp)
 {
     struct Screen *screen = graphics_viewport_screen(vp);
 
+    /* A program may hand LoadRGB4()/SetRGB4() a copy of its screen's
+     * ViewPort (MRBackup 2.1, Fish 129, copies it to the stack): the
+     * colours belong to the ViewPort the ColorMap is attached to (probe
+     * graphics/loadrgb4copy). */
+    if (!screen && vp && vp->ColorMap && vp->ColorMap->cm_vp && vp->ColorMap->cm_vp != vp)
+        screen = graphics_viewport_screen(vp->ColorMap->cm_vp);
     return screen ? (ULONG)screen->ExtData : 0;
 }
 
@@ -1832,7 +1888,13 @@ static VOID graphics_screen_adopt_bitmap(struct Screen *screen,
 
 static VOID graphics_viewport_attach_colormap(struct ViewPort *vp)
 {
-    if (vp && vp->ColorMap)
+    /* 3.1 leaves cm_vp alone when the ColorMap already belongs to a
+     * ViewPort (probe graphics/loadrgb4copy: the caller's ViewPort may be
+     * a copy on its stack) */
+    if (vp && vp->ColorMap &&
+        !(vp->ColorMap->cm_vp && vp->ColorMap->cm_vp != vp &&
+          vp->ColorMap->cm_vp->ColorMap == vp->ColorMap &&
+          graphics_viewport_screen(vp->ColorMap->cm_vp)))
         vp->ColorMap->cm_vp = vp;
 }
 
@@ -5518,18 +5580,29 @@ static VOID _graphics_SetRGB4 ( register struct GfxBase * GfxBase __asm("a6"),
     if (!vp)
         return;
 
-    /* Update ColorMap if present */
-    if (vp->ColorMap)
+    /* Each gun is the low byte of its register folded to 8 bits as
+     * (v << 4) | v: 0..15 give n * 0x11, a value with more bits set is
+     * not masked to four bits (0xf0 -> 0xf0, 0x13 -> 0x33, 0x78 -> 0xf8).
+     * The high nibbles go to ColorTable, the low ones to LowColorBits
+     * (probe graphics/setrgb4wide; Fish 958 Test Maker passes such
+     * values).  SetRGB4CM() treats wide values differently. */
+    red   = ((red << 4) | red) & 0xFF;
+    green = ((green << 4) | green) & 0xFF;
+    blue  = ((blue << 4) | blue) & 0xFF;
+    if (vp->ColorMap && index >= 0 && index < vp->ColorMap->Count && vp->ColorMap->ColorTable)
     {
-        _graphics_SetRGB4CM(GfxBase, vp->ColorMap, index, red, green, blue);
+        struct ColorMap *cm = vp->ColorMap;
+        UWORD *ct = cm->ColorTable;
+
+        ct[index] = (ct[index] & 0xF000) | ((red >> 4) << 8) | ((green >> 4) << 4) | (blue >> 4);
+        if ((cm->Type > COLORMAP_TYPE_V1_2) && cm->LowColorBits)
+            ((UWORD *)cm->LowColorBits)[index] = ((red & 0xF) << 8) | ((green & 0xF) << 4) | (blue & 0xF);
     }
 
     /* Propagate to host display */
     graphics_viewport_push_color(vp,
                                  (ULONG)index,
-                                 (red & 0xF) * 17,
-                                 (green & 0xF) * 17,
-                                 (blue & 0xF) * 17);
+                                 red, green, blue);
 }
 
 static VOID _graphics_QBSBlit ( register struct GfxBase * GfxBase __asm("a6"),
@@ -6973,6 +7046,8 @@ static VOID _graphics_MoveSprite ( register struct GfxBase * GfxBase __asm("a6")
                                                         register LONG x __asm("d0"),
                                                         register LONG y __asm("d1"))
 {
+    LXA_UNIMPLEMENTED("graphics", "MoveSprite", "partial: position is recorded, simple sprites are not displayed (Phase 256)");
+
     /* GCC m68k inline stubs may use move.w for d-register args, leaving
      * upper 16 bits with garbage.  Sign-extend from WORD to LONG. */
     x = (LONG)(WORD)x;
@@ -8814,19 +8889,16 @@ static VOID _graphics_SetRGB4CM ( register struct GfxBase * GfxBase __asm("a6"),
     if (!ct)
         return;
     
-    /* Pack RGB into 12-bit format: 0x0RGB, preserving the top nibble. */
-    ct[index] = (ct[index] & 0xF000) |
-                ((red & 0xF) << 8) |
-                ((green & 0xF) << 4) |
-                (blue & 0xF);
-
-    /* AmigaOS 3.1 replicates the 4-bit value into the low bits, so a
-     * 4-bit gun n reads back as n * 0x11 (verified on the reference) */
-    if ((colorMap->Type > COLORMAP_TYPE_V1_2) && colorMap->LowColorBits)
+    /* 3.1 masks only red to four bits and ORs green and blue in with
+     * their low byte, so a green or blue above 15 spills into the gun to
+     * its left; the same word goes to LowColorBits (probe
+     * graphics/setrgb4wide). */
     {
-        ((UWORD *)colorMap->LowColorBits)[index] = ((red & 0xF) << 8) |
-                                                   ((green & 0xF) << 4) |
-                                                   (blue & 0xF);
+        UWORD v = (UWORD)((((red & 0xF) << 8) | ((green & 0xFF) << 4) | (blue & 0xFF)) & 0x0FFF);
+
+        ct[index] = (ct[index] & 0xF000) | v;
+        if ((colorMap->Type > COLORMAP_TYPE_V1_2) && colorMap->LowColorBits)
+            ((UWORD *)colorMap->LowColorBits)[index] = v;
     }
 }
 

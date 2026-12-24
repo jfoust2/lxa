@@ -12571,8 +12571,17 @@ VOID _intuition_PrintIText ( register struct IntuitionBase * IntuitionBase __asm
             struct TextFont *oldFont = rp->Font;
             struct TextFont *itFont = iText->ITextFont ? OpenFont(iText->ITextFont) : NULL;
 
+            /* ... and that font's ta_Style as soft style, also for this
+             * text only: bold and underlined IntuiTexts (probe
+             * intuition/itextstyle; Fish 346 TextPaint's requester).
+             * Without ITextFont the RastPort's own style applies. */
+            UBYTE oldStyle = rp->AlgoStyle;
+
             if (itFont)
+            {
                 SetFont(rp, itFont);
+                SetSoftStyle(rp, iText->ITextFont->ta_Style, 0xFF);
+            }
             
             /* Set colors and drawmode from IntuiText */
             SetAPen(rp, iText->FrontPen);
@@ -12614,6 +12623,7 @@ VOID _intuition_PrintIText ( register struct IntuitionBase * IntuitionBase __asm
             {
                 if (oldFont)
                     SetFont(rp, oldFont);
+                rp->AlgoStyle = oldStyle;
                 CloseFont(itFont);
             }
         }
@@ -12724,6 +12734,17 @@ static void _render_requester_parts(struct Window *window, struct Requester *req
                                     struct RastPort *rp, LONG left, LONG top,
                                     LONG width, LONG height)
 {
+    /* A PREDRAWN requester is the program's own bitmap and nothing else:
+     * 3.1 copies ImageBMap into the requester's layer and draws no
+     * backfill, border, text or gadget imagery (probe
+     * intuition/reqpredrawn; Fish 801 Convert's "about" panel).  Without
+     * a bitmap nothing is drawn at all. */
+    if (req->Flags & PREDRAWN)
+    {
+        if (req->ImageBMap)
+            BltBitMapRastPort(req->ImageBMap, 0, 0, rp, left, top, width, height, 0xC0);
+        return;
+    }
 
     /* Draw background */
     if (!(req->Flags & NOREQBACKFILL))
