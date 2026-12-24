@@ -1,9 +1,11 @@
 # lxa
 **Linux Amiga Emulation Layer**
 
-lxa runs AmigaOS executables natively on Linux, similar to how WINE runs Windows programs. Since version 0.15 it also builds and runs natively on Windows (MinGW-w64) and since 0.16 on macOS; see [Building](doc/building.md) and, for what has been run on it, [Known-Good Programs](doc/known-good.md). It combines a 68000 CPU emulator with AmigaOS library implementations, bridging system calls to Linux I/O and filesystem operations.
+lxa runs AmigaOS executables natively on Windows, macOS and Linux, similar to how WINE runs Windows programs. It combines a 68000 CPU emulator with AmigaOS library implementations, bridging system calls to the host operating system's I/O and filesystem operations.
 
-The long-term goal is for lxa to become a **viable development platform for Amiga software on Linux** — enabling Amiga developers to write, test, and run productivity applications and IDEs directly on commodity hardware (Linux PC, Raspberry Pi) without needing real Amiga hardware. RTG (Retargetable Graphics) via Picasso96 is the primary display strategy, targeting full true-color screens at arbitrary resolutions.
+The original long-term goal for lxa was become a **viable development platform for Amiga software on Linux** — enabling Amiga developers to write, test, and run productivity applications and IDEs directly on commodity hardware (Linux PC, Raspberry Pi) without needing real Amiga hardware. RTG (Retargetable Graphics) via Picasso96 is the primary display strategy, targeting full true-color screens at arbitrary resolutions.
+
+In this branch, the goal is WINE-like execution of Amiga executables under Windows and macOS. Since version 0.15 it also builds and runs natively on Windows (MinGW-w64) and since 0.16 on macOS; see [Building](doc/building.md) and, for what has been run on it, [Known-Good Programs](doc/known-good.md). 
 
 ## Features
 
