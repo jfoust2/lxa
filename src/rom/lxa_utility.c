@@ -494,8 +494,8 @@ static struct TagItem * _utility_CloneTagItems ( register struct UtilityBase * U
         count++;
     }
 
-    if (count == 0)
-        return NULL;
+    /* a list without items clones to an empty list, not to NULL (probe
+     * utility/cloneempty; GadToolsBox's generated gadget loop) */
 
     /* Allocate memory for the clone (count + 1 for TAG_DONE terminator) */
     struct TagItem *clone = AllocateTagItems(count + 1);

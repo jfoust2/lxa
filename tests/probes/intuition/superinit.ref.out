@@ -1,0 +1,72 @@
+-- window
+WFLG_SUPER_BITMAP = TRUE
+layer SuperBitMap is the bitmap = TRUE
+layer flags = 0x00000004
+-- after OpenWindow
+pen 1 block (30,30): window 1 screen 1 bitmap 1
+pen 3 block (100,30): window 3 screen 3 bitmap 3
+pen 2 block (170,30): window 2 screen 2 bitmap 2
+empty (240,30): window 0 screen 0 bitmap 0
+later block (30,70): window 0 screen 0 bitmap 0
+window block (100,70): window 0 screen 0 bitmap 0
+title bar (100,3): window 3 screen 3 bitmap 0
+left border (1,50): window 3 screen 3 bitmap 0
+bottom border (100,99): window 1 screen 1 bitmap 0
+pen 1 under the title (20,5): window 3 screen 3 bitmap 1
+-- after drawing into the bitmap
+pen 1 block (30,30): window 1 screen 1 bitmap 1
+pen 3 block (100,30): window 3 screen 3 bitmap 3
+pen 2 block (170,30): window 2 screen 2 bitmap 2
+empty (240,30): window 0 screen 0 bitmap 0
+later block (30,70): window 0 screen 0 bitmap 3
+window block (100,70): window 0 screen 0 bitmap 0
+title bar (100,3): window 3 screen 3 bitmap 0
+left border (1,50): window 3 screen 3 bitmap 0
+bottom border (100,99): window 1 screen 1 bitmap 0
+pen 1 under the title (20,5): window 3 screen 3 bitmap 1
+-- after CopySBitMap
+pen 1 block (30,30): window 1 screen 1 bitmap 1
+pen 3 block (100,30): window 3 screen 3 bitmap 3
+pen 2 block (170,30): window 2 screen 2 bitmap 2
+empty (240,30): window 0 screen 0 bitmap 0
+later block (30,70): window 3 screen 3 bitmap 3
+window block (100,70): window 0 screen 0 bitmap 0
+title bar (100,3): window 0 screen 0 bitmap 0
+left border (1,50): window 0 screen 0 bitmap 0
+bottom border (100,99): window 0 screen 0 bitmap 0
+pen 1 under the title (20,5): window 1 screen 1 bitmap 1
+-- after drawing through the window
+pen 1 block (30,30): window 1 screen 1 bitmap 1
+pen 3 block (100,30): window 3 screen 3 bitmap 3
+pen 2 block (170,30): window 2 screen 2 bitmap 2
+empty (240,30): window 0 screen 0 bitmap 0
+later block (30,70): window 3 screen 3 bitmap 3
+window block (100,70): window 2 screen 2 bitmap 0
+title bar (100,3): window 0 screen 0 bitmap 0
+left border (1,50): window 0 screen 0 bitmap 0
+bottom border (100,99): window 0 screen 0 bitmap 0
+pen 1 under the title (20,5): window 1 screen 1 bitmap 1
+-- after SyncSBitMap
+pen 1 block (30,30): window 1 screen 1 bitmap 1
+pen 3 block (100,30): window 3 screen 3 bitmap 3
+pen 2 block (170,30): window 2 screen 2 bitmap 2
+empty (240,30): window 0 screen 0 bitmap 0
+later block (30,70): window 3 screen 3 bitmap 3
+window block (100,70): window 2 screen 2 bitmap 2
+title bar (100,3): window 0 screen 0 bitmap 0
+left border (1,50): window 0 screen 0 bitmap 0
+bottom border (100,99): window 0 screen 0 bitmap 0
+pen 1 under the title (20,5): window 1 screen 1 bitmap 1
+-- after RefreshWindowFrame
+pen 1 block (30,30): window 1 screen 1 bitmap 1
+pen 3 block (100,30): window 3 screen 3 bitmap 3
+pen 2 block (170,30): window 2 screen 2 bitmap 2
+empty (240,30): window 0 screen 0 bitmap 0
+later block (30,70): window 3 screen 3 bitmap 3
+window block (100,70): window 2 screen 2 bitmap 2
+title bar (100,3): window 3 screen 3 bitmap 0
+left border (1,50): window 3 screen 3 bitmap 0
+bottom border (100,99): window 1 screen 1 bitmap 0
+pen 1 under the title (20,5): window 3 screen 3 bitmap 1
+-- bitmap after CloseWindow
+pen 1 block 1 later block 3 window block 2 title bar 3

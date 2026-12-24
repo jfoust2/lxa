@@ -1,0 +1,6 @@
+NULL: a list, first tag 0, NextTagItem none
+TAG_DONE: a list, first tag 0, NextTagItem none
+TAG_IGNORE TAG_DONE: a list, first tag 0, NextTagItem none
+TAG_SKIP over the only tag: a list, first tag 0, NextTagItem none
+TAG_MORE to TAG_DONE: a list, first tag 0, NextTagItem none
+one user tag: a list, first tag -2147483647, NextTagItem an item

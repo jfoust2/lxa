@@ -140,18 +140,18 @@ runs.
 
 ### Fred Fish
 
-Twenty random samples of twelve disks each were run on the Windows build between 2026-12-20 and
-2026-12-23: 237 disks, 2,126 programs, each started without arguments and left alone for about 12
+Twenty-three random samples of twelve disks each were run on the Windows build between 2026-12-20 and
+2026-12-24: 273 disks, 2,421 programs, each started without arguments and left alone for about 12
 emulated seconds.
 
 | status | programs |
 |---|---|
-| window open | 843 |
-| exit 0 | 698 |
-| running without a window | 122 |
-| exit 1-20 (usage message, missing argument or file) | 287 |
-| other exit code | 126 |
-| CPU exception | 47 |
+| window open | 972 |
+| exit 0 | 798 |
+| running without a window | 145 |
+| exit 1-20 (usage message, missing argument or file) | 324 |
+| other exit code | 130 |
+| CPU exception | 49 |
 | load error | 3 |
 
 The full list, disk by disk, is in [sweeps/2026-12-23-fish-programs.md](sweeps/2026-12-23-fish-programs.md).
@@ -173,6 +173,15 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 | FloatIcon | 597 | *fixed*: console line-feed mode |
 | MyCLI | 4 | *fixed*: "No disk present" text |
 | ALook | 769 | *fixed*: screens opened behind |
+| PicBase | 527 | *fixed*: console line feed after a full line |
+| NewZAP | 574 | *fixed*: `ActivateGadget()` message, super-bitmap window contents |
+| JIStoJi | 943 | *fixed*: a system requester brings its screen to the front |
+| Leggi | 669 | *fixed*: colours of a scroll bar in the window border |
+| GadToolsBox `Oberon/AllInOneTest` | 731 | *fixed*: `CloneTagItems()` of an empty list, `SA_Colors`; needs reqtools.library; palette and joined-listview layout still differ (roadmap Phase 256) |
+| WaveMaker, DPFFT, MC_Master, FishCat | 481, 324, 943, 705 | same as 3.1 |
+| AIB, AmiGantt, Hanoi | 623, 248, 54 | same as 3.1 |
+| FMsynth, D110 editor demo, GfxMem, Eaters, Powerpacker Patcher | 956, 515, 14, 660, 515 | same as 3.1 |
+| Arq, ToolManager 1.4, AutoCLI, IR-Runner | 527, 567, 943 | same as 3.1 (no window when started without the Workbench) |
 | SunClock | 704 | same as 3.1 |
 | LandScape | 521 | same as 3.1 |
 | Larn | 63 | same as 3.1 |
@@ -180,6 +189,8 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 | MultiUser commands | 905 | same as 3.1 (exit silently without the multiuser file system) |
 | VirusZ, BootX, FastLife, YAMFG | 786, 641, 802, 941 | run on lxa with the reqtools.library lxa ships; 3.1 without reqtools cannot run them |
 | SeePix, VLT, LSlab | 785, 410, 478 | same, with arp.library |
+| Columns, FontConv `fc` | 900, 528 | same, with arp.library |
+| IR-Editor | 943 | same, with req.library |
 
 ## Fails the same way on AmigaOS 3.1 (not lxa bugs)
 

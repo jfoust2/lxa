@@ -1,0 +1,65 @@
+-- IMMEDIATE | RELVERIFY
+after open: ACTIVEWINDOW
+ActivateGadget first = TRUE
+after it: GADGETDOWN id 7 code 0
+first selected = TRUE
+ActivateGadget second = FALSE
+after it: none
+first selected = TRUE
+second selected = FALSE
+ActivateGadget second again = FALSE
+after it: none
+ActivateGadget first again = TRUE
+after it: none
+-- RELVERIFY
+after open: ACTIVEWINDOW
+ActivateGadget first = TRUE
+after it: none
+first selected = TRUE
+ActivateGadget second = FALSE
+after it: none
+first selected = TRUE
+second selected = FALSE
+ActivateGadget second again = FALSE
+after it: none
+ActivateGadget first again = TRUE
+after it: none
+-- IMMEDIATE
+after open: ACTIVEWINDOW
+ActivateGadget first = TRUE
+after it: GADGETDOWN id 7 code 0
+first selected = TRUE
+ActivateGadget second = FALSE
+after it: none
+first selected = TRUE
+second selected = FALSE
+ActivateGadget second again = FALSE
+after it: none
+ActivateGadget first again = TRUE
+after it: none
+-- no activation flags
+after open: ACTIVEWINDOW
+ActivateGadget first = TRUE
+after it: none
+first selected = TRUE
+ActivateGadget second = FALSE
+after it: none
+first selected = TRUE
+second selected = FALSE
+ActivateGadget second again = FALSE
+after it: none
+ActivateGadget first again = TRUE
+after it: none
+-- IMMEDIATE | RELVERIFY, no IDCMP_GADGETDOWN
+after open: ACTIVEWINDOW
+ActivateGadget first = TRUE
+after it: none
+first selected = TRUE
+ActivateGadget second = FALSE
+after it: none
+first selected = TRUE
+second selected = FALSE
+ActivateGadget second again = FALSE
+after it: none
+ActivateGadget first again = TRUE
+after it: none

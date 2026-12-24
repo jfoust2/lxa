@@ -1172,6 +1172,15 @@ static void ArrangeSyncSuper(struct Layer *l, const struct Rectangle *bounds, BO
         sy = cr->bounds.MinY - bounds->MinY + l->Scroll_Y;
         w = cr->bounds.MaxX - cr->bounds.MinX + 1;
         h = cr->bounds.MaxY - cr->bounds.MinY + 1;
+        /* a SuperBitMap smaller than the layer covers only part of it */
+        if (sx < 0 || sy < 0)
+            continue;
+        if (sx + w > (WORD)(l->SuperBitMap->BytesPerRow * 8))
+            w = (WORD)(l->SuperBitMap->BytesPerRow * 8) - sx;
+        if (sy + h > (WORD)l->SuperBitMap->Rows)
+            h = (WORD)l->SuperBitMap->Rows - sy;
+        if (w <= 0 || h <= 0)
+            continue;
         if (to_super)
             BltBitMap(bm, bx, by, l->SuperBitMap, sx, sy, w, h, 0xC0, 0xFF, NULL);
         else
@@ -1595,8 +1604,19 @@ static struct Layer * CreateLayerInternal ( struct LayersBase  *LayersBase,
     /* ClipRects of all layers; the layers behind keep their contents */
     ArrangeEnd(li, actx, NULL);
 
-    /* the new layer is backfilled (visible parts and backing store) */
-    InvokeBackfillForNewLayer(layer);
+    /* the new layer is backfilled (visible parts and backing store); a
+     * SuperBitMap layer shows what its bitmap already holds instead (probe
+     * intuition/superinit: Fish 574 NewZAP draws its window into the bitmap
+     * before OpenWindow()) */
+    if ((layer->Flags & LAYERSUPER) && layer->SuperBitMap)
+    {
+        if ((LONG)layer->SuperBitMap->BytesPerRow * 8 < x1 - x0 + 1 ||
+            (LONG)layer->SuperBitMap->Rows < y1 - y0 + 1)
+            InvokeBackfillForNewLayer(layer);
+        ArrangeSyncSuper(layer, &layer->bounds, FALSE);
+    }
+    else
+        InvokeBackfillForNewLayer(layer);
 
     /* Add layer's semaphore to the gs_Head list */
     AddTail((struct List *)&li->gs_Head, (struct Node *)&layer->Lock);

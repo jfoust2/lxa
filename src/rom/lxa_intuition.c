@@ -1949,6 +1949,7 @@ struct EasyReqData {
     APTR   itext_mem;
     LONG   itext_mem_size;
     WORD   num_gadgets;
+    BOOL   to_front;                /* the requester brought its screen to the front */
 };
 
 /******************************************************************************
@@ -11759,6 +11760,29 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
         }
     }
 
+    /* old-look screens: the right border's inner edge runs on past the
+     * size gadget to the bottom (probe intuition/propborder) */
+    if (!(window->Flags & WFLG_BORDERLESS) && (window->Flags & WFLG_SIZEGADGET) &&
+        user_gadgets != LXA_FRAME_TITLE_BAR && br > 4 &&
+        (_screen_sysi_size(window->WScreen) & LXA_SYSI_OLDLOOK))
+    {
+        for (gad = window->FirstGadget; gad; gad = gad->NextGadget)
+        {
+            LONG gx, gy, gw, gh;
+
+            if (!_is_sys_gadget(gad) || (gad->GadgetType & GTYP_SYSTYPEMASK) != GTYP_SIZING)
+                continue;
+            _calculate_gadget_box(window, NULL, gad, &gx, &gy, &gw, &gh);
+            if (gx == W - br && gy < H - 1)
+            {
+                SetAPen(rp, pens[SHINEPEN]);
+                SetDrMd(rp, JAM1);
+                RectFill(rp, W - br, (WORD)gy, W - br, H - 2);
+            }
+            break;
+        }
+    }
+
     /* a window lower than its title bar: the bottom edge stays whole under
      * the system gadgets (3.1, DiskMaster's 27x10 window) */
     if (!(window->Flags & WFLG_BORDERLESS) && bt > 0 && H <= bt && H > 1)
@@ -12351,7 +12375,9 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
      * so even the border region starts clean; _render_window_frame will
      * overdraw it correctly afterwards.  It comes before GM_LAYOUT: a
      * BOOPSI gadget may draw while it lays itself out (BGUI's groups do). */
-    if (window->RPort)
+    /* not for a SuperBitMap window: it shows what its bitmap holds (probe
+     * intuition/superinit) */
+    if (window->RPort && !(window->WLayer && window->WLayer->SuperBitMap))
     {
         UBYTE save_fg = window->RPort->FgPen;
 
@@ -13736,6 +13762,7 @@ VOID _intuition_FreeSysRequest ( register struct IntuitionBase * IntuitionBase _
     {
         /* Free EasyReqData allocations if present */
         struct EasyReqData *erd = (struct EasyReqData *)window->UserData;
+        struct Screen *to_back = (erd && erd->to_front) ? window->WScreen : NULL;
         if (erd)
         {
             /* Clear UserData before freeing to avoid double-free */
@@ -13769,6 +13796,8 @@ VOID _intuition_FreeSysRequest ( register struct IntuitionBase * IntuitionBase _
         }
 
         _intuition_CloseWindow(IntuitionBase, window);
+        if (to_back)
+            _intuition_ScreenToBack(IntuitionBase, to_back);
     }
 }
 
@@ -14529,6 +14558,31 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
         UBYTE pen1 = newlook ? (UBYTE)spens[SHADOWPEN] : window->BlockPen;
         UBYTE pen0 = newlook ? 0 : window->DetailPen;
         UBYTE pen2 = (UBYTE)spens[SHINEPEN];
+        /* a PROPNEWLOOK gadget in a window border takes the border's
+         * colours (probe intuition/propborder, Fish 669 Leggi): the knob and
+         * the dither's ground are FILLPEN in the active window, the
+         * background in an inactive one; on an old-look screen that is
+         * BlockPen/DetailPen and the frame is drawn in the other of the two */
+        BOOL in_border = !req && window && (gad->Activation &
+            (GACT_RIGHTBORDER | GACT_LEFTBORDER | GACT_TOPBORDER | GACT_BOTTOMBORDER)) != 0;
+        BOOL nl_border = newlook && in_border;
+        BOOL oldscreen = (_screen_sysi_size(window->WScreen) & LXA_SYSI_OLDLOOK) != 0;
+        BOOL active = (window->Flags & WFLG_WINDOWACTIVE) != 0;
+        UBYTE ground = pen2, frame = pen1, dground = pen0;
+
+        if (nl_border)
+        {
+            if (oldscreen)
+            {
+                ground = active ? window->BlockPen : window->DetailPen;
+                frame = active ? window->DetailPen : window->BlockPen;
+            }
+            else
+            {
+                ground = (UBYTE)(active ? spens[FILLPEN] : spens[BACKGROUNDPEN]);
+                dground = ground;
+            }
+        }
 
         _prop_layout(pi, (WORD)width, (WORD)height, &pl);
         pi->CWidth = (UWORD)width;
@@ -14539,7 +14593,7 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
         SetDrMd(rp, JAM2);
         if (!borderless)
         {
-            SetAPen(rp, pen1);
+            SetAPen(rp, frame);
             RectFill(rp, x0, y0, x1, y1);
             x0 += newlook ? 1 : 2;
             x1 -= newlook ? 1 : 2;
@@ -14553,7 +14607,7 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
                 static const UWORD dither[2] = { 0x5555, 0xAAAA };
                 SetAfPt(rp, (UWORD *)dither, 1);
                 SetAPen(rp, pen1);
-                SetBPen(rp, pen0);
+                SetBPen(rp, dground);
                 RectFill(rp, x0, y0, x1, y1);
                 SetAfPt(rp, NULL, 0);
             }
@@ -14586,8 +14640,15 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
                 }
                 else
                 {
-                    SetAPen(rp, pen2);
+                    SetAPen(rp, ground);
                     RectFill(rp, kx0, ky0, kx1, ky1);
+                    if (borderless && nl_border)
+                    {
+                        /* the shine edges the knob body no longer shows */
+                        SetAPen(rp, pen2);
+                        RectFill(rp, kx0, ky0, kx1, ky0);
+                        RectFill(rp, kx0, ky0, kx0, ky1);
+                    }
                     SetAPen(rp, pen1);
                     if (borderless)
                     {
@@ -14616,6 +14677,19 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
             _prop_custom_knob(gad, pi, &pl);
             _intuition_DrawImage((struct IntuitionBase *)NULL, rp, (struct Image *)gad->GadgetRender,
                                  (WORD)(left + pl.lb), (WORD)(top + pl.tb));
+        }
+
+        /* the right border's shine edge stays on top of a gadget that
+         * reaches it (new-look screens) */
+        if (in_border && !oldscreen && (gad->Activation & GACT_RIGHTBORDER))
+        {
+            WORD bx = window->Width - window->BorderRight;
+
+            if (bx >= left && bx <= left + width - 1)
+            {
+                SetAPen(rp, pen2);
+                RectFill(rp, bx, (WORD)top, bx, (WORD)(top + height - 1));
+            }
         }
     }
 
@@ -14958,6 +15032,11 @@ LONG _intuition_ActivateGadget ( register struct IntuitionBase * IntuitionBase _
     if (gadget_type == GTYP_CUSTOMGADGET && (gadget->Activation & GACT_ACTIVEGADGET))
         return FALSE;
 
+    /* 3.1 refuses while another gadget is the active one (probe
+     * intuition/actgadmsg): the active string gadget stays active */
+    if ((g_active_gadget && g_active_gadget != gadget) || (g_cg_gad && g_cg_gad != gadget))
+        return FALSE;
+
     /* a BOOPSI gadget becomes the active gadget with GM_GOACTIVE (no
      * input event); another active custom gadget is aborted first */
     if (window && _cg_wants_input(gadget))
@@ -14978,12 +15057,12 @@ LONG _intuition_ActivateGadget ( register struct IntuitionBase * IntuitionBase _
      * If there's already an active gadget, deactivate it first.
      */
     
-    /* Deactivate previous active gadget if any */
-    if (g_active_gadget && g_active_gadget != gadget)
-    {
-        g_active_gadget->Flags &= ~GFLG_SELECTED;
-    }
-    
+    /* a GACT_IMMEDIATE gadget reports its activation as if it were clicked
+     * (Fish 574 NewZAP waits for this message before it draws its window) */
+    if (window && g_active_gadget != gadget && (gadget->Activation & GACT_IMMEDIATE))
+        _post_idcmp_message(window, IDCMP_GADGETDOWN, 0, 0, gadget,
+                            window->MouseX, window->MouseY);
+
     /* Set the new active gadget */
     g_active_gadget = gadget;
     g_active_window = window;
@@ -16395,6 +16474,15 @@ struct Window * _intuition_BuildEasyRequestArgs ( register struct IntuitionBase 
         _sysreq_draw_body(reqWindow->RPort, erd, 0, 0);
     _intuition_RefreshGList(IntuitionBase, erd->first, reqWindow, NULL, num_gadgets);
 
+    /* a requester on a screen behind others brings that screen to the
+     * front; FreeSysRequest() sends it to the back (probe
+     * intuition/sysreqfront, Fish 943 JIStoJi's "Please insert volume") */
+    if (reqWindow->WScreen && IntuitionBase->FirstScreen != reqWindow->WScreen)
+    {
+        _intuition_ScreenToFront(IntuitionBase, reqWindow->WScreen);
+        erd->to_front = TRUE;
+    }
+
     DPRINTF(LOG_DEBUG, "_intuition: BuildEasyRequestArgs() created window 0x%08lx (%dx%d) with %d gadgets\n",
             (ULONG)reqWindow, win_w, win_h, num_gadgets);
 
@@ -16994,7 +17082,7 @@ struct Screen * _intuition_OpenScreenTagList ( register struct IntuitionBase * I
                                                         register const struct NewScreen * newScreen __asm("a0"),
                                                         register const struct TagItem * tagList __asm("a1"))
 {
-    LXA_UNIMPLEMENTED("intuition", "OpenScreenTagList", "partial: ignores SA_DClip, SA_Overscan, SA_Colors; SA_ErrorCode only for mode errors (Phase 256)");
+    LXA_UNIMPLEMENTED("intuition", "OpenScreenTagList", "partial: ignores SA_DClip, SA_Overscan; SA_ErrorCode only for mode errors (Phase 256)");
 
     struct NewScreen ns;
     struct TagItem *tstate;
@@ -17185,7 +17273,6 @@ struct Screen * _intuition_OpenScreenTagList ( register struct IntuitionBase * I
                     break;
                 case SA_DClip:
                 case SA_Overscan:
-                case SA_Colors:
                     DPRINTF(LOG_DEBUG, "_intuition: OpenScreenTagList() ignoring tag 0x%08lx (not yet implemented)\n",
                             tag->ti_Tag);
                     break;
@@ -17297,6 +17384,7 @@ struct Screen * _intuition_OpenScreenTagList ( register struct IntuitionBase * I
         const UWORD *sa_pens = NULL;
         const char *sa_pub_name = NULL;
         const ULONG *sa_colors32 = NULL;
+        const struct ColorSpec *sa_colors = NULL;
         APTR sa_pub_task = NULL;
         BYTE sa_pub_sig = -1;
 
@@ -17327,6 +17415,9 @@ struct Screen * _intuition_OpenScreenTagList ( register struct IntuitionBase * I
                     break;
                 case SA_Colors32:
                     sa_colors32 = (const ULONG *)tag->ti_Data;
+                    break;
+                case SA_Colors:
+                    sa_colors = (const struct ColorSpec *)tag->ti_Data;
                     break;
                 default:
                     break;
@@ -17403,6 +17494,31 @@ struct Screen * _intuition_OpenScreenTagList ( register struct IntuitionBase * I
                 lxa_pub->pub.psn_SigTask = (struct Task *)sa_pub_task;
             if (sa_pub_sig >= 0)
                 lxa_pub->pub.psn_SigBit = (UBYTE)sa_pub_sig;
+        }
+
+        /* Apply SA_Colors: a ColorSpec array ended by index -1.  As on 3.1
+         * (probe intuition/sacolors): each gun is ((v << 4) | v) & 0xff, an
+         * index beyond the colour map is skipped, and SA_Colors32 in the
+         * same tag list makes Intuition ignore SA_Colors altogether. */
+        if (sa_colors && !sa_colors32 && screen->ViewPort.ColorMap)
+        {
+            ULONG display_handle = (ULONG)screen->ExtData;
+            const struct ColorSpec *cs;
+
+            for (cs = sa_colors; cs->ColorIndex != -1; cs++)
+            {
+                UBYTE r8 = (UBYTE)((cs->Red << 4) | cs->Red);
+                UBYTE g8 = (UBYTE)((cs->Green << 4) | cs->Green);
+                UBYTE b8 = (UBYTE)((cs->Blue << 4) | cs->Blue);
+
+                if (cs->ColorIndex < 0 || cs->ColorIndex >= (WORD)screen->ViewPort.ColorMap->Count)
+                    continue;
+                SetRGB32CM(screen->ViewPort.ColorMap, cs->ColorIndex,
+                           (ULONG)r8 * 0x01010101UL, (ULONG)g8 * 0x01010101UL, (ULONG)b8 * 0x01010101UL);
+                if (display_handle)
+                    emucall3(EMU_CALL_GFX_SET_COLOR, display_handle, cs->ColorIndex,
+                             ((ULONG)r8 << 16) | ((ULONG)g8 << 8) | (ULONG)b8);
+            }
         }
 
         /* Apply SA_Colors32: load a palette from a LoadRGB32-style array.

@@ -1,0 +1,46 @@
+-- geometry
+XMax 46 YMax 9
+-- a full line, then
+one short: x 46 y 0
+one short LF: x 0 y 1
+nothing: x 0 y 1
+LF: x 0 y 1
+LF LF: x 0 y 2
+CR: x 0 y 1
+CR LF: x 0 y 1
+BS: x 46 y 0
+TAB: x 8 y 1
+x: x 1 y 1
+style LF: x 0 y 1
+style x: x 1 y 1
+cursor left: x 46 y 0
+cursor up: x 0 y 0
+cursor down: x 0 y 2
+erase line: x 0 y 1
+erase line LF: x 0 y 1
+position LF: x 0 y 1
+cursor down LF: x 0 y 3
+cursor up LF: x 0 y 1
+CR CR LF: x 0 y 1
+TAB LF: x 0 y 2
+LF BS: x 46 y 0
+x BS: x 0 y 1
+x BS BS: x 46 y 0
+BS LF: x 0 y 1
+BS x: x 0 y 1
+one over: x 1 y 1
+one over LF: x 0 y 2
+-- a short line, then
+LF BS: x 46 y 0
+LF cursor left: x 46 y 0
+CR BS: x 46 y 0
+-- two full lines, then
+nothing: x 0 y 2
+LF: x 0 y 2
+-- LF mode on (ESC[20h), a full line, then
+nothing: x 0 y 1
+LF: x 0 y 1
+x: x 1 y 1
+-- in two writes
+after the line: x 0 y 1
+after LF: x 0 y 1

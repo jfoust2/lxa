@@ -110,6 +110,8 @@ struct LxaConUnit {
     /* Mode flags (LNM, ASM, AWM) */
     BOOL   lf_mode;              /* LF mode: TRUE = LF acts as CR+LF */
     BOOL   autowrap_mode;        /* Auto-wrap mode: TRUE = wrap at right edge */
+    BOOL   wrap_pending;         /* the cursor reached this line start by auto-wrap: the next LF is swallowed */
+    WORD   wrap_row;             /* cu_YCP right after that wrap */
     BOOL   autoscroll_mode;      /* Auto-scroll mode: TRUE = scroll when at bottom */
     BOOL   shift_out;            /* SHIFT OUT active: set MSB on output characters */
     /* SGR (text attributes) state */
@@ -2100,6 +2102,10 @@ static void console_write_char(struct LxaConUnit *unit, char c)
         /* Wrap to next line: draw the run before the text may scroll */
         console_flush_run(unit);
         console_newline(unit);
+        /* 3.1: a line feed that follows directly does not move down again
+         * (probe console/lastcol) */
+        unit->wrap_pending = TRUE;
+        unit->wrap_row = unit->cu.cu_YCP;
     }
 
     /* outside CMD_WRITE (echo of typed characters) draw at once */
@@ -3310,7 +3316,19 @@ static void console_process_csi(struct LxaConUnit *unit, char final)
 /*
  * Process a character for a console
  */
+static void console_process_char_inner(struct LxaConUnit *unit, char c);
+
 static void console_process_char(struct LxaConUnit *unit, char c)
+{
+    console_process_char_inner(unit, c);
+    /* the pending wrap ends as soon as the cursor is anywhere else: CR, a
+     * style change or an erase keep it, a tab or a cursor move end it */
+    if (unit->wrap_pending &&
+        (unit->cu.cu_XCP != 0 || unit->cu.cu_YCP != unit->wrap_row))
+        unit->wrap_pending = FALSE;
+}
+
+static void console_process_char_inner(struct LxaConUnit *unit, char c)
 {
     UBYTE uc = (UBYTE)c;
     
@@ -3340,6 +3358,11 @@ static void console_process_char(struct LxaConUnit *unit, char c)
                     /* LF mode: LF acts as CR+LF */
                     console_carriage_return(unit);
                 }
+                if (unit->wrap_pending) {
+                    /* the auto-wrap already moved to this line */
+                    unit->wrap_pending = FALSE;
+                    break;
+                }
                 console_cursor_down(unit);
                 break;
             case '\r':  /* Carriage Return (0x0D) */
@@ -3359,6 +3382,12 @@ static void console_process_char(struct LxaConUnit *unit, char c)
             case '\b':  /* Backspace (0x08) */
                 if (unit->cu.cu_XCP > 0) {
                     unit->cu.cu_XCP--;
+                } else {
+                    /* 3.1: from column 0 to the end of the line above
+                     * (on the first line: to its own end) */
+                    unit->cu.cu_XCP = unit->cu.cu_XMax;
+                    if (unit->cu.cu_YCP > 0)
+                        unit->cu.cu_YCP--;
                 }
                 break;
             case '\a':  /* Bell (0x07) */

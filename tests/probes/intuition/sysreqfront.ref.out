@@ -1,0 +1,30 @@
+-- requester without a window, screen A in front
+before: front = A, then Workbench
+requester screen = Workbench
+requester up: front = Workbench, then A
+after FreeSysRequest: front = A, then Workbench
+-- the same again
+before: front = A, then Workbench
+requester screen = Workbench
+requester up: front = Workbench, then A
+after FreeSysRequest: front = A, then Workbench
+-- requester for a window on the front screen
+before: front = A, then Workbench
+requester screen = A
+requester up: front = A, then Workbench
+after FreeSysRequest: front = A, then Workbench
+-- requester for a window on A, B in front
+before: front = B, then A
+requester screen = A
+requester up: front = A, then B
+after FreeSysRequest: front = B, then Workbench
+-- requester without a window, B in front
+before: front = B, then Workbench
+requester screen = Workbench
+requester up: front = Workbench, then B
+after FreeSysRequest: front = B, then A
+-- requester for a window on A, Workbench in front
+before: front = Workbench, then B
+requester screen = A
+requester up: front = A, then Workbench
+after FreeSysRequest: front = Workbench, then B
