@@ -1946,7 +1946,7 @@ static BOOL gfx_solid_pen(const struct RastPort *rp, BYTE *pen, UBYTE *drawmode)
  */
 static void SetPixelDirect(struct BitMap *bm, WORD x, WORD y, BYTE pen, UBYTE drawmode, UBYTE mask)
 {
-    UWORD byteOffset;
+    ULONG byteOffset;
     UBYTE bitMask;
     UBYTE plane;
     UBYTE basemode = drawmode & ~INVERSVID;
@@ -1960,7 +1960,7 @@ static void SetPixelDirect(struct BitMap *bm, WORD x, WORD y, BYTE pen, UBYTE dr
     if (x < 0 || y < 0 || x >= (gfx_bm_width(bm)) || y >= bm->Rows)
         return;
 
-    byteOffset = y * bm->BytesPerRow + (x >> 3);
+    byteOffset = (ULONG)(UWORD)y * bm->BytesPerRow + (x >> 3);
     bitMask = 0x80 >> (x & 7);
 
     for (plane = 0; plane < bm->Depth; plane++)
@@ -2059,13 +2059,13 @@ static void FillRectDirect(struct BitMap *bm, WORD xMin, WORD yMin, WORD xMax, W
 
             for (y = yMin; y <= yMax; y++)
             {
-                UWORD rowOffset = (UWORD)y * bpr;
+                ULONG rowOffset = (ULONG)(UWORD)y * bpr;
 
                 if (firstByte == lastByte)
                 {
                     /* Single byte spans the entire fill width */
                     UBYTE mask = leftMask & rightMask;
-                    UWORD off = rowOffset + firstByte;
+                    ULONG off = rowOffset + firstByte;
 
                     if (basemode == COMPLEMENT)
                     {
@@ -2086,7 +2086,7 @@ static void FillRectDirect(struct BitMap *bm, WORD xMin, WORD yMin, WORD xMax, W
 
                     /* Left partial byte */
                     {
-                        UWORD off = rowOffset + firstByte;
+                        ULONG off = rowOffset + firstByte;
                         if (basemode == COMPLEMENT)
                         {
                             if (planeBit)
@@ -2119,7 +2119,7 @@ static void FillRectDirect(struct BitMap *bm, WORD xMin, WORD yMin, WORD xMax, W
 
                     /* Right partial byte */
                     {
-                        UWORD off = rowOffset + lastByte;
+                        ULONG off = rowOffset + lastByte;
                         if (basemode == COMPLEMENT)
                         {
                             if (planeBit)
@@ -2203,7 +2203,7 @@ static void FillRectPattern(struct RastPort *rp, struct BitMap *bm,
         for (y = yMin; y <= yMax; y++)
         {
             WORD row = (WORD)((y + offY) & (rows - 1));
-            ULONG rowOffset = (ULONG)y * bpr;
+            ULONG rowOffset = (ULONG)(UWORD)y * bpr;
 
             for (plane = 0; plane < bm->Depth; plane++)
             {
@@ -2263,7 +2263,7 @@ static void FillRectPattern(struct RastPort *rp, struct BitMap *bm,
 
 static UBYTE GetPlaneBit(CONST PLANEPTR plane, UWORD bytesPerRow, WORD x, WORD y)
 {
-    UWORD byteOffset;
+    ULONG byteOffset;
     UBYTE bitMask;
 
     if (plane == NULL)
@@ -2272,7 +2272,7 @@ static UBYTE GetPlaneBit(CONST PLANEPTR plane, UWORD bytesPerRow, WORD x, WORD y
     if (plane == (PLANEPTR)-1)
         return 1;
 
-    byteOffset = y * bytesPerRow + (x >> 3);
+    byteOffset = (ULONG)(UWORD)y * bytesPerRow + (x >> 3);
     bitMask = 0x80 >> (x & 7);
 
     return (plane[byteOffset] & bitMask) ? 1 : 0;
@@ -2280,13 +2280,13 @@ static UBYTE GetPlaneBit(CONST PLANEPTR plane, UWORD bytesPerRow, WORD x, WORD y
 
 static void SetPlaneBit(PLANEPTR plane, UWORD bytesPerRow, WORD x, WORD y, UBYTE value)
 {
-    UWORD byteOffset;
+    ULONG byteOffset;
     UBYTE bitMask;
 
     if (!plane || plane == (PLANEPTR)-1)
         return;
 
-    byteOffset = y * bytesPerRow + (x >> 3);
+    byteOffset = (ULONG)(UWORD)y * bytesPerRow + (x >> 3);
     bitMask = 0x80 >> (x & 7);
 
     if (value)
@@ -4645,7 +4645,7 @@ static void gfx_line_plot(struct gfx_line_ctx *c, WORD x, WORD y, UBYTE pen, BOO
         SetPixelDirect(bm, x, y, (BYTE)pen, complement ? COMPLEMENT : JAM1, c->mask);
         return;
     }
-    off = (ULONG)y * bm->BytesPerRow + (x >> 3);
+    off = (ULONG)(UWORD)y * bm->BytesPerRow + (x >> 3);
     bit = (UBYTE)(0x80 >> (x & 7));
     for (p = 0; p < bm->Depth && p < 8; p++)
     {
@@ -5825,7 +5825,7 @@ ULONG _graphics_ReadPixel ( register struct GfxBase * GfxBase __asm("a6"),
                     /* SMART_REFRESH: read from backing store */
                     WORD relX = absX - cr->bounds.MinX;
                     WORD relY = absY - cr->bounds.MinY;
-                    UWORD off = relY * cr->BitMap->BytesPerRow + (relX >> 3);
+                    ULONG off = (ULONG)(UWORD)relY * cr->BitMap->BytesPerRow + (relX >> 3);
                     if (lxa_rtg_is(cr->BitMap))
                         return graphics_rtg_render(RTG_R_READPIXEL, cr->BitMap, relX, relY, 1, 1,
                                                    0, 0, 0, NULL, 0, 0, 0);
@@ -5862,7 +5862,7 @@ ULONG _graphics_ReadPixel ( register struct GfxBase * GfxBase __asm("a6"),
     if (lxa_rtg_is(bm))
         return graphics_rtg_render(RTG_R_READPIXEL, bm, absX, absY, 1, 1, 0, 0, 0, NULL, 0, 0, 0);
 
-    UWORD byteOffset = absY * bm->BytesPerRow + (absX >> 3);
+    ULONG byteOffset = (ULONG)(UWORD)absY * bm->BytesPerRow + (absX >> 3);
     UBYTE bitMask = 0x80 >> (absX & 7);
     ULONG color = 0;
 

@@ -1,0 +1,39 @@
+depth 8 interleaved
+ WritePixel (100,350) = 5
+ RectFill (320,305) = 6
+ RectFill (300,300) = 6
+ RectFill (340,310) = 6
+ beside (341,311) = 0
+ vertical (200,0) = 3
+ vertical (200,150) = 3
+ vertical (200,399) = 3
+ horizontal (0,390) = 3
+ horizontal (639,390) = 3
+ Text rows with pen 7 at y 374..381: 7
+ stray pixels in rows 1..289: 0
+depth 4 interleaved
+ WritePixel (100,350) = 5
+ RectFill (320,305) = 6
+ RectFill (300,300) = 6
+ RectFill (340,310) = 6
+ beside (341,311) = 0
+ vertical (200,0) = 3
+ vertical (200,150) = 3
+ vertical (200,399) = 3
+ horizontal (0,390) = 3
+ horizontal (639,390) = 3
+ Text rows with pen 7 at y 374..381: 7
+ stray pixels in rows 1..289: 0
+depth 8 plain
+ WritePixel (100,350) = 5
+ RectFill (320,305) = 6
+ RectFill (300,300) = 6
+ RectFill (340,310) = 6
+ beside (341,311) = 0
+ vertical (200,0) = 3
+ vertical (200,150) = 3
+ vertical (200,399) = 3
+ horizontal (0,390) = 3
+ horizontal (639,390) = 3
+ Text rows with pen 7 at y 374..381: 7
+ stray pixels in rows 1..289: 0

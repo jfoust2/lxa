@@ -99,6 +99,7 @@ that stopped it.
 | DiskMaster | same | Scroll bars and frames are pixel-identical after the fix of probe `intuition/oldlookpens`. |
 | Art Department Professional | not comparable | Opens its panel on lxa; the reference stops at "Couldn't open req.library" (lxa ships req.library, the reference has none). ADPro 2.5.1 is level B. |
 | MorphPlus | not comparable | as ADPro; needs `adpro.library` from the ADPro drawer. |
+| FRED 1.2.2 (ADPro frame editor) | same | With req.library added to the reference too: the same 640x400 8-plane interleaved screen, title bar and backdrop window after start-up. Needs the `ADP_FRED:` assign on its drawer. Not driven further. |
 | Aegis Draw Plus | not comparable | Opens its drawing window on lxa; did not start on the reference within the capture time (not investigated). |
 | DynaCADD 2.00.01 (Ditek, 68000 and 68030 builds) | same | Screen, window and gadget dump identical to 3.1. On lxa the opening requester, the "No Part currently active" alert and "Activate Part" were clicked through. Needs `PROGDIR:` to follow the program's own drawer (probe `dos/progdir`). |
 | DigiPaint 3 (NewTek) | same | Dump identical to 3.1. |
