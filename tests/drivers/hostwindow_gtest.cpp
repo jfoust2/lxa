@@ -111,6 +111,55 @@ TEST_P(HostWindowTest, ClicksReachTheAmigaPixel) {
     EXPECT_TRUE(lxa_wait_exit(10000));
 }
 
+/* The close button of a host window whose Amiga window has no close gadget:
+ * the user is asked, "no" changes nothing, "yes" ends lxa.  (WindowRules'
+ * window has no close gadget and does not ask for IDCMP_CLOSEWINDOW.) */
+TEST_P(HostWindowTest, CloseButtonWithoutCloseGadget) {
+    if (!GetParam())
+        GTEST_SKIP() << "the Workbench screen's host window quits without asking";
+    ASSERT_EQ(lxa_load_program("SYS:Tests/Intuition/WindowRules", "i"), 0);
+    ASSERT_TRUE(WaitForWindows(1, 5000));
+    RunFrames(50);
+
+    SDL_Window *w = HostWindow();
+    ASSERT_NE(w, nullptr);
+    auto close = [&](const char *answer) {
+        SDL_Event e;
+        setenv("LXA_CLOSE_CONFIRM", answer, 1);
+        SDL_zero(e);
+        e.type = SDL_WINDOWEVENT;
+        e.window.windowID = SDL_GetWindowID(w);
+        e.window.event = SDL_WINDOWEVENT_CLOSE;
+        SDL_PushEvent(&e);
+        RunFrames(5);
+    };
+    close("no");
+    EXPECT_TRUE(lxa_is_running());
+    close("yes");
+    EXPECT_FALSE(lxa_is_running());
+    unsetenv("LXA_CLOSE_CONFIRM");
+}
+
+/* The close button of the Workbench screen's host window ends lxa. */
+TEST_P(HostWindowTest, CloseButtonOfTheWorkbenchScreen) {
+    if (GetParam())
+        GTEST_SKIP() << "rootless: no host window for the screen";
+    ASSERT_EQ(lxa_load_program("SYS:Tests/Intuition/WindowRules", "i"), 0);
+    ASSERT_TRUE(WaitForWindows(1, 5000));
+    RunFrames(50);
+
+    SDL_Window *w = HostWindow();
+    ASSERT_NE(w, nullptr);
+    SDL_Event e;
+    SDL_zero(e);
+    e.type = SDL_WINDOWEVENT;
+    e.window.windowID = SDL_GetWindowID(w);
+    e.window.event = SDL_WINDOWEVENT_CLOSE;
+    SDL_PushEvent(&e);
+    RunFrames(5);
+    EXPECT_FALSE(lxa_is_running());
+}
+
 INSTANTIATE_TEST_SUITE_P(HostModes, HostWindowTest, ::testing::Bool());
 
 int main(int argc, char **argv) {

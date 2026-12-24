@@ -2014,6 +2014,90 @@ void display_get_mouse_pos(int *x, int *y)
 }
 
 
+#if HAS_SDL2
+/*
+ * The close button of a host window.  Returns true when lxa is to quit.
+ *
+ * An Amiga window with a close gadget (or one that asked for
+ * IDCMP_CLOSEWINDOW) gets the request, as before.  A program whose windows
+ * have none (DigiPaint) ignored it and could not be closed at all: there the
+ * user is asked whether to quit lxa.  The Workbench itself (its screen's
+ * host window, or the backdrop window in rootless mode) quits at once.
+ * LXA_CLOSE_CONFIRM=yes|no answers the question without a dialog (tests).
+ */
+#define DISPLAY_WINDOW_FLAGS_OFFSET 24
+#define DISPLAY_WINDOW_IDCMP_OFFSET 82
+#define DISPLAY_SCREEN_FLAGS_OFFSET 20
+#define DISPLAY_SCREEN_MODES_OFFSET 76      /* Screen.ViewPort.Modes */
+
+static bool display_amiga_window_closes(uint32_t win)
+{
+    return (m68k_read_memory_32(win + DISPLAY_WINDOW_FLAGS_OFFSET) & 0x0008) ||    /* WFLG_CLOSEGADGET */
+           (m68k_read_memory_32(win + DISPLAY_WINDOW_IDCMP_OFFSET) & 0x0200);      /* IDCMP_CLOSEWINDOW */
+}
+
+static bool display_host_close_quits(uint32_t sdl_window_id)
+{
+    display_window_t *window = display_window_from_sdl_id(sdl_window_id);
+    SDL_Window *host = SDL_GetWindowFromID(sdl_window_id);
+    uint32_t scr = 0;
+    bool workbench = false;
+    const char *answer = getenv("LXA_CLOSE_CONFIRM");
+
+    if (window && window->amiga_window_ptr)
+    {
+        uint32_t win = window->amiga_window_ptr;
+
+        if (display_amiga_window_closes(win))
+            return false;
+        scr = m68k_read_memory_32(win + DISPLAY_WINDOW_WSCREEN_OFFSET);
+        workbench = scr && (m68k_read_memory_16(scr + DISPLAY_SCREEN_FLAGS_OFFSET) & 0x000f) == 1 &&
+                    (m68k_read_memory_32(win + DISPLAY_WINDOW_FLAGS_OFFSET) & 0x0100);   /* WFLG_BACKDROP */
+    }
+    else
+    {
+        display_t *screen = host ? SDL_GetWindowData(host, "screen") : NULL;
+
+        if (screen && screen->amiga_modes_ptr)
+        {
+            uint32_t win;
+            int guard = 0;
+
+            scr = screen->amiga_modes_ptr - DISPLAY_SCREEN_MODES_OFFSET;
+            workbench = (m68k_read_memory_16(scr + DISPLAY_SCREEN_FLAGS_OFFSET) & 0x000f) == 1;
+            for (win = m68k_read_memory_32(scr + DISPLAY_SCREEN_FIRSTWINDOW_OFFSET);
+                 !workbench && win && guard < 256;
+                 win = m68k_read_memory_32(win + DISPLAY_NODE_SUCC_OFFSET), guard++)
+            {
+                if (display_amiga_window_closes(win))
+                    return false;
+            }
+        }
+    }
+    if (workbench)
+        return true;
+    if (answer)
+        return answer[0] == 'y' || answer[0] == 'Y' || answer[0] == '1';
+    {
+        const SDL_MessageBoxButtonData buttons[] = {
+            { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Keep running" },
+            { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Quit lxa" },
+        };
+        const SDL_MessageBoxData box = {
+            SDL_MESSAGEBOX_WARNING, host, "lxa",
+            "This Amiga window has no close button of its own.\n\n"
+            "Quit lxa?  Work the Amiga program has not saved will be lost.",
+            2, buttons, NULL
+        };
+        int hit = 0;
+
+        if (SDL_ShowMessageBox(&box, &hit) < 0)
+            return false;
+        return hit == 1;
+    }
+}
+#endif
+
 /*
  * Process SDL events.
  * Returns true if quit was requested.
@@ -2043,6 +2127,12 @@ bool display_poll_events(void)
             case SDL_WINDOWEVENT:
                 if (event.window.event == SDL_WINDOWEVENT_CLOSE)
                 {
+                    if (display_host_close_quits(event.window.windowID))
+                    {
+                        disp_event.type = DISPLAY_EVENT_QUIT;
+                        queue_event(&disp_event);
+                        return true;
+                    }
                     disp_event.type = DISPLAY_EVENT_CLOSEWINDOW;
                     queue_event(&disp_event);
                 }
