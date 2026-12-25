@@ -3032,6 +3032,29 @@ int _dos_exnext(uint32_t lock_id, uint32_t fib68k)
 #define ID_VALIDATED        82   /* ID_VALIDATED */
 #define ID_DOS_DISK    0x444F5300  /* 'DOS\0' */
 
+/* the 1K blocks that the files and drawers below a host directory take */
+static uint32_t _dos_dir_blocks(const char *path, int depth)
+{
+    DIR *d = depth < 32 ? opendir(path) : NULL;
+    struct dirent *de;
+    uint32_t n = 1;
+
+    if (!d)
+        return n;
+    while ((de = readdir(d)) != NULL) {
+        char sub[PATH_MAX];
+        struct stat st;
+
+        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, ".."))
+            continue;
+        if (snprintf(sub, sizeof(sub), "%s/%s", path, de->d_name) >= (int)sizeof(sub) || stat(sub, &st) != 0)
+            continue;
+        n += S_ISDIR(st.st_mode) ? _dos_dir_blocks(sub, depth + 1) : 1 + (uint32_t)((st.st_size + 1023) / 1024);
+    }
+    closedir(d);
+    return n;
+}
+
 /* Get volume info */
 int _dos_info(uint32_t lock_id, uint32_t infodata68k)
 {
@@ -3070,6 +3093,16 @@ int _dos_info(uint32_t lock_id, uint32_t infodata68k)
     m68k_write_memory_32(infodata68k + ID_id_NumBlocksUsed, (uint32_t)((total - freeb) / 512));
     m68k_write_memory_32(infodata68k + ID_id_BytesPerBlock, 512);
     m68k_write_memory_32(infodata68k + ID_id_DiskType, ID_DOS_DISK);
+    /* RAM: is always exactly full on AmigaOS 3.1, in 1K blocks and without a
+     * unit (probe dos/ramfree; Fish 508 DirWork shows "0 Bytes Free") */
+    if (path_in_ram_disk(lock->linux_path)) {
+        uint32_t used = _dos_dir_blocks(vfs_get_drive_path("RAM"), 0);
+
+        m68k_write_memory_32(infodata68k + ID_id_UnitNumber, 0xffffffffu);
+        m68k_write_memory_32(infodata68k + ID_id_NumBlocks, used);
+        m68k_write_memory_32(infodata68k + ID_id_NumBlocksUsed, used);
+        m68k_write_memory_32(infodata68k + ID_id_BytesPerBlock, 1024);
+    }
     /* the volume's DosList node, as on AmigaOS 3.1 (probe dos/infovol;
      * Fish IInfo prints its name) */
     {

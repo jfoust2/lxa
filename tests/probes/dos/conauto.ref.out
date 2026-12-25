@@ -1,0 +1,26 @@
+-- CON: AUTO
+opened = TRUE
+after Open: 0 window
+IsInteractive = TRUE
+after IsInteractive: 0 window
+Write of 0 bytes = 0
+after Write of 0 bytes: 1 window
+Write = 6
+after Write: 1 window
+Close = TRUE
+after Close: 0 window
+-- AUTO, closed unused
+after Open: 0 window
+Close = TRUE
+after Close: 0 window
+-- AUTO, WaitForChar
+WaitForChar = FALSE
+after WaitForChar: 1 window
+-- AUTO, SetMode
+SetMode = TRUE
+after SetMode: 0 window
+-- RAW: AUTO
+after Open: 0 window
+Write = 1
+after Write: 1 window
+after Close: 0 window

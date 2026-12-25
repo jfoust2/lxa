@@ -16,6 +16,7 @@ struct LXAScreenPriv
                                  * ChangeScreenBuffer() put into BitMap.Planes[]) */
     ULONG    planes_size;
     ULONG    display;           /* host display handle, 0: none */
+    WORD     min_left, max_left, min_top;   /* MoveScreen()'s limits */
 };
 #define LXA_SCREEN_ALLOC_SIZE (sizeof(struct Screen) + sizeof(struct LXAScreenPriv))
 #define LXA_SCREEN_PRIV(s)    ((struct LXAScreenPriv *)((struct Screen *)(s) + 1))

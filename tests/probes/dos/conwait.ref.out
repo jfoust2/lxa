@@ -1,0 +1,25 @@
+-- RAW:
+nothing typed, 0: WaitForChar no
+waits its time without a key: yes
+a typed: WaitForChar yes
+again: WaitForChar yes
+Read 1: 0x61
+after reading: WaitForChar no
+b Return typed: WaitForChar yes
+Read 2: 0x62 0x0d
+cursor up typed: WaitForChar yes
+Read 2: 0x9b 0x41
+-- CON:
+nothing typed, 0: WaitForChar no
+a typed: WaitForChar no
+Return typed: WaitForChar yes
+again: WaitForChar yes
+Read 2: 0x61 0x0a
+after reading: WaitForChar no
+a Return b Return typed: WaitForChar yes
+Read 2: 0x61 0x0a
+one line read: WaitForChar yes
+Read 2: 0x62 0x0a
+both read: WaitForChar no
+SetMode raw, a typed: WaitForChar yes
+Read 1: 0x61

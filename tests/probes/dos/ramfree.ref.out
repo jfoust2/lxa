@@ -1,0 +1,9 @@
+Info = TRUE
+full (NumBlocks == NumBlocksUsed) = TRUE
+some blocks used = TRUE
+BytesPerBlock = 1024
+DiskState = 82
+DiskType = 0x444f5300
+UnitNumber = -1
+NumSoftErrors = 0
+InUse = FALSE

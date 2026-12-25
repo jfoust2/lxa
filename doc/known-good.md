@@ -140,18 +140,18 @@ runs.
 
 ### Fred Fish
 
-Thirty random samples of twelve disks each were run on the Windows build between 2026-12-20 and
-2026-12-24: 357 disks, 3,126 programs, each started without arguments and left alone for about 12
+Thirty-one random samples of twelve disks each were run on the Windows build between 2026-12-20 and
+2026-12-24: 369 disks, 3,205 programs, each started without arguments and left alone for about 12
 emulated seconds.
 
 | status | programs |
 |---|---|
-| window open | 1,268 |
-| exit 0 | 1,035 |
-| running without a window | 186 |
-| exit 1-20 (usage message, missing argument or file) | 407 |
-| other exit code | 149 |
-| CPU exception | 78 |
+| window open | 1,306 |
+| exit 0 | 1,059 |
+| running without a window | 188 |
+| exit 1-20 (usage message, missing argument or file) | 417 |
+| other exit code | 151 |
+| CPU exception | 81 |
 | load error | 3 |
 
 The full list, disk by disk, is in [sweeps/2026-12-23-fish-programs.md](sweeps/2026-12-23-fish-programs.md).
@@ -238,6 +238,19 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 | MEM | 780 | start screen |
 | BackGammon (Druzovic, Amor) | 849 | player selection |
 | CDTV-Player | 849 | *fixed*: size of the "insert volume" requester; no CD played |
+| ClickMe, MemoPad 1.1 | 146 | same as 3.1 |
+| Aegis Draw Demo 1.00A | 29 | same as 3.1; empty drawing |
+| Aegis Player (Ani Player 1.02) | 29 | file selector; no animation played |
+| VT100 terminal | 29 | start screen |
+| Hollywood Trivia | 423 | title screen |
+| DirWork 1.30 | 508 | *fixed*: free space of RAM: |
+| FastLife 1.1 | 608 | *fixed*: it never got past its first window |
+| Vertex 1.28b (3D editor) | 608 | empty editor; no object loaded |
+| VScape=PRender 1.02 (VideoScape to PageRender 3D) | 642 | main window; nothing converted |
+| FindFile 1.01 | 729 | same as 3.1 |
+| Digital Breadboard 1.1 | 844 | empty board |
+| DiskPrint 3.59 demo | 844 | start screen |
+| AddressMaster 1.20, AdressUmwandler 0.6 | 970 | *fixed*: requester text and an extra window |
 | Eddie B's Training Log | 514 | *fixed*: its colours were lost |
 | Conquest Combat Simulator | 533 | same as 3.1 |
 | OctaMEDPlayer 1.01 | 533 | window; no module played |

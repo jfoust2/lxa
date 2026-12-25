@@ -10339,12 +10339,25 @@ VOID _intuition_MoveScreen ( register struct IntuitionBase * IntuitionBase __asm
     
     if (!screen) return;
     
-    /* AmigaOS 3.1 reference: screens move vertically, never above the top
-     * of the display and without a limit below it; a horizontal delta
-     * leaves LeftEdge unchanged; the ViewPort follows (probe
-     * intuition/movescreen: VideoScape 3D moves the Workbench by -200) */
-    (void)dx;
-    screen->TopEdge = (WORD)(screen->TopEdge + dy) < 0 ? 0 : screen->TopEdge + dy;
+    /* AmigaOS 3.1 reference: never above the top of the display (or where
+     * the screen was opened) and without a limit below it; sideways only
+     * between where the screen was opened and the display's edges; the
+     * ViewPort follows (probes intuition/movescreen, intuition/screenpos:
+     * VideoScape 3D moves the Workbench by -200) */
+    {
+        struct LXAScreenPriv *priv = LXA_SCREEN_PRIV(screen);
+        LONG left = (LONG)screen->LeftEdge + dx, top = (LONG)screen->TopEdge + dy;
+
+        if (left > priv->max_left)
+            left = priv->max_left;
+        if (left < priv->min_left)
+            left = priv->min_left;
+        if (top < priv->min_top)
+            top = priv->min_top;
+        screen->LeftEdge = (WORD)left;
+        screen->TopEdge = (WORD)top;
+    }
+    screen->ViewPort.DxOffset = screen->LeftEdge;
     screen->ViewPort.DyOffset = screen->TopEdge;
 
     /* the host shows the screen at its new place */
@@ -10993,12 +11006,31 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
             screen->Flags |= LXA_SCREEN_RTG_HIDDEN;
         }
     }
-    else if (screen->TopEdge > ((screen->ViewPort.Modes & LACE) ? 511 : 255))
+    else
     {
-        /* a screen opened below the display starts on its last line
-         * (AmigaOS 3.1, probe intuition/movescreen) */
-        screen->TopEdge = (screen->ViewPort.Modes & LACE) ? 511 : 255;
+        /* a screen opened below the display starts on its last line, or on
+         * its own when it is taller (AmigaOS 3.1, probes
+         * intuition/movescreen, intuition/screenpos) */
+        WORD last = (screen->ViewPort.Modes & LACE) ? 511 : 255;
+
+        if (screen->Height - 1 > last)
+            last = screen->Height - 1;
+        if (screen->TopEdge > last)
+            screen->TopEdge = last;
     }
+    /* how far MoveScreen() goes: to the display's edge, or to where the
+     * screen was opened when that is further out */
+    {
+        WORD room = ((screen->ViewPort.Modes & (HIRES | SUPERHIRES)) ? 640 : 320) - screen->Width;
+        struct LXAScreenPriv *priv = LXA_SCREEN_PRIV(screen);
+
+        if (room > 0)
+            room = 0;
+        priv->min_left = screen->LeftEdge < 0 ? screen->LeftEdge : 0;
+        priv->max_left = screen->LeftEdge > room ? screen->LeftEdge : room;
+        priv->min_top = screen->TopEdge < 0 ? screen->TopEdge : 0;
+    }
+    screen->ViewPort.DxOffset = screen->LeftEdge;
     /* the ViewPort follows TopEdge (MoveScreen() too) */
     screen->ViewPort.DyOffset = screen->TopEdge;
     screen->WBorLeft = 4;
@@ -13141,13 +13173,14 @@ VOID _intuition_ShowTitle ( register struct IntuitionBase * IntuitionBase __asm(
         _render_screen_title_bar(screen);
 }
 
-VOID _intuition_SizeWindow ( register struct IntuitionBase * IntuitionBase __asm("a6"),
-                                                        register struct Window * window __asm("a0"),
-                                                        register WORD dx __asm("d0"),
-                                                        register WORD dy __asm("d1"))
+/* SizeWindow(); then_move: ChangeWindowBox() - the window goes to left,top
+ * before the messages are sent */
+static VOID _size_window_impl(struct IntuitionBase *IntuitionBase, struct Window *window,
+                              WORD dx, WORD dy, BOOL then_move, WORD left, WORD top)
 {
     LONG new_w, new_h;
     WORD old_width, old_height;
+    BOOL damaged;
 
     DPRINTF(LOG_DEBUG, "_intuition: SizeWindow() window=0x%08lx dx=%d dy=%d\n", (ULONG)window, dx, dy);
 
@@ -13165,7 +13198,20 @@ VOID _intuition_SizeWindow ( register struct IntuitionBase * IntuitionBase __asm
     dx = new_w - window->Width;
     dy = new_h - window->Height;
 
-    if (dx == 0 && dy == 0) return;
+    if (dx == 0 && dy == 0)
+    {
+        /* the messages come also when the size stays as it is (AmigaOS 3.1,
+         * probe intuition/sizezero; Fish 608 FastLife sizes its window by
+         * 0,0 and waits for one) */
+        if (then_move)
+            _intuition_move_window_impl(IntuitionBase, window, left - window->LeftEdge,
+                                        top - window->TopEdge, FALSE);
+        _post_idcmp_message(window, IDCMP_NEWSIZE, 0, 0,
+                            window, window->MouseX, window->MouseY);
+        _post_idcmp_message(window, IDCMP_CHANGEWINDOW, CWCODE_MOVESIZE, 0,
+                            window, window->MouseX, window->MouseY);
+        return;
+    }
 
     /* Update Window structure */
     window->Width = new_w;
@@ -13209,12 +13255,28 @@ VOID _intuition_SizeWindow ( register struct IntuitionBase * IntuitionBase __asm
 
     _render_window_frame(window);
 
+    if (then_move)
+        _intuition_move_window_impl(IntuitionBase, window, left - window->LeftEdge,
+                                    top - window->TopEdge, FALSE);
+
     _post_idcmp_message(window, IDCMP_NEWSIZE, 0, 0,
                         window, window->MouseX, window->MouseY);
     _post_idcmp_message(window, IDCMP_CHANGEWINDOW, CWCODE_MOVESIZE, 0,
                         window, window->MouseX, window->MouseY);
-    /* IDCMP_REFRESHWINDOW comes after IDCMP_NEWSIZE (3.1) */
+    /* IDCMP_REFRESHWINDOW comes after IDCMP_NEWSIZE (3.1), also when the
+     * window only became smaller and nothing in it is damaged */
+    damaged = window->WLayer && (window->WLayer->Flags & LAYERREFRESH);
     _uncover_end(window->WScreen, wins, old_refresh, window);
+    if (!damaged)
+        lxa_notify_window_refresh(window);
+}
+
+VOID _intuition_SizeWindow ( register struct IntuitionBase * IntuitionBase __asm("a6"),
+                                                        register struct Window * window __asm("a0"),
+                                                        register WORD dx __asm("d0"),
+                                                        register WORD dy __asm("d1"))
+{
+    _size_window_impl(IntuitionBase, window, dx, dy, FALSE, 0, 0);
 }
 
 struct View * _intuition_ViewAddress ( register struct IntuitionBase * IntuitionBase __asm("a6"))
@@ -15231,28 +15293,28 @@ VOID _intuition_ChangeWindowBox ( register struct IntuitionBase * IntuitionBase 
     if (height < 1) height = 1;
 
     /* AmigaOS 3.1 reference: one IDCMP_NEWSIZE + IDCMP_CHANGEWINDOW for a
-     * box change (no separate CHANGEWINDOW for the move part) */
-    if (width != window->Width || height != window->Height)
+     * box change (no separate CHANGEWINDOW for the move part), also when
+     * the box only moves or stays as it is (probe intuition/sizezero) */
     {
         /* ChangeWindowBox() (and ZipWindow() through it) is not bound by the
          * window's size limits, unlike SizeWindow() (AmigaOS 3.1, Phase 220) */
         WORD min_w = window->MinWidth, min_h = window->MinHeight;
         UWORD max_w = window->MaxWidth, max_h = window->MaxHeight;
 
-        _intuition_move_window_impl(IntuitionBase, window, left - window->LeftEdge, top - window->TopEdge, FALSE);
+        /* a window that grows needs the room first; one that shrinks may
+         * reach its place only at its new size */
+        if (width > window->Width || height > window->Height)
+            _intuition_move_window_impl(IntuitionBase, window, left - window->LeftEdge, top - window->TopEdge, FALSE);
         window->MinWidth = 1;
         window->MinHeight = 1;
         window->MaxWidth = (UWORD)-1;
         window->MaxHeight = (UWORD)-1;
-        _intuition_SizeWindow(IntuitionBase, window, width - window->Width, height - window->Height);
+        _size_window_impl(IntuitionBase, window, width - window->Width, height - window->Height,
+                          TRUE, (WORD)left, (WORD)top);
         window->MinWidth = min_w;
         window->MinHeight = min_h;
         window->MaxWidth = max_w;
         window->MaxHeight = max_h;
-    }
-    else if (left != window->LeftEdge || top != window->TopEdge)
-    {
-        _intuition_move_window_impl(IntuitionBase, window, left - window->LeftEdge, top - window->TopEdge, TRUE);
     }
 }
 
@@ -15996,7 +16058,7 @@ static void _sysreq_draw_body(struct RastPort *rp, struct EasyReqData *erd, WORD
     SetDrMd(rp, JAM1);
     {
         char *p = (char *)erd->text_mem;
-        WORD line = 0;
+        WORD y = erd->text_y + dy;
         while (p && *p)
         {
             char *line_start = p;
@@ -16008,11 +16070,13 @@ static void _sysreq_draw_body(struct RastPort *rp, struct EasyReqData *erd, WORD
             }
             if (line_len > 0)
             {
-                Move(rp, erd->text_x + dx, erd->text_y + dy + line * (erd->char_h + 1) + rp->TxBaseline);
+                Move(rp, erd->text_x + dx, y + rp->TxBaseline);
                 Text(rp, (STRPTR)line_start, line_len);
             }
             if (*p == '\n') p++;
-            line++;
+            /* an empty line is two pixels lower than the others (AmigaOS
+             * 3.1, probe intuition/easyblank; Fish 970 AddressMaster) */
+            y += line_len > 0 ? erd->char_h + 1 : erd->char_h - 1;
         }
     }
 }

@@ -80,7 +80,7 @@ implementing the function, never by deleting the macro.
 
 ## dos
 
-- `CON:` — partial: AUTO, WAIT and SCREEN options are ignored (`src/rom/lxa_dos.c`)
+- `CON:` — partial: WAIT and SCREEN options are ignored (`src/rom/lxa_dos.c`)
 - `ClearVec` — private/reserved slot (`src/rom/lxa_dos.c`)
 - `NoReqLoadSeg` — private/reserved slot (`src/rom/lxa_dos.c`)
 - `private0` — private/reserved slot (`src/rom/lxa_dos.c`)

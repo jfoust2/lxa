@@ -718,6 +718,26 @@ static BOOL console_input_ready(struct LxaConUnit *unit)
     return !input_buf_empty(unit);
 }
 
+static void console_process_input(struct LxaConUnit *unit);
+
+/* WaitForChar() on a CON:/RAW: window: is there something to read?  With
+ * need_line (cooked mode) only a whole line counts. */
+BOOL _console_InputWaiting(struct IOStdReq *iostd, BOOL need_line)
+{
+    struct LxaConUnit *unit = iostd ? CONSOLE_UNIT(iostd) : NULL;
+    BOOL was;
+
+    if (!unit)
+        return FALSE;
+    /* the VBlank hook leaves the unit alone meanwhile */
+    was = unit->in_write;
+    unit->in_write = TRUE;
+    if (!unit->pending_read)
+        console_process_input(unit);
+    unit->in_write = was;
+    return need_line ? input_has_line(unit) : !input_buf_empty(unit);
+}
+
 static LONG console_consume_input(struct LxaConUnit *unit, char *data, LONG len)
 {
     LONG count = 0;

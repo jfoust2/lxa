@@ -148,6 +148,7 @@ struct lxa_dos_buffer_state
 #define LXA_DOS_UNGET_EOF (-3)
 
 extern LONG _console_SetMode(struct IOStdReq *iostd, LONG mode);
+extern BOOL _console_InputWaiting(struct IOStdReq *iostd, BOOL need_line);
 
 static void lxa_dos_sprintf_hook(register UBYTE ch __asm("d0"),
                                  register STRPTR *cursor __asm("a3"));
@@ -1431,8 +1432,13 @@ static int _strnicmp_prefix(const char *s1, const char *s2, int n)
 }
 
 /* Structure to hold CON: window state - stored in fh_Arg1 */
+struct ConSpec;
+struct ConHandle;
+static BOOL con_ensure_window(struct ConHandle *ch);
+
 struct ConHandle {
     struct Window    *ch_Window;      /* Intuition window */
+    struct ConSpec   *ch_Pending;     /* AUTO: the window still to be opened */
     struct IOStdReq  *ch_IORequest;   /* Console device IORequest */
     struct MsgPort   *ch_MsgPort;     /* Reply port for console I/O */
     BOOL              ch_RawMode;     /* TRUE for RAW:, FALSE for CON: */
@@ -1503,6 +1509,7 @@ static BOOL lxa_dos_con_port_packet(struct MsgPort *port, struct Message *messag
                 struct InfoData *id = (struct InfoData *)BADDR(dp->dp_Arg1);
                 if (id)
                 {
+                    con_ensure_window(ch);      /* the packet asks for it */
                     UBYTE *b = (UBYTE *)id;
                     ULONG k;
                     for (k = 0; k < sizeof(*id); k++)
@@ -1537,7 +1544,7 @@ static BOOL lxa_dos_con_port_packet(struct MsgPort *port, struct Message *messag
 struct ConSpec {
     WORD  x, y, w, h;
     BOOL  is_raw;
-    BOOL  close, simple, nosize, nodrag, nodepth, backdrop, noborder, inactive;
+    BOOL  close, simple, nosize, nodrag, nodepth, backdrop, noborder, inactive, automatic;
     BOOL  has_alt;
     WORD  alt[4];
     char  title[128];
@@ -1636,6 +1643,8 @@ static BOOL parse_con_path(const char *path, struct ConSpec *cs)
             cs->noborder = TRUE;
         else if (con_option(field, "INACTIVE"))
             cs->inactive = TRUE;
+        else if (con_option(field, "AUTO"))
+            cs->automatic = TRUE;
         else if (field[0] == 'A' && field[1] == 'L' && field[2] == 'T') {
             cs->has_alt = TRUE;
             cs->alt[0] = con_number(field + 3);
@@ -1646,10 +1655,10 @@ static BOOL parse_con_path(const char *path, struct ConSpec *cs)
             }
             if (!p)
                 break;
-        } else if (con_option(field, "AUTO") || con_option(field, "WAIT") ||
+        } else if (con_option(field, "WAIT") ||
                    (field[0] == 'S' && field[1] == 'C' && field[2] == 'R' && field[3] == 'E' &&
                     field[4] == 'E' && field[5] == 'N')) {
-            LXA_UNIMPLEMENTED("dos", "CON:", "partial: AUTO, WAIT and SCREEN options are ignored");
+            LXA_UNIMPLEMENTED("dos", "CON:", "partial: WAIT and SCREEN options are ignored");
         }
     }
 
@@ -1658,21 +1667,18 @@ static BOOL parse_con_path(const char *path, struct ConSpec *cs)
     return TRUE;
 }
 
+static LONG con_write(struct ConHandle *ch, CONST APTR buffer, LONG length);
+static BOOL con_open_window(struct ConHandle *ch, struct ConSpec *spec);
+
 /*
- * Open a CON:/RAW: window and attach console.device
+ * Open a CON:/RAW: file; its window opens now, with the AUTO option when
+ * the program first reads or writes (AmigaOS 3.1, probe dos/conauto).
  * Returns the ConHandle on success, NULL on failure
  */
-static LONG con_write(struct ConHandle *ch, CONST APTR buffer, LONG length);
-
 static struct ConHandle *open_con_window(const char *path)
 {
-    struct IntuitionBase *IntuitionBase;
     struct ConHandle *ch;
-    struct NewWindow nw;
     struct ConSpec cs;
-    struct Screen *scr;
-    struct TagItem tags[2];
-    WORD sw = 640, sh = 256;
 
     DPRINTF(LOG_DEBUG, "_dos: open_con_window: path='%s'\n", path);
 
@@ -1682,19 +1688,10 @@ static struct ConHandle *open_con_window(const char *path)
         return NULL;
     }
 
-    /* Open Intuition */
-    IntuitionBase = (struct IntuitionBase *)OpenLibrary((STRPTR)"intuition.library", 0);
-    if (!IntuitionBase) {
-        DPRINTF(LOG_DEBUG, "_dos: open_con_window: can't open intuition\n");
-        return NULL;
-    }
-
     /* Allocate ConHandle */
     ch = (struct ConHandle *)AllocMem(sizeof(struct ConHandle), MEMF_PUBLIC | MEMF_CLEAR);
-    if (!ch) {
-        CloseLibrary((struct Library *)IntuitionBase);
+    if (!ch)
         return NULL;
-    }
     ch->ch_RawMode = cs.is_raw;
     /* a borderless window gets an empty title (AmigaOS 3.1) */
     strcpy(ch->ch_Title, cs.noborder ? "" : cs.title);
@@ -1703,8 +1700,55 @@ static struct ConHandle *open_con_window(const char *path)
     ch->ch_MsgPort = CreateMsgPort();
     if (!ch->ch_MsgPort) {
         FreeMem(ch, sizeof(struct ConHandle));
-        CloseLibrary((struct Library *)IntuitionBase);
         return NULL;
+    }
+
+    if (cs.automatic) {
+        ch->ch_Pending = (struct ConSpec *)AllocMem(sizeof(struct ConSpec), MEMF_PUBLIC);
+        if (ch->ch_Pending) {
+            *ch->ch_Pending = cs;
+            return ch;
+        }
+    }
+    if (!con_open_window(ch, &cs)) {
+        DeleteMsgPort(ch->ch_MsgPort);
+        FreeMem(ch, sizeof(struct ConHandle));
+        return NULL;
+    }
+    return ch;
+}
+
+/* the window of an AUTO console, now that it is needed */
+static BOOL con_ensure_window(struct ConHandle *ch)
+{
+    struct ConSpec *cs;
+
+    if (!ch)
+        return FALSE;
+    cs = ch->ch_Pending;
+    if (cs) {
+        ch->ch_Pending = NULL;
+        con_open_window(ch, cs);
+        FreeMem(cs, sizeof(struct ConSpec));
+    }
+    return ch->ch_IORequest != NULL;
+}
+
+/* the window and console.device of a CON:/RAW: file */
+static BOOL con_open_window(struct ConHandle *ch, struct ConSpec *spec)
+{
+    struct IntuitionBase *IntuitionBase;
+    struct NewWindow nw;
+    struct ConSpec cs = *spec;
+    struct Screen *scr;
+    struct TagItem tags[2];
+    WORD sw = 640, sh = 256;
+
+    /* Open Intuition */
+    IntuitionBase = (struct IntuitionBase *)OpenLibrary((STRPTR)"intuition.library", 0);
+    if (!IntuitionBase) {
+        DPRINTF(LOG_DEBUG, "_dos: con_open_window: can't open intuition\n");
+        return FALSE;
     }
 
     scr = LockPubScreen(NULL);
@@ -1791,10 +1835,8 @@ static struct ConHandle *open_con_window(const char *path)
     ch->ch_Window = OpenWindowTagList(&nw, tags);
     if (!ch->ch_Window) {
         DPRINTF(LOG_DEBUG, "_dos: open_con_window: OpenWindow failed\n");
-        DeleteMsgPort(ch->ch_MsgPort);
-        FreeMem(ch, sizeof(struct ConHandle));
         CloseLibrary((struct Library *)IntuitionBase);
-        return NULL;
+        return FALSE;
     }
     
     DPRINTF(LOG_DEBUG, "_dos: open_con_window: window opened at 0x%08lx\n", ch->ch_Window);
@@ -1803,10 +1845,9 @@ static struct ConHandle *open_con_window(const char *path)
     ch->ch_IORequest = (struct IOStdReq *)CreateIORequest(ch->ch_MsgPort, sizeof(struct IOStdReq));
     if (!ch->ch_IORequest) {
         CloseWindow(ch->ch_Window);
-        DeleteMsgPort(ch->ch_MsgPort);
-        FreeMem(ch, sizeof(struct ConHandle));
+        ch->ch_Window = NULL;
         CloseLibrary((struct Library *)IntuitionBase);
-        return NULL;
+        return FALSE;
     }
     
     /* Open console.device attached to the window */
@@ -1816,11 +1857,11 @@ static struct ConHandle *open_con_window(const char *path)
     if (OpenDevice((STRPTR)"console.device", 0, (struct IORequest *)ch->ch_IORequest, 0) != 0) {
         DPRINTF(LOG_DEBUG, "_dos: open_con_window: OpenDevice console.device failed\n");
         DeleteIORequest((struct IORequest *)ch->ch_IORequest);
+        ch->ch_IORequest = NULL;
         CloseWindow(ch->ch_Window);
-        DeleteMsgPort(ch->ch_MsgPort);
-        FreeMem(ch, sizeof(struct ConHandle));
+        ch->ch_Window = NULL;
         CloseLibrary((struct Library *)IntuitionBase);
-        return NULL;
+        return FALSE;
     }
     
     DPRINTF(LOG_DEBUG, "_dos: open_con_window: console.device opened, ch=0x%08lx\n", ch);
@@ -1830,7 +1871,7 @@ static struct ConHandle *open_con_window(const char *path)
     con_write(ch, (CONST APTR)"\x9b" "20h", 4);
 
     CloseLibrary((struct Library *)IntuitionBase);
-    return ch;
+    return TRUE;
 }
 
 /*
@@ -1846,6 +1887,9 @@ static void close_con_window(struct ConHandle *ch)
     
     IntuitionBase = (struct IntuitionBase *)OpenLibrary((STRPTR)"intuition.library", 0);
     
+    if (ch->ch_Pending)
+        FreeMem(ch->ch_Pending, sizeof(struct ConSpec));
+
     if (ch->ch_IORequest) {
         CloseDevice((struct IORequest *)ch->ch_IORequest);
         DeleteIORequest((struct IORequest *)ch->ch_IORequest);
@@ -1874,7 +1918,7 @@ static LONG con_read(struct ConHandle *ch, APTR buffer, LONG length)
     LONG n, i;
     BOOL line = FALSE;
 
-    if (!ch || !ch->ch_IORequest) return -1;
+    if (!con_ensure_window(ch)) return -1;
 
     if (ch->ch_RawMode) {
         ch->ch_IORequest->io_Command = CMD_READ;
@@ -1919,12 +1963,44 @@ static LONG con_read(struct ConHandle *ch, APTR buffer, LONG length)
     return n;
 }
 
+/* WaitForChar(): a key in raw mode, a whole line in cooked mode, within
+ * timeout microseconds (AmigaOS 3.1, probe dos/conwait) */
+static BOOL con_wait_char(struct ConHandle *ch, LONG timeout)
+{
+    LONG ticks = timeout > 0 ? (timeout + 19999) / 20000 : 0;
+    LONG i, start;
+    struct DateStamp ds;
+
+    if (!con_ensure_window(ch))
+        return FALSE;
+    if (!ch->ch_RawMode)
+        for (i = 0; i < ch->ch_LineLen; i++)
+            if (ch->ch_Line[i] == '\n')
+                return TRUE;
+    DateStamp(&ds);
+    start = ds.ds_Minute * 3000 + ds.ds_Tick;
+    for (;;) {
+        LONG now;
+
+        if (_console_InputWaiting(ch->ch_IORequest, !ch->ch_RawMode))
+            return TRUE;
+        /* by the clock: a Delay(1) can take longer than a tick */
+        DateStamp(&ds);
+        now = ds.ds_Minute * 3000 + ds.ds_Tick;
+        if (now < start)
+            now += 1440 * 3000;             /* past midnight */
+        if (now - start >= ticks)
+            return FALSE;
+        Delay(1);
+    }
+}
+
 /*
  * Write to a CON: window using console.device
  */
 static LONG con_write(struct ConHandle *ch, CONST APTR buffer, LONG length)
 {
-    if (!ch || !ch->ch_IORequest) return -1;
+    if (!con_ensure_window(ch)) return -1;
     
     ch->ch_IORequest->io_Command = CMD_WRITE;
     ch->ch_IORequest->io_Data = (APTR)buffer;
@@ -4439,6 +4515,12 @@ LONG _dos_WaitForChar ( register struct DosLibrary * __libBase __asm("a6"),
                                         register BPTR ___file  __asm("d1"),
                                         register LONG ___timeout  __asm("d2"))
 {
+    {
+        struct FileHandle *cfh = (struct FileHandle *)BADDR(___file);
+
+        if (cfh && cfh->fh_Func3 == FILE_KIND_CON)
+            return con_wait_char((struct ConHandle *)cfh->fh_Arg1, ___timeout) ? DOSTRUE : DOSFALSE;
+    }
     DPRINTF (LOG_DEBUG, "_dos: WaitForChar() called, file=0x%08lx, timeout=%ld\n", ___file, ___timeout);
 
     if (!___file) {
@@ -6011,7 +6093,14 @@ LONG _dos_SetMode ( register struct DosLibrary * __dos_a6 __asm("a6"),
     {
         struct ConHandle *ch = (struct ConHandle *)fhp->fh_Arg1;
 
-        if (!ch || !ch->ch_IORequest)
+        if (ch && ch->ch_Pending)
+        {
+            /* no reason to open an AUTO console yet (probe dos/conauto) */
+            ch->ch_RawMode = (mode == 1) ? TRUE : FALSE;
+            SetIoErr(0);
+            return DOSTRUE;
+        }
+        if (!con_ensure_window(ch))
         {
             SetIoErr(ERROR_OBJECT_NOT_FOUND);
             return DOSFALSE;

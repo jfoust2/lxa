@@ -245,6 +245,14 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.8** (2026-12-24) - Fred Fish round 31 (12 disks, 79 programs; 369 disks and 3,205 programs in all). Each fix has a probe whose expected output comes from AmigaOS 3.1.
+- dos: `WaitForChar()` works on `CON:` and `RAW:` windows - a key in raw mode, a whole line in cooked mode; it used to say no every time (probe `dos/conwait`).
+- dos: the `AUTO` option of `CON:`/`RAW:` - the window opens with the first read or write (Fish 970 AddressMaster showed an empty output window; probe `dos/conauto`).
+- dos: `Info()` reports `RAM:` as exactly full, in 1K blocks (Fish 508 DirWork; probe `dos/ramfree`).
+- Intuition: `SizeWindow()` and `ChangeWindowBox()` send IDCMP_NEWSIZE and IDCMP_CHANGEWINDOW also when nothing changes, and IDCMP_REFRESHWINDOW also when the window shrinks (Fish 608 FastLife waited for ever; probe `intuition/sizezero`).
+- Intuition: `MoveScreen()` moves a screen sideways within 3.1's limits, `ViewPort.DxOffset` follows `Screen.LeftEdge`, and a tall screen may open further down (probe `intuition/screenpos`).
+- Intuition: an empty line in a system requester is two pixels lower than the others (Fish 970 AddressMaster; probe `intuition/easyblank`).
+
 **Version 0.17.7** (2026-12-24) - Fred Fish round 30 (12 disks, 110 programs; 357 disks and 3,126 programs in all). Each fix has a probe whose expected output comes from AmigaOS 3.1.
 - console.device: the text area holds whole characters only and never reaches over the window's borders, whatever offsets, page or line length a program sets (Fish 186 SimCPM erased its window's borders); in a GIMMEZEROZERO window it starts at the inner area's corner (Fish 347 Cursor); `ESC c` resets the text area, clears it and turns the cursor on (probe `console/offsets`).
 - Intuition: a gadget's label is drawn in its own `ITextFont`, or in the screen's font, whatever font and style the window's RastPort has (Fish 685 Yat-Z; probe `intuition/gadtextfont`).

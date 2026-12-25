@@ -379,7 +379,7 @@
   "lib": "dos",
   "function": "CON:",
   "kind": "partial",
-  "detail": "partial: AUTO, WAIT and SCREEN options are ignored",
+  "detail": "partial: WAIT and SCREEN options are ignored",
   "file": "src/rom/lxa_dos.c",
   "symbol": "parse_con_path"
  },

@@ -1,6 +1,6 @@
 # Fred Fish programs run on lxa (Windows build), 2026-12-20 to 2026-12-24
 
-Generated from the sweep logs of thirty random samples of twelve disks each (357 disks, 3126 programs).
+Generated from the sweep logs of thirty-one random samples of twelve disks each (369 disks, 3205 programs).
 Every hunk executable on a disk was started in classic mode (`LXA_CLASSIC=1`) without arguments or input and
 left alone for about 12 emulated seconds. This is a start-up check, not a functional test; see
 `doc/known-good.md` for what the statuses mean and for the programs compared with AmigaOS 3.1.
@@ -8,12 +8,12 @@ The statuses are those of the sweep that ran the disk; later fixes are not refle
 
 | status | programs |
 |---|---|
-| window open | 1268 |
-| exit 0 | 1035 |
-| running without a window | 186 |
-| exit 1-20 | 407 |
-| other exit code | 149 |
-| cpu exception | 78 |
+| window open | 1306 |
+| exit 0 | 1059 |
+| running without a window | 188 |
+| exit 1-20 | 417 |
+| other exit code | 151 |
+| cpu exception | 81 |
 | load error | 3 |
 
 `exit 1-20` is nearly always a usage message or a missing file. `other exit code`, `cpu exception` and
@@ -84,6 +84,18 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `LinesDemo/lines`
 - exit 0: `Disassem/disassem`, `Disassem/disassem.orig`, `SafeMalloc/test`
 - running without a window: `Hypocycloids/hypocycloid`
+
+## Disk 28
+
+- window open: `Cpp/cc/ccx`, `SuperBitMap/super`
+- exit 0: `Cpp/cpp`
+- exit 1-20: `Shar/shar`
+
+## Disk 29
+
+- window open: `AegisDrawDemo/DrawDemo`, `Cc/cc`, `Player/player`, `Vt100/vt100`
+- exit 0: `Cc/filezap`, `Enough/enough`
+- cpu exception: `Rubik/Rubik`
 
 ## Disk 37
 
@@ -280,6 +292,14 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 1-20: `Csh/sets/sets`, `Dnet/amiga/bin/putfiles`
 - cpu exception: `c/less`
 
+## Disk 146
+
+- window open: `C-Light/C-LightII`, `C-Light/Documentation`, `C-Light/Video`, `c/dme`, `MemoPad/ClickMe`, `MemoPad/MemoPad`
+- exit 0: `Blanker2/Blanker2`, `MemoPad/CheckMemo`
+- exit 1-20: `C-Light/C-LightI`
+- other exit code: `C-Light/View`
+- cpu exception: `c/less`
+
 ## Disk 147
 
 - window open: `mg`
@@ -428,6 +448,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 0: `Examples/SAMP/ToSAMP`, `GurusGuide/intrmon`, `GurusGuide/simple`, `GurusGuide/simpler`, `GurusGuide/swi`
 - running without a window: `Examples/Task/Task`, `Examples/TypeAndTell/TypeAndTell`, `GurusGuide/audio`, `GurusGuide/cia`, `GurusGuide/copper`, `GurusGuide/serial`, `Isam/demo`
 - other exit code: `GurusGuide/swimsg`, `GurusGuide/tasksig`
+- cpu exception: `c/less`
+
+## Disk 209
+
+- exit 1-20: `c/zoo`, `Dps/dps`
 - cpu exception: `c/less`
 
 ## Disk 216
@@ -768,6 +793,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 0: `c/lharc`, `c/Xicon`
 - other exit code: `c/viewilbm`
 
+## Disk 423
+
+- window open: `c/MuchMore`, `Hollywood/HollywoodTrivia`, `LCDCalc/LCD Calculator`
+- exit 0: `c/LHarc`, `c/Xicon`, `SetRamsey/SetRamsey`
+
 ## Disk 427
 
 - window open: `c/MuchMore`, `Chemesthetics/English/Chemesthetics`, `Chemesthetics/German/Chemesthetics`
@@ -954,6 +984,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 
 - window open: `c/MuchMore`
 - exit 0: `c/Lharc`, `c/Xicon`
+
+## Disk 508
+
+- window open: `c/MuchMore`, `DirWork/dw`
+- exit 0: `c/lharc`, `c/Xicon`
 
 ## Disk 514
 
@@ -1210,6 +1245,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `AnimFader/AnimFader`, `c/MuchMore`, `DosControl/DosControl`
 - exit 0: `c/lharc`
 
+## Disk 608
+
+- window open: `c/MuchMore`, `FastLife/FastLife`, `Vertex/Vertex`
+- running without a window: `CloneCmdKeys/CloneCommandKeys`
+
 ## Disk 610
 
 - window open: `ATCopy/ATCopyPD`, `c/MuchMore`, `Graffiti/GraffitiEdemo`
@@ -1295,6 +1335,13 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 0: `BootX/Play8SVX`, `EVW/EVW`, `LVD/LVD`
 - other exit code: `BootX/LIBS/reqtools.library.13`, `BootX/LIBS/reqtools.library.20`
 - cpu exception: `BootX/BootX.BBLib`
+
+## Disk 642
+
+- window open: `c/MuchMore`, `EditKeys/EditKeys`, `SysInfo/SysInfo`, `VS2PR/VS-PR`
+- exit 0: `IFF/IFF`, `Set040/Set040`, `Set040/Utilities/kickspeed`, `Set040/Utilities/mmusr`, `Set040/Utilities/reboot040`
+- running without a window: `AutoCLI/AutoCLI`
+- exit 1-20: `Set040/addmem`
 
 ## Disk 645
 
@@ -1528,6 +1575,12 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `AniMan/AniMan3.2`, `c/MuchMore`, `DiskMate/DiskMate`, `EternalRome/EternalRome`, `MemGauge/MemGauge`, `PrinterCTRL/PrinterCTRL`
 - exit 0: `c/XIcon`
 
+## Disk 729
+
+- window open: `c/MuchMore`, `FF/FF`
+- exit 1-20: `c/lha`
+- other exit code: `DSound/DSound`
+
 ## Disk 730
 
 - window open: `c/MuchMore`
@@ -1552,6 +1605,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 
 - window open: `AutoRunner/AutoRunner`, `c/MuchMore`, `FO2/FO2`, `FO2/Sources_FO2/FO2`, `Hextract/Hextract`, `P-Index/indexbuilder`, `Statistics/Statistics1.26`
 - exit 0: `FO/FO`, `IList/IList`, `NFD/NFD`, `P-Index/itb`, `P-Index/P-Index`, `P-Index/P-Reader`, `P-Reader/P-Reader`
+
+## Disk 755
+
+- window open: `c/MuchMore`
+- exit 0: `c/pmorenuts`, `OctaMED/OctaMED`
 
 ## Disk 758
 
@@ -1770,6 +1828,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 0: `c/XIcon`
 - running without a window: `AniMan/AniMan5`
 - other exit code: `GifInfo/GifInfo`
+
+## Disk 844
+
+- window open: `c/MuchMore`, `DBB/DBB`, `DiskPrint/Deutsch/DiskPrint`, `DiskPrint/Deutsch/FullView`, `DiskPrint/English/MuchMore`, `DiskPrint/English/Title`
+- exit 0: `c/XIcon`, `DBB/fonts/hpcalc/18`, `DiskPrint/Deutsch/XICON`, `DiskPrint/English/DiskPrint_NTSC`, `DiskPrint/English/DiskPrint_PAL`, `DiskPrint/English/FullView`, `DiskPrint/English/XICON`
 
 ## Disk 847
 
@@ -2101,6 +2164,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`, `PowerSnap/PowerSnap`
 - exit 0: `DiskInfo/DiskInfo`, `DiskInfo/DiskInfo36`, `JustLook/Examples/AmigaShell.jl`, `JustLook/Examples/GoOverIcon.jl`, `JustLook/Examples/MasterMind.jl`, `JustLook/Examples/MoveMouse.jl`, `JustLook/Examples/WBExecute.jl`
 - other exit code: `PowerSnap/PowerSnap-handler`
+
+## Disk 970
+
+- window open: `ADM/AddressMaster`, `ADM/Docs/Muchmore`, `ADM/Konvertierung/AdressUmwandler`, `c/MuchMore`, `NoNTSC/nontsc`
+- exit 1-20: `UUCode/uudecode`, `UUCode/uudecode030`, `UUCode/uuencode`, `UUCode/uuencode030`
 
 ## Disk 971
 
