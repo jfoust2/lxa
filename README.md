@@ -245,6 +245,13 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.9** (2026-12-24) - The file requester of AmigaOS 3.1. Expected output of all probes comes from AmigaOS 3.1.
+- asl: the file requester is laid out, drawn and used as on 3.1: list with sizes and dates, Volumes and Parent, Control menu with its shortcuts, cursor keys, multi-selection, save mode, drawers only, patterns, Delete, any number of files, all V38 `ASLFR_*` tags and results (Fish 642 EditKeys and MuchMore; probes `asl/filereqlayout`, `asl/filereq`, `asl/filereq2`). The font requester is still a simplified one.
+- asl.library is a disk library, `LIBS:asl.library`, as on 3.1; it no longer takes space in the ROM. Existing installations get the file at the next start.
+- Intuition and GadTools: string gadgets call their `EditHook` (`SGWork`, `SGA_*` actions, `GTST_EditHook`); Tab cycles among `GFLG_TABCYCLE` gadgets; Shift with the cursor keys, Backspace and Del; Amiga-Q undoes; number gadgets refuse letters (probe `intuition/strhook`).
+- Intuition: Left-Amiga-V and Left-Amiga-B answer a system requester with its first and its last button (probe `intuition/reqkeys`).
+- Intuition: keys go to the active window wherever the pointer is, and a click elsewhere always ends the active string gadget.
+
 **Version 0.17.8** (2026-12-24) - Fred Fish round 31 (12 disks, 79 programs; 369 disks and 3,205 programs in all). Each fix has a probe whose expected output comes from AmigaOS 3.1.
 - dos: `WaitForChar()` works on `CON:` and `RAW:` windows - a key in raw mode, a whole line in cooked mode; it used to say no every time (probe `dos/conwait`).
 - dos: the `AUTO` option of `CON:`/`RAW:` - the window opens with the first read or write (Fish 970 AddressMaster showed an empty output window; probe `dos/conauto`).

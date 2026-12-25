@@ -127,7 +127,6 @@ extern struct Resident *__lxa_translator_ROMTag;
 extern struct Resident *__lxa_locale_ROMTag;
 extern struct Resident *__lxa_gadtools_ROMTag;
 extern struct Resident *__lxa_workbench_ROMTag;
-extern struct Resident *__lxa_asl_ROMTag;
 extern struct Resident *__lxa_iffparse_ROMTag;
 extern struct Resident *__lxa_commodities_ROMTag;
 extern struct Resident *__lxa_input_ROMTag;
@@ -987,7 +986,6 @@ struct Library         *TranslatorBase;
 struct Library         *LocaleBase;
 struct Library         *GadToolsBase;
 struct Library         *WorkbenchBase;
-struct Library         *AslBase;
 struct Library         *DeviceInputBase;
 struct Library         *DeviceConsoleBase;
 struct Library         *DeviceTimerBase;
@@ -6920,7 +6918,7 @@ void coldstart (void)
     g_ResidentModules[16] = __lxa_locale_ROMTag;
     g_ResidentModules[17] = __lxa_gadtools_ROMTag;
     g_ResidentModules[18] = __lxa_workbench_ROMTag;
-    g_ResidentModules[19] = __lxa_asl_ROMTag;
+    g_ResidentModules[19] = __lxa_commodities_ROMTag;
     g_ResidentModules[20] = __lxa_iffparse_ROMTag;
     g_ResidentModules[21] = __lxa_input_ROMTag;
     g_ResidentModules[22] = __lxa_console_ROMTag;
@@ -6936,8 +6934,7 @@ void coldstart (void)
     g_ResidentModules[32] = __lxa_scsi_ROMTag;
     g_ResidentModules[33] = __lxa_serial_ROMTag;
     g_ResidentModules[34] = __lxa_trackdisk_ROMTag;
-    g_ResidentModules[35] = __lxa_commodities_ROMTag;
-    g_ResidentModules[36] = NULL;
+    g_ResidentModules[35] = NULL;
 
     SysBase->ResModules = g_ResidentModules;
     /* Kickstart 3.1 is 40.70: exec 40 with SoftVer 70 (C:Version shows
@@ -7178,7 +7175,6 @@ void coldstart (void)
     LocaleBase    = (struct Library       *) registerBuiltInLib (sizeof(*LocaleBase)    , __lxa_locale_ROMTag    );
     GadToolsBase  = (struct Library       *) registerBuiltInLib (sizeof(*GadToolsBase)  , __lxa_gadtools_ROMTag  );
     WorkbenchBase = (struct Library       *) registerBuiltInLib (sizeof(*WorkbenchBase) , __lxa_workbench_ROMTag );
-    AslBase       = (struct Library       *) registerBuiltInLib (sizeof(*AslBase)       , __lxa_asl_ROMTag       );
     		      registerBuiltInLib (sizeof(struct Library), __lxa_iffparse_ROMTag  );
     		      registerBuiltInLib (sizeof(struct Library), __lxa_commodities_ROMTag);
 

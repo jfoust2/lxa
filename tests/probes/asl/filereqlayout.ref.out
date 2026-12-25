@@ -1,0 +1,224 @@
+-- AllocAslRequest
+30 20 318 178 [] [] [#?] 0 
+-- default
+window [Select File] 30 20 318 178 min 252 106 max 1024 1024 
+gadget 1 8 152 68 14 0x8006 0x0001 0x0101
+gadget 6 86 152 68 14 0x8006 0x0001 0x0101
+gadget 5 164 152 68 14 0x8006 0x0001 0x0101
+gadget 2 242 152 68 14 0x8006 0x0001 0x0101
+gadget 9 94 121 210 8 0x8204 0x2001 0x0104 [RAM:aslt] max 257 'Drawer' at -62 0 
+gadget 10 94 137 210 8 0x8284 0x2001 0x0104 [] max 257 'File' at -46 0 
+gadget 11 296 15 10 81 0x0007 0x000b 0x0103 pot 0 body 65535 
+gadget 11 292 98 18 9 0x8006 0x0003 0x0101
+gadget 11 292 107 18 9 0x8006 0x0003 0x0101
+gadget 11 292 13 18 103 0x8007 0x0000 0x0100
+gadget 12 8 13 284 103 0x0003 0x0002 0x0101
+menu [Control]
+  Last Name L 0x0056 0 0 114 9 
+  Next Name N 0x0056 0 9 114 9 
+  ---- - 0x00c0 0 18 114 6 
+  Restore R 0x0056 0 24 114 9 
+  Parent P 0x0056 0 33 114 9 
+  Volumes V 0x0056 0 42 114 9 
+  Delete D 0x0056 0 51 114 9 
+  ---- - 0x00c0 0 60 114 6 
+  OK O 0x0056 0 66 114 9 
+  Cancel C 0x0056 0 75 114 9 
+  1 0 |.dot|
+  1 0 |alpha|
+  1 0 |a_file_with_a_long_name_30char|
+-- 400x200 at 50,5, a file
+window [Select File] 50 5 400 200 min 252 106 max 1024 1024 
+gadget 1 8 174 68 14 0x8006 0x0001 0x0101
+gadget 6 113 174 68 14 0x8006 0x0001 0x0101
+gadget 5 218 174 68 14 0x8006 0x0001 0x0101
+gadget 2 323 174 68 14 0x8006 0x0001 0x0101
+gadget 9 94 143 292 8 0x8204 0x2001 0x0104 [RAM:aslt] max 257 'Drawer' at -62 0 
+gadget 10 94 159 292 8 0x8284 0x2001 0x0104 [alpha] max 257 'File' at -46 0 
+gadget 11 378 15 10 103 0x0007 0x000b 0x0103 pot 0 body 65535 
+gadget 11 374 120 18 9 0x8006 0x0003 0x0101
+gadget 11 374 129 18 9 0x8006 0x0003 0x0101
+gadget 11 374 13 18 125 0x8007 0x0000 0x0100
+gadget 12 8 13 366 125 0x0003 0x0002 0x0101
+  1 0 |.dot|
+  1 0 |alpha|
+  1 0 |a_file_with_a_long_name_30char|
+-- pattern
+window [Select File] 30 20 318 178 min 252 120 max 1024 1024 
+gadget 1 8 152 68 14 0x8006 0x0001 0x0101
+gadget 6 86 152 68 14 0x8006 0x0001 0x0101
+gadget 5 164 152 68 14 0x8006 0x0001 0x0101
+gadget 2 242 152 68 14 0x8006 0x0001 0x0101
+gadget 8 94 105 210 8 0x8204 0x2001 0x0104 [#?.c] max 131 'Pattern' at -70 0 
+gadget 9 94 121 210 8 0x8204 0x2001 0x0104 [RAM:aslt] max 257 'Drawer' at -62 0 
+gadget 10 94 137 210 8 0x8284 0x2001 0x0104 [] max 257 'File' at -46 0 
+gadget 11 296 15 10 65 0x0007 0x000b 0x0103 pot 0 body 65535 
+gadget 11 292 82 18 9 0x8006 0x0003 0x0101
+gadget 11 292 91 18 9 0x8006 0x0003 0x0101
+gadget 11 292 13 18 87 0x8007 0x0000 0x0100
+gadget 12 8 13 284 87 0x0003 0x0002 0x0101
+  1 0 |exec.c         9999  18-Nov-93 12:|
+  2 0 |Drawer1      Drawer  19-Dec-91 12:|
+  2 0 |empty        Drawer  06-Jul-92 12:|
+-- drawers only
+window [Select File] 30 20 318 178 min 252 90 max 1024 1024 
+gadget 1 8 152 68 14 0x8006 0x0001 0x0101
+gadget 6 86 152 68 14 0x8006 0x0001 0x0101
+gadget 5 164 152 68 14 0x8006 0x0001 0x0101
+gadget 2 242 152 68 14 0x8006 0x0001 0x0101
+gadget 9 94 137 210 8 0x8284 0x2001 0x0104 [RAM:aslt] max 257 'Drawer' at -62 0 
+gadget 11 296 15 10 97 0x0007 0x000b 0x0103 pot 0 body 65535 
+gadget 11 292 114 18 9 0x8006 0x0003 0x0101
+gadget 11 292 123 18 9 0x8006 0x0003 0x0101
+gadget 11 292 13 18 119 0x8007 0x0000 0x0100
+gadget 12 8 13 284 119 0x0003 0x0002 0x0101
+  2 0 |Drawer1     Drawer  19-Dec-91 12:3|
+  2 0 |empty       Drawer  06-Jul-92 12:3|
+  2 0 |zeta dir    Drawer  28-Mar-92 12:3|
+-- drawers only, pattern
+window [Select File] 30 20 318 178 min 252 104 max 1024 1024 
+gadget 1 8 152 68 14 0x8006 0x0001 0x0101
+gadget 6 86 152 68 14 0x8006 0x0001 0x0101
+gadget 5 164 152 68 14 0x8006 0x0001 0x0101
+gadget 2 242 152 68 14 0x8006 0x0001 0x0101
+gadget 8 94 121 210 8 0x8204 0x2001 0x0104 [#?] max 131 'Pattern' at -70 0 
+gadget 9 94 137 210 8 0x8284 0x2001 0x0104 [RAM:aslt] max 257 'Drawer' at -62 0 
+gadget 11 296 15 10 81 0x0007 0x000b 0x0103 pot 0 body 65535 
+gadget 11 292 98 18 9 0x8006 0x0003 0x0101
+gadget 11 292 107 18 9 0x8006 0x0003 0x0101
+gadget 11 292 13 18 103 0x8007 0x0000 0x0100
+gadget 12 8 13 284 103 0x0003 0x0002 0x0101
+  2 0 |Drawer1     Drawer  19-Dec-91 12:3|
+  2 0 |empty       Drawer  06-Jul-92 12:3|
+  2 0 |zeta dir    Drawer  28-Mar-92 12:3|
+-- save mode
+window [Select File] 30 20 318 178 min 252 106 max 1024 1024 
+gadget 1 8 152 68 14 0x8006 0x0001 0x0101
+gadget 6 86 152 68 14 0x8006 0x0001 0x0101
+gadget 5 164 152 68 14 0x8006 0x0001 0x0101
+gadget 2 242 152 68 14 0x8006 0x0001 0x0101
+gadget 9 94 121 210 8 0x8204 0x2001 0x0104 [RAM:aslt] max 257 'Drawer' at -62 0 
+gadget 10 94 137 210 8 0x8284 0x2001 0x0104 [] max 257 'File' at -46 0 
+gadget 11 296 15 10 81 0x0007 0x000b 0x0103 pot 0 body 65535 
+gadget 11 292 98 18 9 0x8006 0x0003 0x0101
+gadget 11 292 107 18 9 0x8006 0x0003 0x0101
+gadget 11 292 13 18 103 0x8007 0x0000 0x0100
+gadget 12 8 13 284 103 0x0003 0x0002 0x0101
+  0 1 |.dot|
+  0 1 |alpha|
+  0 1 |a_file_with_a_long_name_30char|
+-- 30 files
+window [Select File] 30 20 318 178 min 252 106 max 1024 1024 
+gadget 1 8 152 68 14 0x8006 0x0001 0x0101
+gadget 6 86 152 68 14 0x8006 0x0001 0x0101
+gadget 5 164 152 68 14 0x8006 0x0001 0x0101
+gadget 2 242 152 68 14 0x8006 0x0001 0x0101
+gadget 9 94 121 210 8 0x8204 0x2001 0x0104 [RAM:aslm] max 257 'Drawer' at -62 0 
+gadget 10 94 137 210 8 0x8284 0x2001 0x0104 [] max 257 'File' at -46 0 
+gadget 11 296 15 10 81 0x0007 0x000b 0x0103 pot 0 body 22598 
+gadget 11 292 98 18 9 0x8006 0x0003 0x0101
+gadget 11 292 107 18 9 0x8006 0x0003 0x0101
+gadget 11 292 13 18 103 0x8007 0x0000 0x0100
+gadget 12 8 13 284 103 0x0003 0x0002 0x0101
+  1 0 |file00           0  10-Sep-91 12:3|
+  1 0 |file01          10  11-Sep-91 12:3|
+  1 0 |file02          20  12-Sep-91 12:3|
+-- smallest
+window [Select File] 30 20 252 106 min 252 106 max 1024 1024 
+gadget 1 8 80 36 14 0x8006 0x0001 0x0101
+gadget 6 48 80 68 14 0x8006 0x0001 0x0101
+gadget 5 120 80 60 14 0x8006 0x0001 0x0101
+gadget 2 184 80 60 14 0x8006 0x0001 0x0101
+gadget 9 94 49 144 8 0x8204 0x2001 0x0104 [RAM:aslt] max 257 'Drawer' at -62 0 
+gadget 10 94 65 144 8 0x8284 0x2001 0x0104 [] max 257 'File' at -46 0 
+gadget 11 230 15 10 9 0x0007 0x000b 0x0103 pot 0 body 13107 
+gadget 11 226 26 18 9 0x8006 0x0003 0x0101
+gadget 11 226 35 18 9 0x8006 0x0003 0x0101
+gadget 11 226 13 18 31 0x8007 0x0000 0x0100
+gadget 12 8 13 218 31 0x0003 0x0002 0x0101
+  1 0 |.dot                      ????????|
+  1 0 |alpha                     ????????|
+  1 0 |a_file_with_a_long_name_30????????|
+-- smallest, pattern
+window [Select File] 30 20 252 120 min 252 120 max 1024 1024 
+gadget 1 8 94 36 14 0x8006 0x0001 0x0101
+gadget 6 48 94 68 14 0x8006 0x0001 0x0101
+gadget 5 120 94 60 14 0x8006 0x0001 0x0101
+gadget 2 184 94 60 14 0x8006 0x0001 0x0101
+gadget 8 94 47 144 8 0x8204 0x2001 0x0104 [#?] max 131 'Pattern' at -70 0 
+gadget 9 94 63 144 8 0x8204 0x2001 0x0104 [RAM:aslt] max 257 'Drawer' at -62 0 
+gadget 10 94 79 144 8 0x8284 0x2001 0x0104 [] max 257 'File' at -46 0 
+gadget 11 230 15 10 7 0x0007 0x000b 0x0103 pot 0 body 13107 
+gadget 11 226 24 18 9 0x8006 0x0003 0x0101
+gadget 11 226 33 18 9 0x8006 0x0003 0x0101
+gadget 11 226 13 18 29 0x8007 0x0000 0x0100
+gadget 12 8 13 218 29 0x0003 0x0002 0x0101
+  1 0 |.dot                      ????????|
+  1 0 |alpha                     ????????|
+  1 0 |a_file_with_a_long_name_30????????|
+-- smallest, drawers only
+window [Select File] 30 20 252 90 min 252 90 max 1024 1024 
+gadget 1 8 64 36 14 0x8006 0x0001 0x0101
+gadget 6 48 64 68 14 0x8006 0x0001 0x0101
+gadget 5 120 64 60 14 0x8006 0x0001 0x0101
+gadget 2 184 64 60 14 0x8006 0x0001 0x0101
+gadget 9 94 49 144 8 0x8284 0x2001 0x0104 [RAM:aslt] max 257 'Drawer' at -62 0 
+gadget 11 230 15 10 9 0x0007 0x000b 0x0103 pot 0 body 65535 
+gadget 11 226 26 18 9 0x8006 0x0003 0x0101
+gadget 11 226 35 18 9 0x8006 0x0003 0x0101
+gadget 11 226 13 18 31 0x8007 0x0000 0x0100
+gadget 12 8 13 218 31 0x0003 0x0002 0x0101
+  2 0 |Drawer1     Drawer  19-Dec????????|
+  2 0 |empty       Drawer  06-Jul????????|
+  2 0 |zeta dir    Drawer  28-Mar????????|
+-- other texts
+window [My title] 30 20 318 178 min 292 106 max 1024 1024 
+gadget 1 8 152 100 14 0x8006 0x0001 0x0101
+gadget 6 112 152 68 14 0x8006 0x0001 0x0101
+gadget 5 184 152 61 14 0x8006 0x0001 0x0101
+gadget 2 249 152 61 14 0x8006 0x0001 0x0101
+gadget 9 94 121 210 8 0x8204 0x2001 0x0104 [RAM:aslt] max 257 'Drawer' at -62 0 
+gadget 10 94 137 210 8 0x8284 0x2001 0x0104 [] max 257 'File' at -46 0 
+gadget 11 296 15 10 81 0x0007 0x000b 0x0103 pot 0 body 65535 
+gadget 11 292 98 18 9 0x8006 0x0003 0x0101
+gadget 11 292 107 18 9 0x8006 0x0003 0x0101
+gadget 11 292 13 18 103 0x8007 0x0000 0x0100
+gadget 12 8 13 284 103 0x0003 0x0002 0x0101
+menu [Control]
+  Last Name L 0x0056 0 0 114 9 
+  Next Name N 0x0056 0 9 114 9 
+  ---- - 0x00c0 0 18 114 6 
+  Restore R 0x0056 0 24 114 9 
+  Parent P 0x0056 0 33 114 9 
+  Volumes V 0x0056 0 42 114 9 
+  Delete D 0x0056 0 51 114 9 
+  ---- - 0x00c0 0 60 114 6 
+  OK O 0x0056 0 66 114 9 
+  Cancel C 0x0056 0 75 114 9 
+  1 0 |.dot|
+  1 0 |alpha|
+  1 0 |a_file_with_a_long_name_30char|
+-- smallest, long button
+window [Select File] 30 20 324 106 min 324 106 max 1024 1024 
+gadget 1 8 80 100 14 0x8006 0x0001 0x0101
+gadget 6 112 80 68 14 0x8006 0x0001 0x0101
+gadget 5 184 80 64 14 0x8006 0x0001 0x0101
+gadget 2 252 80 64 14 0x8006 0x0001 0x0101
+gadget 9 94 49 216 8 0x8204 0x2001 0x0104 [RAM:aslt] max 257 'Drawer' at -62 0 
+gadget 10 94 65 216 8 0x8284 0x2001 0x0104 [] max 257 'File' at -46 0 
+gadget 11 302 15 10 9 0x0007 0x000b 0x0103 pot 0 body 13107 
+gadget 11 298 26 18 9 0x8006 0x0003 0x0101
+gadget 11 298 35 18 9 0x8006 0x0003 0x0101
+gadget 11 298 13 18 31 0x8007 0x0000 0x0100
+gadget 12 8 13 290 31 0x0003 0x0002 0x0101
+  1 0 |.dot|
+  1 0 |alpha|
+  1 0 |a_file_with_a_long_name_30char|
+-- columns
+  1 0 |a                7  10-Sep-91 12:34:00|
+  1 0 |abcdefghij     999  10-Sep-91 12:34:00|
+  1 0 |abcdefghijk     1000  10-Sep-91 12:34:00|
+  1 0 |abcdefghijklmnopqrst    99999  10-Sep-91 12:34:00|
+  1 0 |abcdefghijklmnopqrstuvwxyzABCD       0  10-Sep-91 12:34:00|
+  1 0 |abcd         100000  10-Sep-91 12:34:00|
+  1 0 |abcd            1000000  10-Sep-91 12:34:00|

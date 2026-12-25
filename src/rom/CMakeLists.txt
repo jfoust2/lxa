@@ -66,7 +66,6 @@ set(ROM_C_SOURCES
     lxa_locale.c
     lxa_gadtools.c
     lxa_workbench.c
-    lxa_asl.c
     lxa_iffparse.c
     lxa_commodities.c
     lxa_dev_console.c
@@ -120,7 +119,7 @@ endforeach()
 # cost (doc/rom-budget.md).  Rendering, layers, exec, dos, console, input,
 # timer and BCPL support stay at -O2.
 set(LXA_ROM_COLD_SOURCES
-    lxa_asl.c lxa_locale.c lxa_diskfont.c lxa_icon.c lxa_workbench.c
+    lxa_locale.c lxa_diskfont.c lxa_icon.c lxa_workbench.c
     lxa_commodities.c lxa_iffparse.c lxa_expansion.c lxa_gadtools.c
     lxa_dev_audio.c lxa_dev_clipboard.c lxa_dev_gameport.c lxa_dev_narrator.c
     lxa_dev_parallel.c lxa_dev_printer.c lxa_dev_ramdrive.c lxa_dev_scsi.c

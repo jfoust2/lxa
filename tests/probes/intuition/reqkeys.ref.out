@@ -1,0 +1,30 @@
+-- OK
+LAmiga-V: 1 idcmp 0x00000000
+LAmiga-B: 0 idcmp 0x00000000
+LAmiga-N: -2 idcmp 0x00000000
+LAmiga-Shift-V: 1 idcmp 0x00000000
+RAmiga-V: -2 idcmp 0x00000000
+V: -2 idcmp 0x00000000
+Return: -2 idcmp 0x00000000
+Esc: -2 idcmp 0x00000000
+Ctrl-C: -2 idcmp 0x00000000
+-- Yes|No
+LAmiga-V: 1 idcmp 0x00000000
+LAmiga-B: 0 idcmp 0x00000000
+LAmiga-N: -2 idcmp 0x00000000
+LAmiga-Shift-V: 1 idcmp 0x00000000
+RAmiga-V: -2 idcmp 0x00000000
+V: -2 idcmp 0x00000000
+Return: -2 idcmp 0x00000000
+Esc: -2 idcmp 0x00000000
+Ctrl-C: -2 idcmp 0x00000000
+-- One|Two|Three
+LAmiga-V: 1 idcmp 0x00000000
+LAmiga-B: 0 idcmp 0x00000000
+LAmiga-N: -2 idcmp 0x00000000
+LAmiga-Shift-V: 1 idcmp 0x00000000
+RAmiga-V: -2 idcmp 0x00000000
+V: -2 idcmp 0x00000000
+Return: -2 idcmp 0x00000000
+Esc: -2 idcmp 0x00000000
+Ctrl-C: -2 idcmp 0x00000000

@@ -250,11 +250,11 @@ The order below is provisional. After Phase 231/232 it is re-sorted by how often
 - [ ] Real `OpenCatalog` with `LOCALE:` catalogs and language prefs, verified with German-language apps (MaxonBASIC, FinalWriter_D) on a reference with a German locale.
 
 
-### Phase 258 — asl.library file and font requesters as on 3.1
-**Class**: Compatibility. Phase 238 made the screen-mode requester identical to 3.1 (goldens `Asl/gallery-asl-screenmode`, `-info`); the file and font requesters are still lxa's own simplified windows (`LXA_UNIMPLEMENTED` partial in `AslRequest`).
-- [ ] File requester: 3.1's GadTools layout, Control menu, volume list, pattern gadget, unlimited entries, all ASLFR_* tags and results - verified with a gallery scenario and probes on the reference.
+### Phase 258 — asl.library font requester as on 3.1
+**Class**: Compatibility. Phase 238 made the screen-mode requester identical to 3.1 (goldens `Asl/gallery-asl-screenmode`, `-info`); the file requester followed in 0.17.9; the font requester is still lxa's own simplified window (`LXA_UNIMPLEMENTED` partial in `AslRequest`).
+- [x] File requester (0.17.9): 3.1's layout, Control menu, volume list, pattern gadget, unlimited entries, ASLFR_* tags and results - probes `asl/filereqlayout`, `asl/filereq` and `asl/filereq2` print the same as 3.1. asl.library is now a disk library.
 - [ ] Font requester: size list, style/pen/draw-mode gadgets, sample text, Control menu, all ASLFO_* tags and results.
-- [ ] Gate: gallery goldens for both requesters; the stub inventory has no asl entry.
+- [ ] Gate: probes with 3.1's output for the font requester too; the stub inventory has no asl entry.
 
 ### Phase 259 — Gadget-class and window-chrome pixel parity
 **Class**: Compatibility (residue of Phase 252; event sequences already match 3.1).

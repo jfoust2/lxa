@@ -2,7 +2,8 @@
  * lxa asl.library implementation
  *
  * Provides the ASL (AmigaOS Standard Library) requester API.
- * Implements basic file and font requesters using Intuition windows.
+ * The file and screen mode requesters are laid out and behave as those of
+ * AmigaOS 3.1; the font requester is still a simplified one.
  */
 
 #include <exec/types.h>
@@ -16,6 +17,8 @@
 #include <dos/dos.h>
 #include <dos/dosextens.h>
 #include <dos/exall.h>
+#include <dos/dosasl.h>
+#include <dos/datetime.h>
 #include <clib/dos_protos.h>
 #include <inline/dos.h>
 
@@ -28,6 +31,8 @@
 
 #include <intuition/intuition.h>
 #include <intuition/screens.h>
+#include <intuition/sghooks.h>
+#include <devices/inputevent.h>
 #include <clib/intuition_protos.h>
 #include <inline/intuition.h>
 
@@ -55,12 +60,14 @@ char __aligned _g_asl_Copyright [] = "(C)opyright 2025 by G. Bartsch. Licensed u
 
 char __aligned _g_asl_VERSTRING [] = "\0$VER: " EXLIBNAME EXLIBVER;
 
-extern struct ExecBase *SysBase;
-extern struct DosLibrary *DOSBase;
-extern struct GfxBase *GfxBase;
-extern struct IntuitionBase *IntuitionBase;
-extern struct Library *GadToolsBase;
-extern struct UtilityBase *UtilityBase;
+/* a disk library, as on AmigaOS 3.1: it opens what it calls itself
+ * (initialised, or libnix's own definitions win - AGENTS.md 6.19) */
+struct ExecBase *SysBase = NULL;
+struct DosLibrary *DOSBase = NULL;
+struct GfxBase *GfxBase = NULL;
+struct IntuitionBase *IntuitionBase = NULL;
+struct Library *GadToolsBase = NULL;
+struct UtilityBase *UtilityBase = NULL;
 
 /* AslBase structure */
 struct AslBase {
@@ -103,6 +110,19 @@ struct LXAFileRequester {
     BOOL          fr_DoPatterns;    /* Show pattern gadget? */
     BOOL          fr_DoMultiSelect; /* Multi-select requested? */
     BOOL          fr_DrawersOnly;   /* Only show drawers? */
+    BOOL          fr_RejectIcons;
+    BOOL          fr_FilterDrawers;
+    BOOL          fr_PrivateIDCMP;
+    BOOL          fr_SleepWindow;
+    BOOL          fr_HookFilter;    /* fr_HookFunc wants FILF_DOWILDFUNC */
+    BOOL          fr_HookMsg;       /* ... FILF_DOMSGFUNC */
+    STRPTR        fr_AcceptPattern; /* parsed patterns */
+    STRPTR        fr_RejectPattern;
+    struct Hook  *fr_FilterFunc;
+    struct Hook  *fr_IntuiMsgFunc;
+    APTR          fr_HookFunc;      /* the V36 callback */
+    STRPTR        fr_PubScreenName;
+    struct TextAttr *fr_TextAttr;
 };
 
 /* Internal FontRequester structure - public prefix matches NDK FontRequester. */
@@ -187,25 +207,10 @@ struct LXAScreenModeRequester {
     BOOL          sm_DoAutoScroll;
 };
 
-/* Gadget IDs - File Requester */
-#define GID_DRAWER_STR   1
-#define GID_FILE_STR     2
-#define GID_PATTERN_STR  3
-#define GID_OK           4
-#define GID_CANCEL       5
-#define GID_PARENT       6
-#define GID_VOLUMES      7
-#define GID_LISTVIEW     8
-
 /* Gadget IDs - Font Requester */
 #define GID_FONT_OK      10
 #define GID_FONT_CANCEL  11
 #define GID_FONT_LIST    12
-
-/* Maximum entries in file list */
-#define MAX_FILE_ENTRIES 100
-#define MAX_PATH_LEN     256
-#define MAX_FILE_LEN     108
 
 /*
  * Library init/open/close/expunge
@@ -215,7 +220,15 @@ struct AslBase * __g_lxa_asl_InitLib ( register struct AslBase *aslb __asm("d0")
                                        register BPTR           seglist __asm("a0"),
                                        register struct ExecBase *sysb __asm("a6"))
 {
+    SysBase = sysb;
     DPRINTF (LOG_DEBUG, "_asl: InitLib() called\n");
+    DOSBase = (struct DosLibrary *)OpenLibrary((CONST_STRPTR)"dos.library", 36);
+    GfxBase = (struct GfxBase *)OpenLibrary((CONST_STRPTR)"graphics.library", 36);
+    IntuitionBase = (struct IntuitionBase *)OpenLibrary((CONST_STRPTR)"intuition.library", 36);
+    GadToolsBase = OpenLibrary((CONST_STRPTR)"gadtools.library", 36);
+    UtilityBase = (struct UtilityBase *)OpenLibrary((CONST_STRPTR)"utility.library", 36);
+    if (!DOSBase || !GfxBase || !IntuitionBase || !GadToolsBase || !UtilityBase)
+        return NULL;
     aslb->SegList = seglist;
     return aslb;
 }
@@ -359,39 +372,6 @@ static void asl_clear_file_arglist(struct LXAFileRequester *fr)
     fr->fr_NumArgs = 0;
 }
 
-static void asl_build_file_arglist(struct LXAFileRequester *fr)
-{
-    BPTR lock = 0;
-    STRPTR name_copy;
-
-    if (!fr)
-        return;
-
-    asl_clear_file_arglist(fr);
-
-    if (!fr->fr_File || !fr->fr_File[0])
-        return;
-
-    fr->fr_ArgList = AllocMem(sizeof(struct WBArg), MEMF_PUBLIC | MEMF_CLEAR);
-    if (!fr->fr_ArgList)
-        return;
-
-    name_copy = asl_strdup(fr->fr_File);
-    if (!name_copy)
-    {
-        FreeMem(fr->fr_ArgList, sizeof(struct WBArg));
-        fr->fr_ArgList = NULL;
-        return;
-    }
-
-    if (fr->fr_Drawer && fr->fr_Drawer[0])
-        lock = Lock(fr->fr_Drawer, ACCESS_READ);
-
-    fr->fr_ArgList[0].wa_Lock = lock;
-    fr->fr_ArgList[0].wa_Name = name_copy;
-    fr->fr_NumArgs = 1;
-}
-
 static void asl_set_font_selection(struct LXAFontRequester *fo, CONST_STRPTR name, UWORD size, UBYTE style, UBYTE flags)
 {
     if (!fo)
@@ -410,6 +390,18 @@ static void asl_set_font_selection(struct LXAFontRequester *fo, CONST_STRPTR nam
     fo->fo_TAttr.tta_Style = fo->fo_Attr.ta_Style;
     fo->fo_TAttr.tta_Flags = fo->fo_Attr.ta_Flags;
     fo->fo_TAttr.tta_Tags = NULL;
+}
+
+/* what AllocAslRequest() of 3.1 fills in */
+static void fr_init_defaults(struct LXAFileRequester *fr)
+{
+    fr->fr_LeftEdge = 30;
+    fr->fr_TopEdge = 20;
+    fr->fr_Width = 318;
+    fr->fr_Height = 178;
+    fr->fr_File = asl_strdup((CONST_STRPTR)"");
+    fr->fr_Drawer = asl_strdup((CONST_STRPTR)"");
+    fr->fr_Pattern = asl_strdup((CONST_STRPTR)"#?");
 }
 
 /* Parse tags for file requester */
@@ -458,15 +450,15 @@ static void parse_fr_tags(struct LXAFileRequester *fr, struct TagItem *tagList)
                 break;
             case ASLFR_InitialFile:
                 if (fr->fr_File) asl_strfree(fr->fr_File);
-                fr->fr_File = asl_strdup((CONST_STRPTR)tag->ti_Data);
+                fr->fr_File = asl_strdup(tag->ti_Data ? (CONST_STRPTR)tag->ti_Data : (CONST_STRPTR)"");
                 break;
             case ASLFR_InitialDrawer:
                 if (fr->fr_Drawer) asl_strfree(fr->fr_Drawer);
-                fr->fr_Drawer = asl_strdup((CONST_STRPTR)tag->ti_Data);
+                fr->fr_Drawer = asl_strdup(tag->ti_Data ? (CONST_STRPTR)tag->ti_Data : (CONST_STRPTR)"");
                 break;
             case ASLFR_InitialPattern:
                 if (fr->fr_Pattern) asl_strfree(fr->fr_Pattern);
-                fr->fr_Pattern = asl_strdup((CONST_STRPTR)tag->ti_Data);
+                fr->fr_Pattern = asl_strdup(tag->ti_Data ? (CONST_STRPTR)tag->ti_Data : (CONST_STRPTR)"");
                 break;
             case ASLFR_Window:
                 fr->fr_Window = (struct Window *)tag->ti_Data;
@@ -490,9 +482,47 @@ static void parse_fr_tags(struct LXAFileRequester *fr, struct TagItem *tagList)
                 fr->fr_DoSaveMode = (tag->ti_Data & FRF_DOSAVEMODE) ? TRUE : FALSE;
                 fr->fr_DoPatterns = (tag->ti_Data & FRF_DOPATTERNS) ? TRUE : FALSE;
                 fr->fr_DoMultiSelect = (tag->ti_Data & FRF_DOMULTISELECT) ? TRUE : FALSE;
+                fr->fr_PrivateIDCMP = (tag->ti_Data & FRF_PRIVATEIDCMP) ? TRUE : FALSE;
+                fr->fr_HookFilter = (tag->ti_Data & FRF_FILTERFUNC) ? TRUE : FALSE;
+                fr->fr_HookMsg = (tag->ti_Data & FRF_INTUIFUNC) ? TRUE : FALSE;
                 break;
             case ASLFR_Flags2:
                 fr->fr_DrawersOnly = (tag->ti_Data & FRF_DRAWERSONLY) ? TRUE : FALSE;
+                fr->fr_FilterDrawers = (tag->ti_Data & FRF_FILTERDRAWERS) ? TRUE : FALSE;
+                fr->fr_RejectIcons = (tag->ti_Data & FRF_REJECTICONS) ? TRUE : FALSE;
+                break;
+            case ASLFR_RejectIcons:
+                fr->fr_RejectIcons = tag->ti_Data ? TRUE : FALSE;
+                break;
+            case ASLFR_FilterDrawers:
+                fr->fr_FilterDrawers = tag->ti_Data ? TRUE : FALSE;
+                break;
+            case ASLFR_AcceptPattern:
+                fr->fr_AcceptPattern = (STRPTR)tag->ti_Data;
+                break;
+            case ASLFR_RejectPattern:
+                fr->fr_RejectPattern = (STRPTR)tag->ti_Data;
+                break;
+            case ASLFR_FilterFunc:
+                fr->fr_FilterFunc = (struct Hook *)tag->ti_Data;
+                break;
+            case ASLFR_IntuiMsgFunc:
+                fr->fr_IntuiMsgFunc = (struct Hook *)tag->ti_Data;
+                break;
+            case ASLFR_HookFunc:
+                fr->fr_HookFunc = (APTR)tag->ti_Data;
+                break;
+            case ASLFR_PrivateIDCMP:
+                fr->fr_PrivateIDCMP = tag->ti_Data ? TRUE : FALSE;
+                break;
+            case ASLFR_SleepWindow:
+                fr->fr_SleepWindow = tag->ti_Data ? TRUE : FALSE;
+                break;
+            case ASLFR_PubScreenName:
+                fr->fr_PubScreenName = (STRPTR)tag->ti_Data;
+                break;
+            case ASLFR_TextAttr:
+                fr->fr_TextAttr = (struct TextAttr *)tag->ti_Data;
                 break;
             case ASLFR_UserData:
                 fr->fr_UserData = (APTR)tag->ti_Data;
@@ -592,330 +622,1596 @@ static void parse_fo_tags(struct LXAFontRequester *fo, struct TagItem *tagList)
 }
 
 
-/* Display the file requester window and handle interaction */
-static BOOL do_file_request(struct LXAFileRequester *fr)
+/*
+ * ==== The file requester ====
+ *
+ * Layout and behaviour of AmigaOS 3.1's (asl.library 40), measured on the
+ * reference: probes asl/filereqlayout and asl/filereq.
+ */
+
+/* gadget IDs, those of 3.1 */
+#define FRG_OK          1
+#define FRG_CANCEL      2
+#define FRG_PARENT      5
+#define FRG_VOLUMES     6
+#define FRG_PATTERN     8
+#define FRG_DRAWER      9
+#define FRG_FILE        10
+#define FRG_SCROLL      11
+#define FRG_LIST        12
+
+/* GADGETUP code of a string gadget that fr_edit_hook() ended */
+#define FR_KEY_ENDED    0xff
+
+enum { FRK_FILE, FRK_DRAWER, FRK_VOLUME, FRK_ASSIGN };
+
+struct FREntry
 {
-    LXA_UNIMPLEMENTED("asl", "AslRequest", "partial: simplified file requester - own drawing instead of 3.1's GadTools layout, no Control menu, at most 100 entries, no volume list/pattern filtering as on 3.1 (Phase 258)");
-    struct NewWindow nw;
-    struct Window *win;
-    struct Screen *scr;
-    struct IntuiMessage *imsg;
-    struct Gadget *gadList = NULL, *gad, *lastGad = NULL;
-    struct StringInfo *drawerSI = NULL, *fileSI = NULL;
-    struct RastPort *rp;
-    BOOL result = FALSE;
-    BOOL done = FALSE;
-    UBYTE drawerBuf[MAX_PATH_LEN];
-    UBYTE fileBuf[MAX_FILE_LEN];
-    WORD winWidth, winHeight;
-    WORD btnWidth = 60, btnHeight = 14;
-    WORD strHeight = 14;
-    WORD margin = 8;
-    WORD listTop, listHeight;
-    BPTR lock;
-    struct FileInfoBlock *fib = NULL;
-    WORD fileCount = 0;
-    WORD entryY;
-    
-    DPRINTF(LOG_DEBUG, "_asl: do_file_request() drawer='%s' file='%s'\n",
-            fr->fr_Drawer ? (char*)fr->fr_Drawer : "(null)",
-            fr->fr_File ? (char*)fr->fr_File : "(null)");
-    
-    /* Get screen to open on */
-    if (fr->fr_Window) {
-        scr = fr->fr_Window->WScreen;
-    } else if (fr->fr_Screen) {
-        scr = fr->fr_Screen;
-    } else {
-        /* Use Workbench screen */
-        scr = NULL;  /* Will use default public screen */
-    }
-    
-    /* Set defaults */
-    winWidth = fr->fr_Width > 0 ? fr->fr_Width : 300;
-    winHeight = fr->fr_Height > 0 ? fr->fr_Height : 200;
-    
-    /* Determine window position and clamp to screen bounds */
+    ULONG            size;
+    struct DateStamp date;
+    UBYTE            kind;
+    UBYTE            sel;
+    UBYTE            dev[40];       /* volumes: "(DF0)", assigns "Assign" */
+    UBYTE            full[16];      /* volumes: "42% full" */
+    UBYTE            name[1];       /* allocated as long as needed */
+};
+
+#define FR_MAX_DEVS     32
+
+struct FRDevice
+{
+    struct MsgPort *port;
+    UBYTE           name[34];
+};
+
+struct FRSession
+{
+    struct LXAFileRequester *fr;
+    struct Screen   *scr;
+    BOOL             pub_locked;
+    struct Window   *win;
+    APTR             vi;
+    struct DrawInfo *dri;
+    struct TextAttr  ta;
+    struct TextFont *font;
+    WORD             fw, fh;
+    struct Gadget   *glist;
+    struct Gadget   *g_pattern, *g_drawer, *g_file, *g_scroll, *g_list;
+    struct Gadget   *want_active;   /* the string gadget to activate next */
+    struct Menu     *menu;
+    struct Hook      edit_hook;
+    WORD             minw, minh;
+    /* the list */
+    struct FREntry **ent;
+    LONG             nent, maxent;
+    LONG             top;
+    BOOL             volumes;       /* it shows the volumes and assigns */
+    WORD             lx, ly, lw, lh, lines;     /* the list's box */
+    WORD             col1_end, col2_end;
+    WORD             mark_x, mark_y;
+    LONG             click_idx;
+    ULONG            click_secs, click_mics;
+    /* the contents of the string gadgets */
+    UBYTE            drawer[260], file[260], pattern[134];
+    UBYTE            parsed[280];
+    UBYTE            path[540];
+    UBYTE            line[64];
+    struct FileInfoBlock *fib;
+    struct AnchorPath *anchor;
+    struct Requester sleep_req;
+    BOOL             sleeping;
+    BOOL             shared_port;
+    BOOL             done, result;
+};
+
+static struct NewMenu g_fr_newmenu[] =
+{
+    { NM_TITLE, (STRPTR)"Control",   NULL,        0, 0, NULL },
+    { NM_ITEM,  (STRPTR)"Last Name", (STRPTR)"L", 0, 0, NULL },
+    { NM_ITEM,  (STRPTR)"Next Name", (STRPTR)"N", 0, 0, NULL },
+    { NM_ITEM,  NM_BARLABEL,         NULL,        0, 0, NULL },
+    { NM_ITEM,  (STRPTR)"Restore",   (STRPTR)"R", 0, 0, NULL },
+    { NM_ITEM,  (STRPTR)"Parent",    (STRPTR)"P", 0, 0, NULL },
+    { NM_ITEM,  (STRPTR)"Volumes",   (STRPTR)"V", 0, 0, NULL },
+    { NM_ITEM,  (STRPTR)"Delete",    (STRPTR)"D", 0, 0, NULL },
+    { NM_ITEM,  NM_BARLABEL,         NULL,        0, 0, NULL },
+    { NM_ITEM,  (STRPTR)"OK",        (STRPTR)"O", 0, 0, NULL },
+    { NM_ITEM,  (STRPTR)"Cancel",    (STRPTR)"C", 0, 0, NULL },
+    { NM_END,   NULL,                NULL,        0, 0, NULL }
+};
+
+#define FR_MENU_LAST     0
+#define FR_MENU_NEXT     1
+#define FR_MENU_RESTORE  3
+#define FR_MENU_PARENT   4
+#define FR_MENU_VOLUMES  5
+#define FR_MENU_DELETE   6
+#define FR_MENU_OK       8
+#define FR_MENU_CANCEL   9
+
+/* ---- small helpers ------------------------------------------------------ */
+
+static WORD fr_len(const UBYTE *s)
+{
+    WORD n = 0;
+    while (s && s[n])
+        n++;
+    return n;
+}
+
+static void fr_copy(UBYTE *dst, const UBYTE *src, WORD size)
+{
+    WORD i = 0;
+    while (src && src[i] && i < size - 1)
     {
-        WORD scrWidth = 640, scrHeight = 256;
-        WORD winLeft, winTop;
-        
-        if (scr)
+        dst[i] = src[i];
+        i++;
+    }
+    dst[i] = '\0';
+}
+
+static BOOL fr_equal(const UBYTE *a, const UBYTE *b)
+{
+    while (*a && *a == *b)
+        a++, b++;
+    return *a == *b;
+}
+
+static UBYTE fr_upper(UBYTE c)
+{
+    if ((c >= 'a' && c <= 'z') || (c >= 0xe0 && c <= 0xfe && c != 0xf7))
+        c -= 32;
+    return c;
+}
+
+/* the list's order: capitals and small letters alike, '_' after 'Z' */
+static LONG fr_compare_names(const UBYTE *a, const UBYTE *b)
+{
+    while (*a && fr_upper(*a) == fr_upper(*b))
+        a++, b++;
+    return (LONG)fr_upper(*a) - (LONG)fr_upper(*b);
+}
+
+/* files before drawers, volumes before assigns */
+static LONG fr_compare(const struct FREntry *a, const struct FREntry *b)
+{
+    if (a->kind != b->kind)
+        return (LONG)a->kind - (LONG)b->kind;
+    return fr_compare_names(a->name, b->name);
+}
+
+static WORD fr_tlen(struct FRSession *s, const UBYTE *str)
+{
+    struct RastPort rp;
+
+    InitRastPort(&rp);
+    SetFont(&rp, s->font);
+    return TextLength(&rp, (STRPTR)str, fr_len(str));
+}
+
+static WORD fr_putnum(UBYTE *buf, ULONG v)
+{
+    UBYTE tmp[12];
+    WORD n = 0, i;
+
+    do
+    {
+        tmp[n++] = '0' + v % 10;
+        v /= 10;
+    }
+    while (v);
+    for (i = 0; i < n; i++)
+        buf[i] = tmp[n - 1 - i];
+    buf[n] = '\0';
+    return n;
+}
+
+static UBYTE *fr_buffer(struct Gadget *g)
+{
+    return g ? (UBYTE *)((struct StringInfo *)g->SpecialInfo)->Buffer : NULL;
+}
+
+/* the string gadgets' contents into the session */
+static void fr_read_strings(struct FRSession *s)
+{
+    if (s->g_drawer)
+        fr_copy(s->drawer, fr_buffer(s->g_drawer), sizeof(s->drawer));
+    if (s->g_file)
+        fr_copy(s->file, fr_buffer(s->g_file), sizeof(s->file));
+    if (s->g_pattern)
+        fr_copy(s->pattern, fr_buffer(s->g_pattern), sizeof(s->pattern));
+}
+
+static void fr_show_string(struct FRSession *s, struct Gadget *g, const UBYTE *str)
+{
+    if (g && !fr_equal(fr_buffer(g), str))
+        GT_SetGadgetAttrs(g, s->win, NULL, GTST_String, (ULONG)str, TAG_END);
+}
+
+static void fr_show_strings(struct FRSession *s)
+{
+    fr_show_string(s, s->g_drawer, s->drawer);
+    fr_show_string(s, s->g_file, s->file);
+    fr_show_string(s, s->g_pattern, s->pattern);
+}
+
+/* Cursor up and down and the menu shortcuts work while a string gadget is
+ * active: the gadget ends and the key goes on to the window. */
+static ULONG fr_edit_hook(register struct Hook *hook __asm("a0"),
+                          register struct SGWork *sg __asm("a2"),
+                          register ULONG *msg __asm("a1"))
+{
+    UWORD raw;
+
+    if (*msg != SGH_KEY)
+        return 0;
+    raw = sg->IEvent->ie_Code;
+    if (raw == 0x4c || raw == 0x4d ||
+        ((sg->IEvent->ie_Qualifier & IEQUALIFIER_RCOMMAND) && raw != 0x32 && raw != 0x10))
+    {
+        sg->Code = FR_KEY_ENDED;
+        sg->Actions = SGA_END | SGA_REUSE;
+    }
+    return ~0UL;
+}
+
+/* ---- the entries -------------------------------------------------------- */
+
+static void fr_free_entries(struct FRSession *s)
+{
+    LONG i;
+
+    for (i = 0; i < s->nent; i++)
+        FreeVec(s->ent[i]);
+    s->nent = 0;
+    s->top = 0;
+    s->click_idx = -1;
+}
+
+static struct FREntry *fr_add_entry(struct FRSession *s, const UBYTE *name, WORD len, UBYTE kind)
+{
+    struct FREntry *e;
+    WORD i;
+
+    if (s->nent == s->maxent)
+    {
+        LONG max = s->maxent ? s->maxent * 2 : 64, k;
+        struct FREntry **p = (struct FREntry **)AllocVec(max * sizeof(*p), MEMF_PUBLIC);
+
+        if (!p)
+            return NULL;
+        for (k = 0; k < s->nent; k++)
+            p[k] = s->ent[k];
+        FreeVec(s->ent);
+        s->ent = p;
+        s->maxent = max;
+    }
+    e = (struct FREntry *)AllocVec(sizeof(*e) + len + 1, MEMF_PUBLIC | MEMF_CLEAR);
+    if (!e)
+        return NULL;
+    for (i = 0; i < len; i++)
+        e->name[i] = name[i];
+    if (kind == FRK_ASSIGN)
+        e->name[len] = ':';
+    e->kind = kind;
+    s->ent[s->nent++] = e;
+    return e;
+}
+
+static void fr_sort(struct FRSession *s)
+{
+    LONG gap, i, j;
+
+    for (gap = s->nent / 2; gap > 0; gap /= 2)
+        for (i = gap; i < s->nent; i++)
         {
-            scrWidth = scr->Width;
-            scrHeight = scr->Height;
+            struct FREntry *e = s->ent[i];
+
+            for (j = i; j >= gap && fr_compare(s->ent[j - gap], e) > 0; j -= gap)
+                s->ent[j] = s->ent[j - gap];
+            s->ent[j] = e;
         }
-        
-        winLeft = fr->fr_LeftEdge >= 0 ? fr->fr_LeftEdge : 50;
-        winTop = fr->fr_TopEdge >= 0 ? fr->fr_TopEdge : 30;
-        
-        if (winHeight > scrHeight - winTop)
-            winHeight = scrHeight - winTop;
-        if (winWidth > scrWidth - winLeft)
-            winWidth = scrWidth - winLeft;
-        if (winHeight < 100)
-            winHeight = 100;
-        if (winWidth < 200)
-            winWidth = 200;
+}
+
+/*
+ * The columns, in pixels from the start of the line: a name is given at
+ * least 10 characters.  The size column begins 2 characters after the
+ * names; it is 6 characters wide ("Drawer") or, with sizes of more than 3
+ * digits, what the number would need with thousands separators - which it
+ * does not have.  The date follows after 2 more characters.
+ */
+static void fr_columns(struct FRSession *s)
+{
+    WORD names = 10 * s->fw, col1, col2 = 0, w;
+    ULONG big = 0;
+    LONG i;
+
+    col1 = fr_tlen(s, (const UBYTE *)(s->volumes ? "Assign" : "Drawer"));
+    for (i = 0; i < s->nent; i++)
+    {
+        struct FREntry *e = s->ent[i];
+
+        w = fr_tlen(s, e->name);
+        if (w > names)
+            names = w;
+        if (e->kind == FRK_FILE && e->size > big)
+            big = e->size;
+        if (e->kind == FRK_VOLUME)
+        {
+            w = fr_tlen(s, e->dev);
+            if (w > col1)
+                col1 = w;
+            w = fr_tlen(s, e->full);
+            if (w > col2)
+                col2 = w;
+        }
     }
-    
-    /* Initialize buffers */
-    if (fr->fr_Drawer) {
-        LONG i;
-        for (i = 0; i < MAX_PATH_LEN - 1 && fr->fr_Drawer[i]; i++)
-            drawerBuf[i] = fr->fr_Drawer[i];
-        drawerBuf[i] = 0;
-    } else {
-        drawerBuf[0] = 0;
+    if (big > 999)
+    {
+        w = (big > 999999999 ? 15 : big > 999999 ? 11 : 7) * s->fw;
+        if (w > col1)
+            col1 = w;
     }
-    
-    if (fr->fr_File) {
-        LONG i;
-        for (i = 0; i < MAX_FILE_LEN - 1 && fr->fr_File[i]; i++)
-            fileBuf[i] = fr->fr_File[i];
-        fileBuf[i] = 0;
-    } else {
-        fileBuf[0] = 0;
+    s->col1_end = names + 2 * s->fw + col1;
+    s->col2_end = s->col1_end + 2 * s->fw + col2;
+}
+
+static BOOL fr_is_icon(const UBYTE *name)
+{
+    static const UBYTE suffix[] = ".INFO";
+    WORD n = fr_len(name), i;
+
+    if (n < 5)
+        return FALSE;
+    for (i = 0; i < 5; i++)
+        if (fr_upper(name[n - 5 + i]) != suffix[i])
+            return FALSE;
+    return TRUE;
+}
+
+static BOOL fr_accept(struct FRSession *s, BPTR dir, BOOL have_pattern)
+{
+    struct LXAFileRequester *fr = s->fr;
+    struct FileInfoBlock *fib = s->fib;
+    BOOL drawer = fib->fib_DirEntryType > 0;
+    STRPTR name = (STRPTR)fib->fib_FileName;
+
+    if (!drawer && fr->fr_DrawersOnly)
+        return FALSE;
+    if (!drawer && fr->fr_RejectIcons && fr_is_icon((UBYTE *)name))
+        return FALSE;
+    if (!drawer || fr->fr_FilterDrawers)
+    {
+        if (have_pattern && !MatchPatternNoCase((STRPTR)s->parsed, name))
+            return FALSE;
+        if (fr->fr_AcceptPattern && !MatchPatternNoCase(fr->fr_AcceptPattern, name))
+            return FALSE;
+        if (fr->fr_RejectPattern && MatchPatternNoCase(fr->fr_RejectPattern, name))
+            return FALSE;
     }
-    
-    /* Allocate StringInfo structures */
-    drawerSI = AllocMem(sizeof(struct StringInfo), MEMF_PUBLIC | MEMF_CLEAR);
-    fileSI = AllocMem(sizeof(struct StringInfo), MEMF_PUBLIC | MEMF_CLEAR);
-    if (!drawerSI || !fileSI)
-        goto cleanup;
-    
-    drawerSI->Buffer = drawerBuf;
-    drawerSI->MaxChars = MAX_PATH_LEN;
-    drawerSI->NumChars = 0;
-    while (drawerBuf[drawerSI->NumChars]) drawerSI->NumChars++;
-    
-    fileSI->Buffer = fileBuf;
-    fileSI->MaxChars = MAX_FILE_LEN;
-    fileSI->NumChars = 0;
-    while (fileBuf[fileSI->NumChars]) fileSI->NumChars++;
-    
-    /* Create gadgets */
-    /* Drawer string gadget */
-    gad = AllocMem(sizeof(struct Gadget), MEMF_PUBLIC | MEMF_CLEAR);
-    if (!gad) goto cleanup;
-    gadList = gad;
-    lastGad = gad;
-    
-    gad->LeftEdge = margin + 60;
-    gad->TopEdge = 20;
-    gad->Width = winWidth - margin*2 - 60;
-    gad->Height = strHeight;
-    gad->GadgetID = GID_DRAWER_STR;
-    gad->GadgetType = GTYP_STRGADGET;
-    gad->Flags = GFLG_GADGHCOMP;
-    gad->Activation = GACT_RELVERIFY;
-    gad->SpecialInfo = drawerSI;
-    
-    /* File string gadget */
-    gad = AllocMem(sizeof(struct Gadget), MEMF_PUBLIC | MEMF_CLEAR);
-    if (!gad) goto cleanup;
-    lastGad->NextGadget = gad;
-    lastGad = gad;
-    
-    gad->LeftEdge = margin + 60;
-    gad->TopEdge = winHeight - 20 - strHeight - btnHeight - margin;
-    gad->Width = winWidth - margin*2 - 60;
-    gad->Height = strHeight;
-    gad->GadgetID = GID_FILE_STR;
-    gad->GadgetType = GTYP_STRGADGET;
-    gad->Flags = GFLG_GADGHCOMP;
-    gad->Activation = GACT_RELVERIFY;
-    gad->SpecialInfo = fileSI;
-    
-    /* OK button */
-    gad = AllocMem(sizeof(struct Gadget), MEMF_PUBLIC | MEMF_CLEAR);
-    if (!gad) goto cleanup;
-    lastGad->NextGadget = gad;
-    lastGad = gad;
-    
-    gad->LeftEdge = margin;
-    gad->TopEdge = winHeight - 20 - btnHeight;
-    gad->Width = btnWidth;
-    gad->Height = btnHeight;
-    gad->GadgetID = GID_OK;
-    gad->GadgetType = GTYP_BOOLGADGET;
-    gad->Flags = GFLG_GADGHCOMP;
-    gad->Activation = GACT_RELVERIFY;
-    
-    /* Cancel button */
-    gad = AllocMem(sizeof(struct Gadget), MEMF_PUBLIC | MEMF_CLEAR);
-    if (!gad) goto cleanup;
-    lastGad->NextGadget = gad;
-    lastGad = gad;
-    
-    gad->LeftEdge = winWidth - margin - btnWidth;
-    gad->TopEdge = winHeight - 20 - btnHeight;
-    gad->Width = btnWidth;
-    gad->Height = btnHeight;
-    gad->GadgetID = GID_CANCEL;
-    gad->GadgetType = GTYP_BOOLGADGET;
-    gad->Flags = GFLG_GADGHCOMP;
-    gad->Activation = GACT_RELVERIFY;
-    
-    /* Open window */
-    nw.LeftEdge = fr->fr_LeftEdge >= 0 ? fr->fr_LeftEdge : 50;
-    nw.TopEdge = fr->fr_TopEdge >= 0 ? fr->fr_TopEdge : 30;
-    nw.Width = winWidth;
-    nw.Height = winHeight;
-    nw.DetailPen = 0;
-    nw.BlockPen = 1;
-    nw.IDCMPFlags = IDCMP_GADGETUP | IDCMP_CLOSEWINDOW | IDCMP_REFRESHWINDOW | IDCMP_MOUSEBUTTONS;
-    nw.Flags = WFLG_DRAGBAR | WFLG_DEPTHGADGET | WFLG_CLOSEGADGET | WFLG_ACTIVATE | WFLG_SMART_REFRESH;
-    nw.FirstGadget = gadList;
-    nw.CheckMark = NULL;
-    nw.Title = fr->fr_Title ? fr->fr_Title : (UBYTE *)"Select File";
-    nw.Screen = scr;
-    nw.BitMap = NULL;
-    nw.MinWidth = 200;
-    nw.MinHeight = 100;
-    nw.MaxWidth = 640;
-    nw.MaxHeight = 480;
-    nw.Type = scr ? CUSTOMSCREEN : WBENCHSCREEN;
-    
-    win = OpenWindow(&nw);
-    if (!win) {
-        DPRINTF(LOG_ERROR, "_asl: Failed to open requester window\n");
-        goto cleanup;
+    if (s->anchor)
+    {
+        struct AnchorPath *ap = s->anchor;
+        struct AChain chain;
+
+        memset(&chain, 0, sizeof(chain));
+        memset(ap, 0, sizeof(*ap));
+        chain.an_Lock = dir;
+        ap->ap_Base = ap->ap_Last = &chain;
+        ap->ap_Info = *fib;
+        if (fr->fr_FilterFunc)
+            return CallHookPkt(fr->fr_FilterFunc, fr, ap) != 0;
+        /* the V36 callback: 0 accepts */
+        return ((ULONG (*)(ULONG, APTR, APTR))fr->fr_HookFunc)(FILF_DOWILDFUNC, ap, fr) == 0;
     }
-    
-    rp = win->RPort;
-    
-    /* Draw labels */
-    SetAPen(rp, 1);
-    Move(rp, margin, 20 + 10);
-    Text(rp, (STRPTR)"Drawer:", 7);
-    Move(rp, margin, winHeight - 20 - strHeight - btnHeight - margin + 10);
-    Text(rp, (STRPTR)"File:", 5);
-    
-    /* Draw button labels */
-    Move(rp, margin + (btnWidth - 16)/2, winHeight - 20 - btnHeight + 10);
-    Text(rp, fr->fr_OkText ? fr->fr_OkText : (STRPTR)"OK", fr->fr_OkText ? strlen((char*)fr->fr_OkText) : 2);
-    Move(rp, winWidth - margin - btnWidth + (btnWidth - 48)/2, winHeight - 20 - btnHeight + 10);
-    Text(rp, fr->fr_CancelText ? fr->fr_CancelText : (STRPTR)"Cancel", fr->fr_CancelText ? strlen((char*)fr->fr_CancelText) : 6);
-    
-    /* Draw file list area */
-    listTop = 20 + strHeight + margin;
-    listHeight = winHeight - listTop - strHeight - btnHeight - margin*2 - 20;
-    
-    SetAPen(rp, 2);
-    Move(rp, margin, listTop);
-    Draw(rp, margin, listTop + listHeight);
-    Draw(rp, winWidth - margin, listTop + listHeight);
-    SetAPen(rp, 1);
-    Draw(rp, winWidth - margin, listTop);
-    Draw(rp, margin, listTop);
-    
-    /* Read and display directory contents */
-    fib = AllocMem(sizeof(struct FileInfoBlock), MEMF_PUBLIC);
-    if (fib) {          /* "" is the current directory */
-        /* the drawer the requester was opened with: drawerBuf is the string
-         * gadget's buffer and the user may already be typing into it */
-        lock = Lock(fr->fr_Drawer ? (STRPTR)fr->fr_Drawer : (STRPTR)"", ACCESS_READ);
-        if (lock) {
-            if (Examine(lock, fib)) {
-                entryY = listTop + 10;
-                fileCount = 0;
-                
-                while (ExNext(lock, fib) && entryY < listTop + listHeight - 10 && fileCount < MAX_FILE_ENTRIES) {
-                    /* Skip if drawers only and this is a file */
-                    if (fr->fr_DrawersOnly && fib->fib_DirEntryType < 0)
-                        continue;
-                    
-                    SetAPen(rp, 1);
-                    Move(rp, margin + 4, entryY);
-                    
-                    /* Show directory indicator */
-                    if (fib->fib_DirEntryType > 0) {
-                        Text(rp, (STRPTR)"[", 1);
-                    }
-                    Text(rp, fib->fib_FileName, strlen((char*)fib->fib_FileName));
-                    if (fib->fib_DirEntryType > 0) {
-                        Text(rp, (STRPTR)"]", 1);
-                    }
-                    
-                    entryY += 10;
-                    fileCount++;
-                }
+    return TRUE;
+}
+
+/* the device that holds the volume of e: its handler's port is in e->size,
+ * but several devices can share one */
+static void fr_find_device(struct FRSession *s, struct FREntry *e, struct FRDevice *devs, WORD ndev)
+{
+    WORD k, n;
+
+    for (k = 0; k < ndev; k++)
+    {
+        BOOL same = FALSE;
+        BPTR lock;
+
+        if ((ULONG)devs[k].port != e->size)
+            continue;
+        fr_copy(s->path, devs[k].name, 34);
+        n = fr_len(s->path);
+        s->path[n] = ':';
+        s->path[n + 1] = '\0';
+        lock = Lock((STRPTR)s->path, ACCESS_READ);
+        if (lock)
+        {
+            if (NameFromLock(lock, (STRPTR)s->path, sizeof(s->path)))
+            {
+                for (n = 0; e->name[n] && e->name[n] == s->path[n]; n++)
+                    ;
+                same = !e->name[n] && s->path[n] == ':';
             }
             UnLock(lock);
         }
-    }
-    
-    /* Refresh gadgets */
-    RefreshGList(gadList, win, NULL, -1);
-    
-    /* Event loop */
-    while (!done) {
-        WaitPort(win->UserPort);
-        
-        while ((imsg = (struct IntuiMessage *)GetMsg(win->UserPort))) {
-            ULONG msgClass = imsg->Class;
-            struct Gadget *msgGadget = (struct Gadget *)imsg->IAddress;
-            
-            ReplyMsg((struct Message *)imsg);
-            
-            switch (msgClass) {
-                case IDCMP_CLOSEWINDOW:
-                    done = TRUE;
-                    result = FALSE;
-                    break;
-                    
-                case IDCMP_GADGETUP:
-                    if (msgGadget) {
-                        switch (msgGadget->GadgetID) {
-                            case GID_OK:
-                                /* Update requester with current values */
-                                if (fr->fr_File) asl_strfree(fr->fr_File);
-                                fr->fr_File = asl_strdup(fileBuf);
-                                if (fr->fr_Drawer) asl_strfree(fr->fr_Drawer);
-                                fr->fr_Drawer = asl_strdup(drawerBuf);
-                                asl_build_file_arglist(fr);
-                                done = TRUE;
-                                result = TRUE;
-                                break;
-                                
-                            case GID_CANCEL:
-                                done = TRUE;
-                                result = FALSE;
-                                break;
-                                
-                            case GID_DRAWER_STR:
-                            case GID_FILE_STR:
-                                /* String gadget updated - could refresh list here */
-                                break;
-                        }
-                    }
-                    break;
-                    
-                case IDCMP_REFRESHWINDOW:
-                    BeginRefresh(win);
-                    EndRefresh(win, TRUE);
-                    break;
-            }
+        if (same)
+        {
+            e->dev[0] = '(';
+            fr_copy(e->dev + 1, devs[k].name, 34);
+            n = fr_len(e->dev);
+            e->dev[n] = ')';
+            e->dev[n + 1] = '\0';
+            return;
         }
     }
-    
-    CloseWindow(win);
-    win = NULL;
-    
-cleanup:
-    /* Free gadgets */
-    gad = gadList;
-    while (gad) {
-        struct Gadget *next = gad->NextGadget;
-        FreeMem(gad, sizeof(struct Gadget));
-        gad = next;
+}
+
+/* volumes and assigns ("Volumes", and a drawer that is not there) */
+static void fr_load_volumes(struct FRSession *s)
+{
+    struct FRDevice *devs;
+    struct Process *me = (struct Process *)FindTask(NULL);
+    struct DosList *dl;
+    APTR oldwin = me->pr_WindowPtr;
+    WORD ndev = 0, k, n;
+    LONG i;
+
+    fr_free_entries(s);
+    s->volumes = TRUE;
+    devs = (struct FRDevice *)AllocVec(FR_MAX_DEVS * sizeof(*devs), MEMF_PUBLIC | MEMF_CLEAR);
+
+    dl = LockDosList(LDF_ALL | LDF_READ);
+    while ((dl = NextDosEntry(dl, LDF_ALL)) != NULL)
+    {
+        UBYTE *bn = (UBYTE *)BADDR(dl->dol_Name);
+        struct FREntry *e;
+
+        if (!bn)
+            continue;
+        if (dl->dol_Type == DLT_DEVICE)
+        {
+            if (devs && ndev < FR_MAX_DEVS && dl->dol_Task)
+            {
+                n = bn[0] < 32 ? bn[0] : 32;
+                for (k = 0; k < n; k++)
+                    devs[ndev].name[k] = bn[k + 1];
+                devs[ndev++].port = dl->dol_Task;
+            }
+        }
+        else if (dl->dol_Type == DLT_VOLUME)
+        {
+            if (dl->dol_Task)       /* a volume that is in a drive */
+            {
+                e = fr_add_entry(s, bn + 1, bn[0], FRK_VOLUME);
+                if (e)
+                    e->size = (ULONG)dl->dol_Task;
+            }
+        }
+        else
+        {
+            e = fr_add_entry(s, bn + 1, bn[0], FRK_ASSIGN);
+            if (e)
+                fr_copy(e->dev, (const UBYTE *)"Assign", sizeof(e->dev));
+        }
     }
-    
-    if (drawerSI) FreeMem(drawerSI, sizeof(struct StringInfo));
-    if (fileSI) FreeMem(fileSI, sizeof(struct StringInfo));
-    if (fib) FreeMem(fib, sizeof(struct FileInfoBlock));
-    
+    UnLockDosList(LDF_ALL | LDF_READ);
+
+    /* what is in which device, and how full it is; without "insert volume"
+     * requesters */
+    me->pr_WindowPtr = (APTR)-1;
+    for (i = 0; i < s->nent; i++)
+    {
+        struct FREntry *e = s->ent[i];
+        struct InfoData *id = (struct InfoData *)s->fib;    /* longword aligned */
+        BPTR lock;
+
+        if (e->kind != FRK_VOLUME)
+            continue;
+        fr_copy(s->path, e->name, sizeof(s->path) - 1);
+        n = fr_len(s->path);
+        s->path[n] = ':';
+        s->path[n + 1] = '\0';
+        lock = Lock((STRPTR)s->path, ACCESS_READ);
+        if (lock)
+        {
+            if (Info(lock, id) && id->id_NumBlocks > 0)
+            {
+                ULONG used = id->id_NumBlocksUsed, all = id->id_NumBlocks;
+
+                while (used > 40000000)
+                    used >>= 1, all >>= 1;
+                n = fr_putnum(e->full, used * 100 / (all ? all : 1));
+                fr_copy(e->full + n, (const UBYTE *)"% full", sizeof(e->full) - n);
+            }
+            UnLock(lock);
+        }
+        if (devs)
+            fr_find_device(s, e, devs, ndev);
+        e->size = 0;
+    }
+    me->pr_WindowPtr = oldwin;
+    FreeVec(devs);
+    fr_sort(s);
+    fr_columns(s);
+}
+
+/* the drawer in s->drawer; what cannot be read shows the volumes */
+static void fr_load(struct FRSession *s)
+{
+    BPTR lock = Lock((STRPTR)s->drawer, ACCESS_READ);
+    BOOL have_pattern;
+
+    if (!lock || !Examine(lock, s->fib) || s->fib->fib_DirEntryType <= 0)
+    {
+        if (lock)
+            UnLock(lock);
+        fr_load_volumes(s);
+        return;
+    }
+    fr_free_entries(s);
+    s->volumes = FALSE;
+    have_pattern = s->pattern[0] &&
+                   ParsePatternNoCase((STRPTR)s->pattern, (STRPTR)s->parsed, sizeof(s->parsed)) >= 0;
+    while (ExNext(lock, s->fib))
+    {
+        struct FREntry *e;
+        UBYTE *name = (UBYTE *)s->fib->fib_FileName;
+
+        if (!fr_accept(s, lock, have_pattern))
+            continue;
+        e = fr_add_entry(s, name, fr_len(name), s->fib->fib_DirEntryType > 0 ? FRK_DRAWER : FRK_FILE);
+        if (!e)
+            break;
+        e->size = s->fib->fib_Size;
+        e->date = s->fib->fib_Date;
+    }
+    UnLock(lock);
+    fr_sort(s);
+    fr_columns(s);
+}
+
+/* ---- drawing ------------------------------------------------------------ */
+
+/* as much of str as fits before xr; right: str ends at x */
+static void fr_text(struct RastPort *rp, WORD x, WORD y, WORD xr, const UBYTE *str, BOOL right)
+{
+    WORD len = fr_len(str);
+
+    if (right)
+        x -= TextLength(rp, (STRPTR)str, len);
+    while (len > 0 && x + TextLength(rp, (STRPTR)str, len) > xr)
+        len--;
+    if (len > 0)
+    {
+        Move(rp, x, y + rp->TxBaseline);
+        Text(rp, (STRPTR)str, len);
+    }
+}
+
+static void fr_draw_line(struct FRSession *s, WORD line)
+{
+    struct RastPort *rp = s->win->RPort;
+    const UWORD *pens = s->dri->dri_Pens;
+    BOOL save = s->fr->fr_DoSaveMode;
+    LONG idx = s->top + line;
+    struct FREntry *e = idx < s->nent ? s->ent[idx] : NULL;
+    WORD rh = s->fh + 1, y = s->ly + 1 + line * rh;
+    WORD x = s->lx + 4, xr = s->lx + s->lw - 4;
+    UWORD fg, bg;
+
+    if (e && e->sel)
+    {
+        fg = pens[save ? TEXTPEN : FILLTEXTPEN];
+        bg = pens[save ? BACKGROUNDPEN : FILLPEN];
+    }
+    else
+    {
+        fg = pens[save ? BACKGROUNDPEN : TEXTPEN];
+        bg = pens[save ? TEXTPEN : BACKGROUNDPEN];
+        if (e && (e->kind == FRK_DRAWER || e->kind == FRK_ASSIGN))
+            fg = pens[HIGHLIGHTTEXTPEN];
+    }
+    SetDrMd(rp, JAM1);
+    SetAPen(rp, bg);
+    RectFill(rp, s->lx + 2, y, s->lx + s->lw - 3, y + rh - 1);
+    if (!e)
+        return;
+
+    SetAPen(rp, fg);
+    y++;
+    fr_text(rp, x, y, xr, e->name, FALSE);
+    if (e->kind == FRK_FILE || e->kind == FRK_DRAWER)
+    {
+        struct DateTime dt;
+        UBYTE *d = s->line, *t = s->line + 32;
+        WORD n;
+
+        if (e->kind == FRK_DRAWER)
+            fr_copy(d, (const UBYTE *)"Drawer", 16);
+        else
+            fr_putnum(d, e->size);
+        fr_text(rp, x + s->col1_end, y, xr, d, TRUE);
+        memset(&dt, 0, sizeof(dt));
+        dt.dat_Stamp = e->date;
+        dt.dat_Format = FORMAT_DOS;
+        dt.dat_StrDate = (STRPTR)d;
+        dt.dat_StrTime = (STRPTR)t;
+        d[0] = t[0] = '\0';
+        if (DateToStr(&dt))
+        {
+            n = fr_len(d);
+            d[n] = ' ';
+            fr_copy(d + n + 1, t, 20);
+            fr_text(rp, x + s->col1_end + 2 * s->fw, y, xr, d, FALSE);
+        }
+    }
+    else
+    {
+        fr_text(rp, x + s->col1_end, y, xr, e->dev, TRUE);
+        if (e->kind == FRK_VOLUME)
+            fr_text(rp, x + s->col2_end, y, xr, e->full, TRUE);
+    }
+}
+
+static void fr_draw_lines(struct FRSession *s)
+{
+    struct RastPort *rp = s->win->RPort;
+    WORD i, y;
+
+    for (i = 0; i < s->lines; i++)
+        fr_draw_line(s, i);
+    /* what is left below the last whole line */
+    y = s->ly + 1 + s->lines * (s->fh + 1);
+    if (y <= s->ly + s->lh - 2)
+    {
+        SetAPen(rp, s->dri->dri_Pens[s->fr->fr_DoSaveMode ? TEXTPEN : BACKGROUNDPEN]);
+        SetDrMd(rp, JAM1);
+        RectFill(rp, s->lx + 2, y, s->lx + s->lw - 3, s->ly + s->lh - 2);
+    }
+}
+
+/* what is not a gadget: the list and the mark beside "Drawer" */
+static void fr_draw(struct FRSession *s)
+{
+    struct RastPort *rp = s->win->RPort;
+
+    SetFont(rp, s->font);
+    DrawBevelBox(rp, s->lx, s->ly, s->lw, s->lh, GT_VisualInfo, (ULONG)s->vi, TAG_END);
+    DrawBevelBox(rp, s->mark_x, s->mark_y, 2 * s->fw - 1, 4, GT_VisualInfo, (ULONG)s->vi,
+                 GTBB_Recessed, TRUE, TAG_END);
+    fr_draw_lines(s);
+}
+
+static void fr_set_scroller(struct FRSession *s)
+{
+    if (s->g_scroll)
+        GT_SetGadgetAttrs(s->g_scroll, s->win, NULL, GTSC_Top, s->top, GTSC_Total, s->nent,
+                          GTSC_Visible, s->lines, TAG_END);
+}
+
+static void fr_set_top(struct FRSession *s, LONG top)
+{
+    if (top > s->nent - s->lines)
+        top = s->nent - s->lines;
+    if (top < 0)
+        top = 0;
+    if (top == s->top)
+        return;
+    s->top = top;
+    fr_draw_lines(s);
+}
+
+/* a new list in the window */
+static void fr_show(struct FRSession *s)
+{
+    fr_show_strings(s);
+    fr_set_scroller(s);
+    fr_draw_lines(s);
+}
+
+/* ---- layout ------------------------------------------------------------- */
+
+static CONST_STRPTR fr_ok_text(struct FRSession *s)
+{
+    return s->fr->fr_OkText ? (CONST_STRPTR)s->fr->fr_OkText : (CONST_STRPTR)"OK";
+}
+
+static CONST_STRPTR fr_cancel_text(struct FRSession *s)
+{
+    return s->fr->fr_CancelText ? (CONST_STRPTR)s->fr->fr_CancelText : (CONST_STRPTR)"Cancel";
+}
+
+/* the four buttons' natural widths: the text and 12 pixels */
+static void fr_button_widths(struct FRSession *s, WORD w[4])
+{
+    w[0] = fr_tlen(s, (const UBYTE *)fr_ok_text(s)) + 12;
+    w[1] = fr_tlen(s, (const UBYTE *)"Volumes") + 12;
+    w[2] = fr_tlen(s, (const UBYTE *)"Parent") + 12;
+    w[3] = fr_tlen(s, (const UBYTE *)fr_cancel_text(s)) + 12;
+}
+
+static WORD fr_rows(struct FRSession *s)
+{
+    return (s->fr->fr_DoPatterns ? 1 : 0) + 1 + (s->fr->fr_DrawersOnly ? 0 : 1);
+}
+
+static void fr_min_size(struct FRSession *s, WORD bl, WORD bt, WORD br, WORD bb)
+{
+    WORD w[4], bh = s->fh + 6;
+
+    fr_button_widths(s, w);
+    s->minw = bl + br + 16 + w[0] + w[1] + w[2] + w[3] + 3 * 4;
+    /* three lines; the pattern gadget costs two pixels of them */
+    s->minh = bt + 2 + 3 * (s->fh + 1) + 4 - (s->fr->fr_DoPatterns ? 2 : 0) +
+              fr_rows(s) * (bh + 2) + 4 + bh + 2 + bb;
+}
+
+/* the buttons: all as wide as the widest one and evenly spread or, with too
+ * little room, 4 pixels apart, where a button wider than an equal share
+ * keeps its width and the others share the rest */
+static void fr_place_buttons(struct FRSession *s, WORD left, WORD avail, WORD bx[4], WORD bw[4])
+{
+    WORD i, max = 0;
+
+    fr_button_widths(s, bw);
+    for (i = 0; i < 4; i++)
+        if (bw[i] > max)
+            max = bw[i];
+    if (4 * max + 12 <= avail)
+    {
+        WORD step = (avail - max) / 3;
+
+        for (i = 0; i < 4; i++)
+        {
+            bw[i] = max;
+            bx[i] = left + i * step;
+        }
+    }
+    else
+    {
+        BOOL fixed[4], again = TRUE;
+        WORD rest = avail - 12, n = 4;
+
+        for (i = 0; i < 4; i++)
+            fixed[i] = FALSE;
+        while (again && n > 0)
+        {
+            again = FALSE;
+            for (i = 0; i < 4 && n > 0; i++)
+                if (!fixed[i] && bw[i] > rest / n)
+                {
+                    fixed[i] = TRUE;
+                    rest -= bw[i];
+                    n--;
+                    again = TRUE;
+                }
+        }
+        for (i = 0; i < 4; i++)
+        {
+            if (!fixed[i])
+                bw[i] = rest / n;
+            bx[i] = i ? bx[i - 1] + bw[i - 1] + 4 : left;
+        }
+    }
+}
+
+static struct Gadget *fr_create_gadgets(struct FRSession *s)
+{
+    static const UBYTE ids[4] = { FRG_OK, FRG_VOLUMES, FRG_PARENT, FRG_CANCEL };
+    struct LXAFileRequester *fr = s->fr;
+    struct Window *win = s->win;
+    struct NewGadget ng;
+    struct Gadget *gad;
+    CONST_STRPTR text[4];
+    WORD W = win->Width, H = win->Height;
+    WORD bl = win->BorderLeft, bt = win->BorderTop, br = win->BorderRight, bb = win->BorderBottom;
+    WORD bh = s->fh + 6, btop = H - bb - 2 - bh, avail = W - bl - br - 8;
+    WORD bw[4], bx[4], i, rowt, sx;
+
+    s->g_pattern = s->g_drawer = s->g_file = s->g_scroll = s->g_list = NULL;
+    s->glist = NULL;
+    gad = CreateContext(&s->glist);
+    if (!gad)
+        return NULL;
+    memset(&ng, 0, sizeof(ng));
+    ng.ng_TextAttr = &s->ta;
+    ng.ng_VisualInfo = s->vi;
+
+    fr_place_buttons(s, bl + 4, avail, bx, bw);
+    text[0] = fr_ok_text(s);
+    text[1] = (CONST_STRPTR)"Volumes";
+    text[2] = (CONST_STRPTR)"Parent";
+    text[3] = fr_cancel_text(s);
+    for (i = 0; i < 4; i++)
+    {
+        ng.ng_LeftEdge = bx[i];
+        ng.ng_TopEdge = btop;
+        ng.ng_Width = bw[i];
+        ng.ng_Height = bh;
+        ng.ng_GadgetText = (UBYTE *)text[i];
+        ng.ng_GadgetID = ids[i];
+        ng.ng_Flags = PLACETEXT_IN;
+        gad = CreateGadget(BUTTON_KIND, gad, &ng, TAG_END);
+    }
+
+    /* the string gadgets; room for the widest label is kept in any case */
+    sx = bl + 4 + 2 * s->fw + fr_tlen(s, (const UBYTE *)"Pattern") + 8;
+    rowt = btop - 4 - fr_rows(s) * (bh + 2) + 2;
+    s->lx = bl + 4;
+    s->ly = bt + 2;
+    s->lw = avail - 18;
+    s->lh = rowt - 2 - s->ly;
+    s->lines = (s->lh - 2) / (s->fh + 1);
+    if (s->lines < 1)
+        s->lines = 1;
+    ng.ng_LeftEdge = sx;
+    ng.ng_Width = W - br - 4 - sx;
+    ng.ng_Height = bh;
+    ng.ng_Flags = PLACETEXT_LEFT;
+    if (fr->fr_DoPatterns)
+    {
+        ng.ng_TopEdge = rowt;
+        ng.ng_GadgetText = (UBYTE *)"Pattern";
+        ng.ng_GadgetID = FRG_PATTERN;
+        s->g_pattern = gad = CreateGadget(STRING_KIND, gad, &ng, GTST_String, (ULONG)s->pattern,
+                                          GTST_MaxChars, 130, GTST_EditHook, (ULONG)&s->edit_hook, TAG_END);
+        rowt += bh + 2;
+    }
+    ng.ng_TopEdge = rowt;
+    ng.ng_GadgetText = (UBYTE *)"Drawer";
+    ng.ng_GadgetID = FRG_DRAWER;
+    s->g_drawer = gad = CreateGadget(STRING_KIND, gad, &ng, GTST_String, (ULONG)s->drawer,
+                                     GTST_MaxChars, 256, GTST_EditHook, (ULONG)&s->edit_hook, TAG_END);
+    s->mark_x = bl + 4;
+    s->mark_y = rowt + 4;
+    if (!fr->fr_DrawersOnly)
+    {
+        rowt += bh + 2;
+        ng.ng_TopEdge = rowt;
+        ng.ng_GadgetText = (UBYTE *)"File";
+        ng.ng_GadgetID = FRG_FILE;
+        s->g_file = gad = CreateGadget(STRING_KIND, gad, &ng, GTST_String, (ULONG)s->file,
+                                       GTST_MaxChars, 256, GTST_EditHook, (ULONG)&s->edit_hook, TAG_END);
+    }
+
+    ng.ng_LeftEdge = s->lx + s->lw;
+    ng.ng_TopEdge = s->ly;
+    ng.ng_Width = 18;
+    ng.ng_Height = s->lh;
+    ng.ng_GadgetText = NULL;
+    ng.ng_GadgetID = FRG_SCROLL;
+    ng.ng_Flags = 0;
+    s->g_scroll = gad = CreateGadget(SCROLLER_KIND, gad, &ng, GTSC_Top, s->top, GTSC_Total, s->nent,
+                                     GTSC_Visible, s->lines, GTSC_Arrows, s->fh + 1,
+                                     PGA_Freedom, LORIENT_VERT, GA_RelVerify, TRUE, GA_Immediate, TRUE,
+                                     TAG_END);
+
+    /* the list: a gadget without imagery that reports the button going down */
+    ng.ng_LeftEdge = s->lx;
+    ng.ng_Width = s->lw;
+    ng.ng_GadgetID = FRG_LIST;
+    s->g_list = gad = CreateGadget(GENERIC_KIND, gad, &ng, TAG_END);
+    if (gad)
+    {
+        gad->GadgetType |= GTYP_BOOLGADGET;
+        gad->Flags = GFLG_GADGHNONE;
+        gad->Activation = GACT_IMMEDIATE;
+    }
+    return gad;
+}
+
+static BOOL fr_add_gadgets(struct FRSession *s)
+{
+    if (!fr_create_gadgets(s))
+    {
+        if (s->glist)
+            FreeGadgets(s->glist);
+        s->glist = NULL;
+        return FALSE;
+    }
+    AddGList(s->win, s->glist, (UWORD)~0, -1, NULL);
+    RefreshGList(s->glist, s->win, NULL, -1);
+    GT_RefreshWindow(s->win, NULL);
+    fr_draw(s);
+    return TRUE;
+}
+
+static void fr_relayout(struct FRSession *s)
+{
+    struct Window *w = s->win;
+
+    fr_read_strings(s);
+    if (s->glist)
+    {
+        RemoveGList(w, s->glist, -1);
+        FreeGadgets(s->glist);
+        s->glist = NULL;
+    }
+    SetAPen(w->RPort, 0);
+    if (w->Width - w->BorderRight - 1 >= w->BorderLeft && w->Height - w->BorderBottom - 1 >= w->BorderTop)
+        RectFill(w->RPort, w->BorderLeft, w->BorderTop, w->Width - w->BorderRight - 1,
+                 w->Height - w->BorderBottom - 1);
+    s->want_active = NULL;
+    if (fr_add_gadgets(s))
+        fr_set_top(s, s->top);
+    RefreshWindowFrame(w);
+}
+
+/* ---- actions ------------------------------------------------------------ */
+
+static void fr_unselect(struct FRSession *s, LONG except)
+{
+    LONG i;
+
+    for (i = 0; i < s->nent; i++)
+        if (s->ent[i]->sel && i != except)
+        {
+            s->ent[i]->sel = FALSE;
+            if (i >= s->top && i < s->top + s->lines)
+                fr_draw_line(s, (WORD)(i - s->top));
+        }
+}
+
+/* the entry's name into the File gadget and its line highlighted; add:
+ * besides those that are selected already */
+static void fr_select(struct FRSession *s, LONG idx, BOOL add)
+{
+    struct FREntry *e = s->ent[idx];
+    WORD n;
+
+    if (!add)
+        fr_unselect(s, idx);
+    e->sel = TRUE;
+    fr_copy(s->file, e->name, sizeof(s->file) - 1);
+    if (e->kind == FRK_DRAWER)
+    {
+        n = fr_len(s->file);
+        s->file[n] = '/';
+        s->file[n + 1] = '\0';
+    }
+    if (idx < s->top || idx >= s->top + s->lines)
+    {
+        fr_set_top(s, idx < s->top ? idx : idx - s->lines + 1);
+        fr_set_scroller(s);
+    }
+    fr_draw_line(s, (WORD)(idx - s->top));
+    fr_show_string(s, s->g_file, s->file);
+}
+
+/* go to a drawer of this list, or to a volume or an assign */
+static void fr_enter(struct FRSession *s, struct FREntry *e)
+{
+    WORD n;
+
+    fr_read_strings(s);
+    if (e->kind == FRK_DRAWER)
+        AddPart((STRPTR)s->drawer, (STRPTR)e->name, 256);
+    else
+    {
+        fr_copy(s->drawer, e->name, sizeof(s->drawer) - 1);
+        if (e->kind == FRK_VOLUME)
+        {
+            n = fr_len(s->drawer);
+            s->drawer[n] = ':';
+            s->drawer[n + 1] = '\0';
+        }
+    }
+    fr_load(s);
+    fr_show(s);
+}
+
+static void fr_volumes(struct FRSession *s)
+{
+    fr_read_strings(s);
+    fr_load_volumes(s);
+    fr_show(s);
+}
+
+static void fr_parent(struct FRSession *s)
+{
+    BPTR lock, up;
+    WORD n;
+
+    fr_read_strings(s);
+    lock = Lock((STRPTR)s->drawer, ACCESS_READ);
+    up = lock ? ParentDir(lock) : 0;
+    if (lock)
+        UnLock(lock);
+    if (!up)
+    {
+        /* a volume's root: the volumes, the gadget keeps its text */
+        fr_volumes(s);
+        return;
+    }
+    UnLock(up);
+    n = fr_len(s->drawer);
+    if (n > 1 && s->drawer[n - 1] == '/' && s->drawer[n - 2] != '/' && s->drawer[n - 2] != ':')
+        s->drawer[--n] = '\0';
+    if (n == 0 || s->drawer[n - 1] == ':' || s->drawer[n - 1] == '/')
+    {
+        /* above an assign or the current directory: "C:/", "/" */
+        if (n < 255)
+        {
+            s->drawer[n] = '/';
+            s->drawer[n + 1] = '\0';
+        }
+    }
+    else
+        *PathPart((STRPTR)s->drawer) = '\0';
+    fr_load(s);
+    fr_show(s);
+}
+
+static void fr_restore(struct FRSession *s)
+{
+    fr_copy(s->drawer, (UBYTE *)s->fr->fr_Drawer, sizeof(s->drawer));
+    fr_copy(s->file, (UBYTE *)s->fr->fr_File, sizeof(s->file));
+    fr_copy(s->pattern, (UBYTE *)s->fr->fr_Pattern, sizeof(s->pattern));
+    fr_load(s);
+    fr_show(s);
+}
+
+/* the entry whose name is in the File gadget, -1: none */
+static LONG fr_find_file(struct FRSession *s)
+{
+    UBYTE *f = s->file;
+    LONG i;
+
+    for (i = 0; i < s->nent; i++)
+    {
+        UBYTE *name = s->ent[i]->name;
+        WORD n = fr_len(name);
+
+        if (s->ent[i]->kind == FRK_FILE)
+        {
+            if (fr_equal(f, name))
+                return i;
+        }
+        else if (fr_len(f) == n + 1 && f[n] == '/')
+        {
+            BOOL same;
+
+            f[n] = '\0';
+            same = fr_equal(f, name);
+            f[n] = '/';
+            if (same)
+                return i;
+        }
+    }
+    return -1;
+}
+
+/* "Last Name", "Next Name" and cursor up and down; with Shift a page: first
+ * to the edge of what is visible */
+static void fr_step(struct FRSession *s, BOOL next, BOOL page)
+{
+    LONG cur, to;
+
+    if (s->nent == 0 || s->volumes || !s->g_file)
+        return;
+    fr_read_strings(s);
+    cur = fr_find_file(s);
+    if (cur < 0)
+    {
+        /* from where the typed name would be */
+        for (to = 0; to < s->nent && s->ent[to]->kind == FRK_FILE &&
+                     fr_compare_names(s->ent[to]->name, s->file) < 0; to++)
+            ;
+        if (!next)
+            to--;
+    }
+    else if (!page)
+        to = next ? cur + 1 : cur - 1;
+    else if (next)
+        to = (cur >= s->top && cur < s->top + s->lines - 1) ? s->top + s->lines - 1 : cur + s->lines - 1;
+    else
+        to = (cur > s->top && cur < s->top + s->lines) ? s->top : cur - (s->lines - 1);
+    if (to < 0)
+        to = 0;
+    if (to >= s->nent)
+        to = s->nent - 1;
+    fr_select(s, to, FALSE);
+}
+
+static void fr_delete(struct FRSession *s)
+{
+    static struct EasyStruct es =
+    {
+        sizeof(struct EasyStruct), 0, (UBYTE *)"Delete File",
+        (UBYTE *)"Warning: you cannot get back\nwhat you delete! Ok to delete\n%s?",
+        (UBYTE *)"Delete|Cancel"
+    };
+    ULONG args[1];
+    WORD n;
+
+    fr_read_strings(s);
+    fr_copy(s->path, s->drawer, sizeof(s->path));
+    AddPart((STRPTR)s->path, (STRPTR)s->file, sizeof(s->path));
+    n = fr_len(s->path);
+    if (n > 1 && s->path[n - 1] == '/')
+        s->path[n - 1] = '\0';
+    args[0] = (ULONG)s->path;
+    if (!EasyRequestArgs(s->win, &es, NULL, args))
+        return;
+    if (!DeleteFile((STRPTR)s->path))
+    {
+        DisplayBeep(s->scr);
+        return;
+    }
+    s->file[0] = '\0';
+    fr_load(s);
+    fr_show(s);
+}
+
+/* the argument list exists only for multi-selection: the highlighted files
+ * or, when another name was typed, that one */
+static void fr_build_args(struct FRSession *s)
+{
+    struct LXAFileRequester *fr = s->fr;
+    LONG i, n = 0;
+    BOOL listed = FALSE;
+
+    for (i = 0; i < s->nent; i++)
+        if (s->ent[i]->sel && s->ent[i]->kind == FRK_FILE)
+        {
+            n++;
+            if (fr_equal(s->ent[i]->name, s->file))
+                listed = TRUE;
+        }
+    if (!listed)
+        n = s->file[0] ? 1 : 0;
+    if (n == 0)
+        return;
+    fr->fr_ArgList = AllocMem(sizeof(struct WBArg) * n, MEMF_PUBLIC | MEMF_CLEAR);
+    if (!fr->fr_ArgList)
+        return;
+    fr->fr_NumArgs = n;
+    if (!listed)
+    {
+        fr->fr_ArgList[0].wa_Lock = Lock((STRPTR)s->drawer, ACCESS_READ);
+        fr->fr_ArgList[0].wa_Name = asl_strdup((CONST_STRPTR)s->file);
+        return;
+    }
+    for (i = 0, n = 0; i < s->nent; i++)
+        if (s->ent[i]->sel && s->ent[i]->kind == FRK_FILE)
+        {
+            fr->fr_ArgList[n].wa_Lock = Lock((STRPTR)s->drawer, ACCESS_READ);
+            fr->fr_ArgList[n++].wa_Name = asl_strdup((CONST_STRPTR)s->ent[i]->name);
+        }
+}
+
+static void fr_finish(struct FRSession *s, BOOL ok)
+{
+    struct LXAFileRequester *fr = s->fr;
+    WORD len;
+
+    if (ok)
+    {
+        fr_read_strings(s);
+        len = fr_len(s->file);
+        if (s->g_file && len > 1 && s->file[len - 1] == '/')
+        {
+            /* a drawer chosen with the cursor keys: go there */
+            s->file[len - 1] = '\0';
+            AddPart((STRPTR)s->drawer, (STRPTR)s->file, 256);
+            s->file[0] = '\0';
+            fr_load(s);
+            fr_show(s);
+            return;
+        }
+    }
+    s->done = TRUE;
+    s->result = ok;
+    if (!ok)
+        return;
+
+    asl_strfree(fr->fr_File);
+    fr->fr_File = asl_strdup((CONST_STRPTR)s->file);
+    asl_strfree(fr->fr_Drawer);
+    fr->fr_Drawer = asl_strdup((CONST_STRPTR)s->drawer);
+    asl_strfree(fr->fr_Pattern);
+    fr->fr_Pattern = asl_strdup((CONST_STRPTR)s->pattern);
+    if (fr->fr_DoMultiSelect)
+        fr_build_args(s);
+}
+
+/* the button went down in the list */
+static void fr_click(struct FRSession *s, WORD y, UWORD qual, ULONG secs, ULONG mics)
+{
+    WORD line = (y - s->ly - 1) / (s->fh + 1);
+    LONG idx = s->top + line;
+    BOOL shift, dbl;
+
+    s->want_active = s->g_file ? s->g_file : s->g_drawer;
+    if (y < s->ly + 1 || line >= s->lines || idx >= s->nent)
+        return;
+    if (s->ent[idx]->kind != FRK_FILE)
+    {
+        fr_enter(s, s->ent[idx]);
+        return;
+    }
+    shift = s->fr->fr_DoMultiSelect && (qual & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT));
+    dbl = !shift && s->click_idx == idx && DoubleClick(s->click_secs, s->click_mics, secs, mics);
+    s->click_idx = idx;
+    s->click_secs = secs;
+    s->click_mics = mics;
+    fr_select(s, idx, shift);
+    if (dbl && !s->fr->fr_DoSaveMode)   /* no double click to overwrite */
+        fr_finish(s, TRUE);
+}
+
+/* a string gadget can only be activated once the button is up again */
+static void fr_activate(struct FRSession *s)
+{
+    if (s->want_active && ActivateGadget(s->want_active, s->win, NULL))
+        s->want_active = NULL;
+}
+
+static void fr_menu(struct FRSession *s, UWORD num)
+{
+    while (num != MENUNULL && !s->done)
+    {
+        struct MenuItem *item = ItemAddress(s->win->MenuStrip, num);
+
+        if (MENUNUM(num) == 0)
+        {
+            switch (ITEMNUM(num))
+            {
+                case FR_MENU_LAST:    fr_step(s, FALSE, FALSE); break;
+                case FR_MENU_NEXT:    fr_step(s, TRUE, FALSE); break;
+                case FR_MENU_RESTORE: fr_restore(s); break;
+                case FR_MENU_PARENT:  fr_parent(s); break;
+                case FR_MENU_VOLUMES: fr_volumes(s); break;
+                case FR_MENU_DELETE:  fr_delete(s); break;
+                case FR_MENU_OK:      fr_finish(s, TRUE); break;
+                case FR_MENU_CANCEL:  fr_finish(s, FALSE); break;
+            }
+        }
+        if (!item)
+            break;
+        num = item->NextSelect;
+    }
+}
+
+static void fr_gadget_up(struct FRSession *s, struct Gadget *g, UWORD code)
+{
+    struct Gadget *file = s->g_file ? s->g_file : s->g_drawer;
+
+    switch (g->GadgetID)
+    {
+        case FRG_OK:
+            fr_finish(s, TRUE);
+            s->want_active = file;
+            break;
+        case FRG_CANCEL:
+            fr_finish(s, FALSE);
+            break;
+        case FRG_PARENT:
+            fr_parent(s);
+            s->want_active = file;
+            break;
+        case FRG_VOLUMES:
+            fr_volumes(s);
+            s->want_active = file;
+            break;
+        case FRG_SCROLL:
+            fr_set_top(s, code);
+            s->want_active = file;
+            break;
+        case FRG_PATTERN:
+        case FRG_DRAWER:
+        case FRG_FILE:
+            if (code == FR_KEY_ENDED)
+                s->want_active = g;     /* after the key itself */
+            else if (code == 0)         /* Return, not Tab */
+            {
+                s->want_active = g->GadgetID == FRG_PATTERN ? s->g_drawer : file;
+                if (g->GadgetID == FRG_FILE)
+                    fr_finish(s, TRUE);
+                else
+                {
+                    fr_read_strings(s);
+                    fr_load(s);
+                    fr_show(s);
+                }
+            }
+            break;
+    }
+}
+
+/* ---- the requester ------------------------------------------------------ */
+
+static BOOL fr_open_window(struct FRSession *s)
+{
+    struct LXAFileRequester *fr = s->fr;
+    struct Screen *scr = s->scr;
+    WORD left, top, w, h, zoom[4];
+    ULONG idcmp = IDCMP_NEWSIZE | IDCMP_REFRESHWINDOW | IDCMP_MOUSEBUTTONS | IDCMP_MOUSEMOVE |
+                  IDCMP_GADGETDOWN | IDCMP_GADGETUP | IDCMP_MENUPICK | IDCMP_CLOSEWINDOW |
+                  IDCMP_RAWKEY | IDCMP_ACTIVEWINDOW | IDCMP_INTUITICKS |
+                  IDCMP_DISKINSERTED | IDCMP_DISKREMOVED;
+    struct TagItem wtags[] =
+    {
+        { WA_Left, 0 }, { WA_Top, 0 }, { WA_Width, 0 }, { WA_Height, 0 },
+        { WA_MinWidth, 0 }, { WA_MinHeight, 0 }, { WA_MaxWidth, 1024 }, { WA_MaxHeight, 1024 },
+        { WA_Title, 0 }, { WA_CustomScreen, 0 }, { WA_Zoom, 0 },
+        { WA_SizeGadget, TRUE }, { WA_SizeBBottom, TRUE }, { WA_DragBar, TRUE },
+        { WA_DepthGadget, TRUE }, { WA_CloseGadget, TRUE }, { WA_SimpleRefresh, TRUE },
+        { WA_Activate, TRUE }, { WA_NewLookMenus, TRUE }, { WA_IDCMP, 0 },
+        { TAG_DONE, 0 }
+    };
+
+    /* the requester's box, at least the minimum size, moved onto the
+     * screen; the size gadget sits in the bottom border (10) */
+    fr_min_size(s, scr->WBorLeft, scr->WBorTop + scr->Font->ta_YSize + 1, scr->WBorRight, 10);
+    w = fr->fr_Width > s->minw ? fr->fr_Width : s->minw;
+    h = fr->fr_Height > s->minh ? fr->fr_Height : s->minh;
+    if (w > scr->Width)
+        w = scr->Width;
+    if (h > scr->Height)
+        h = scr->Height;
+    left = fr->fr_LeftEdge;
+    top = fr->fr_TopEdge;
+    if (left + w > scr->Width)
+        left = scr->Width - w;
+    if (top + h > scr->Height)
+        top = scr->Height - h;
+    if (left < 0)
+        left = 0;
+    if (top < 0)
+        top = 0;
+    if (s->minw > w)
+        s->minw = w;
+    if (s->minh > h)
+        s->minh = h;
+
+    s->shared_port = (fr->fr_Window && !fr->fr_PrivateIDCMP && fr->fr_Window->UserPort);
+    zoom[0] = left;
+    zoom[1] = top;
+    zoom[2] = s->minw;
+    zoom[3] = s->minh;
+    wtags[0].ti_Data = left;
+    wtags[1].ti_Data = top;
+    wtags[2].ti_Data = w;
+    wtags[3].ti_Data = h;
+    wtags[4].ti_Data = s->minw;
+    wtags[5].ti_Data = s->minh;
+    wtags[8].ti_Data = (ULONG)(fr->fr_Title ? fr->fr_Title : (STRPTR)"Select File");
+    wtags[9].ti_Data = (ULONG)scr;
+    wtags[10].ti_Data = (ULONG)zoom;
+    wtags[19].ti_Data = s->shared_port ? 0 : idcmp;
+    s->win = OpenWindowTagList(NULL, wtags);
+    if (!s->win)
+        return FALSE;
+    if (s->shared_port)
+    {
+        s->win->UserPort = fr->fr_Window->UserPort;
+        ModifyIDCMP(s->win, idcmp);
+    }
+
+    /* the menu says OK and Cancel whatever the buttons say */
+    s->menu = CreateMenus(g_fr_newmenu, TAG_END);
+    if (s->menu && LayoutMenus(s->menu, s->vi, GTMN_NewLookMenus, TRUE, GTMN_TextAttr, (ULONG)&s->ta, TAG_END))
+        SetMenuStrip(s->win, s->menu);
+
+    if (fr->fr_SleepWindow && fr->fr_Window)
+    {
+        InitRequester(&s->sleep_req);
+        if (Request(&s->sleep_req, fr->fr_Window))
+        {
+            s->sleeping = TRUE;
+            SetWindowPointer(fr->fr_Window, WA_BusyPointer, TRUE, TAG_END);
+        }
+    }
+    return TRUE;
+}
+
+static void fr_close_window(struct FRSession *s)
+{
+    struct LXAFileRequester *fr = s->fr;
+
+    if (s->sleeping)
+    {
+        EndRequest(&s->sleep_req, fr->fr_Window);
+        SetWindowPointer(fr->fr_Window, TAG_END);
+    }
+    if (s->menu)
+    {
+        ClearMenuStrip(s->win);
+        FreeMenus(s->menu);
+    }
+    if (s->shared_port)
+    {
+        struct IntuiMessage *m;
+        struct Node *succ;
+
+        Forbid();
+        for (m = (struct IntuiMessage *)s->win->UserPort->mp_MsgList.lh_Head;
+             (succ = m->ExecMessage.mn_Node.ln_Succ) != NULL; m = (struct IntuiMessage *)succ)
+        {
+            if (m->IDCMPWindow == s->win)
+            {
+                Remove((struct Node *)m);
+                ReplyMsg((struct Message *)m);
+            }
+        }
+        s->win->UserPort = NULL;
+        ModifyIDCMP(s->win, 0);
+        Permit();
+    }
+    CloseWindow(s->win);
+    if (s->glist)
+        FreeGadgets(s->glist);
+}
+
+static void fr_message(struct FRSession *s, struct IntuiMessage *im)
+{
+    struct LXAFileRequester *fr = s->fr;
+    ULONG cl = im->Class, secs = im->Seconds, mics = im->Micros;
+    UWORD code = im->Code, qual = im->Qualifier;
+    struct Gadget *g = (struct Gadget *)im->IAddress;
+    WORD my = im->MouseY;
+
+    if (im->IDCMPWindow != s->win)
+    {
+        /* a message of the parent window (shared port) */
+        if (fr->fr_IntuiMsgFunc)
+            CallHookPkt(fr->fr_IntuiMsgFunc, fr, im);
+        else if (fr->fr_HookFunc && fr->fr_HookMsg)
+            ((ULONG (*)(ULONG, APTR, APTR))fr->fr_HookFunc)(FILF_DOMSGFUNC, im, fr);
+        GT_ReplyIMsg(im);
+        return;
+    }
+    GT_ReplyIMsg(im);
+
+    switch (cl)
+    {
+        case IDCMP_CLOSEWINDOW:
+            fr_finish(s, FALSE);
+            break;
+        case IDCMP_REFRESHWINDOW:
+            GT_BeginRefresh(s->win);
+            fr_draw(s);
+            GT_EndRefresh(s->win, TRUE);
+            break;
+        case IDCMP_NEWSIZE:
+            fr_relayout(s);
+            break;
+        case IDCMP_GADGETDOWN:
+            if (g == s->g_list)
+                fr_click(s, my, qual, secs, mics);
+            break;
+        case IDCMP_MOUSEMOVE:
+            if (g && g == s->g_scroll)
+                fr_set_top(s, code);
+            break;
+        case IDCMP_GADGETUP:
+            if (g)
+                fr_gadget_up(s, g, code);
+            break;
+        case IDCMP_RAWKEY:
+            if (code == 0x4c || code == 0x4d)
+                fr_step(s, code == 0x4d, (qual & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) != 0);
+            break;
+        case IDCMP_MENUPICK:
+            fr_menu(s, code);
+            break;
+        case IDCMP_DISKINSERTED:
+        case IDCMP_DISKREMOVED:
+            if (s->volumes)
+                fr_volumes(s);
+            break;
+    }
+    /* not between a string gadget's end and the key that ended it */
+    if (!s->done && s->want_active && !(cl == IDCMP_GADGETUP && code == FR_KEY_ENDED))
+        fr_activate(s);
+}
+
+static BOOL do_file_request(struct LXAFileRequester *fr)
+{
+    struct FRSession *s;
+    struct Screen *scr = NULL;
+    BOOL result = FALSE;
+
+    asl_clear_file_arglist(fr);
+    s = (struct FRSession *)AllocVec(sizeof(*s), MEMF_PUBLIC | MEMF_CLEAR);
+    if (!s)
+        return FALSE;
+    s->fr = fr;
+    s->click_idx = -1;
+    s->edit_hook.h_Entry = (ULONG (*)())fr_edit_hook;
+    s->fib = (struct FileInfoBlock *)AllocDosObject(DOS_FIB, NULL);
+    if (!s->fib)
+        goto out;
+    if (fr->fr_FilterFunc || (fr->fr_HookFunc && fr->fr_HookFilter))
+    {
+        s->anchor = (struct AnchorPath *)AllocVec(sizeof(struct AnchorPath), MEMF_PUBLIC | MEMF_CLEAR);
+        if (!s->anchor)
+            goto out;
+    }
+
+    /* the screen: ASLFR_Screen, else the public screen, else the parent
+     * window's, else the default public screen */
+    if (fr->fr_Screen)
+        scr = fr->fr_Screen;
+    else if (fr->fr_PubScreenName && (scr = LockPubScreen(fr->fr_PubScreenName)) != NULL)
+        s->pub_locked = TRUE;
+    else if (fr->fr_Window)
+        scr = fr->fr_Window->WScreen;
+    if (!scr && (scr = LockPubScreen(NULL)) != NULL)
+        s->pub_locked = TRUE;
+    if (!scr)
+        goto out;
+    s->scr = scr;
+
+    s->ta = fr->fr_TextAttr ? *fr->fr_TextAttr : *scr->Font;
+    s->font = OpenFont(&s->ta);
+    if (!s->font)
+    {
+        s->ta.ta_Name = (STRPTR)"topaz.font";
+        s->ta.ta_YSize = 8;
+        s->ta.ta_Style = 0;
+        s->ta.ta_Flags = 0;
+        s->font = OpenFont(&s->ta);
+    }
+    if (!s->font)
+        goto out;
+    s->fh = s->font->tf_YSize;
+    s->fw = s->font->tf_XSize;
+    s->vi = GetVisualInfoA(scr, NULL);
+    s->dri = GetScreenDrawInfo(scr);
+    if (!s->vi || !s->dri)
+        goto out;
+
+    fr_copy(s->drawer, (UBYTE *)fr->fr_Drawer, sizeof(s->drawer));
+    fr_copy(s->file, (UBYTE *)fr->fr_File, sizeof(s->file));
+    fr_copy(s->pattern, (UBYTE *)fr->fr_Pattern, sizeof(s->pattern));
+
+    if (!fr_open_window(s))
+        goto out;
+    if (fr_add_gadgets(s))
+    {
+        s->want_active = s->g_file ? s->g_file : s->g_drawer;
+        fr_activate(s);
+        fr_load(s);
+        fr_set_scroller(s);
+        fr_draw_lines(s);
+
+        while (!s->done)
+        {
+            struct MsgPort *port = s->win->UserPort;
+            struct IntuiMessage *im;
+
+            WaitPort(port);
+            while (!s->done && (im = GT_GetIMsg(port)) != NULL)
+                fr_message(s, im);
+        }
+        result = s->result;
+
+        /* the requester's window box, also after Cancel */
+        fr->fr_LeftEdge = s->win->LeftEdge;
+        fr->fr_TopEdge = s->win->TopEdge;
+        fr->fr_Width = s->win->Width;
+        fr->fr_Height = s->win->Height;
+    }
+    fr_close_window(s);
+
+out:
+    fr_free_entries(s);
+    FreeVec(s->ent);
+    if (s->dri)
+        FreeScreenDrawInfo(scr, s->dri);
+    if (s->vi)
+        FreeVisualInfo(s->vi);
+    if (s->font)
+        CloseFont(s->font);
+    if (s->pub_locked)
+        UnlockPubScreen(NULL, s->scr);
+    if (s->fib)
+        FreeDosObject(DOS_FIB, s->fib);
+    FreeVec(s->anchor);
+    FreeVec(s);
     return result;
 }
 
@@ -2635,12 +3931,8 @@ APTR _asl_AllocFileRequest ( register struct AslBase *AslBase __asm("a6") )
     DPRINTF (LOG_DEBUG, "_asl: AllocFileRequest() (obsolete) -> AllocAslRequest(ASL_FileRequest)\n");
     
     struct LXAFileRequester *req = asl_alloc_request(ASL_FileRequest, sizeof(struct LXAFileRequester));
-    if (req) {
-        req->fr_LeftEdge = -1;
-        req->fr_TopEdge = -1;
-        req->fr_Width = 300;
-        req->fr_Height = 200;
-    }
+    if (req)
+        fr_init_defaults(req);
     return req;
 }
 
@@ -2686,10 +3978,7 @@ APTR _asl_AllocAslRequest ( register struct AslBase *AslBase __asm("a6"),
         case ASL_FileRequest: {
             struct LXAFileRequester *fr = asl_alloc_request(reqType, sizeof(struct LXAFileRequester));
             if (fr) {
-                fr->fr_LeftEdge = -1;  /* Sentinel: not set by app */
-                fr->fr_TopEdge = -1;   /* Sentinel: not set by app */
-                fr->fr_Width = 300;
-                fr->fr_Height = 200;
+                fr_init_defaults(fr);
                 parse_fr_tags(fr, tagList);
             }
             return fr;

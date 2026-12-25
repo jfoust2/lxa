@@ -48,73 +48,42 @@ TEST_F(FileReqTest, WindowPositionAndSize) {
     EXPECT_EQ(window_info.width, 320) << "Width=320 should be preserved";
 }
 
-TEST_F(FileReqTest, CancelButton) {
-    // Cancel button position relative to window:
-    //   margin=8, btnWidth=60, btnHeight=14
-    //   X = winWidth - margin - btnWidth + btnWidth/2 = width - 8 - 60 + 30
-    //   Y = winHeight - 20 - btnHeight + btnHeight/2 = height - 20 - 14 + 7
-    int cancel_x = window_info.x + window_info.width - 8 - 60 + 30;
-    int cancel_y = window_info.y + window_info.height - 20 - 14 + 7;
-    
-    Click(cancel_x, cancel_y);
-    
-    // Process event
-    RunCyclesWithVBlank(20, 50000);
-    
-    // Run more for output
-    for (int i = 0; i < 100; i++) {
-        RunCycles(10000);
-    }
-    
-    // Wait for exit
-    bool exited = lxa_wait_exit(5000);
-    
-    // If Cancel didn't work, try close gadget as fallback
-    if (!exited) {
-        Click(window_info.x + 10, window_info.y + 5);
-        exited = lxa_wait_exit(3000);
-    }
-    
-    EXPECT_TRUE(exited) << "Program should exit after Cancel button";
+/* the requester's gadget IDs are 3.1's (probe asl/filereqlayout) */
+enum { FR_OK = 1, FR_CANCEL = 2, FR_FILE = 10 };
+
+static int GadgetWithId(const std::vector<lxa_gadget_info_t> &gadgets, int id)
+{
+    for (size_t i = 0; i < gadgets.size(); i++)
+        if (gadgets[i].gadget_id == id && !(gadgets[i].gadget_type & 0xf000))
+            return (int)i;
+    return -1;
 }
 
-TEST_F(FileReqTest, OKBuildsArgList) {
-    int drawer_x = window_info.x + 70;
-    int drawer_y = window_info.y + 27;
-    int file_x = window_info.x + 70;
-    int file_y = window_info.y + window_info.height - 35;
-    int ok_x = window_info.x + 8 + 30;
-    int ok_y = window_info.y + window_info.height - 20 - 14 + 7;
+TEST_F(FileReqTest, CancelButton) {
+    int cancel = GadgetWithId(GetGadgets(), FR_CANCEL);
+    ASSERT_GE(cancel, 0);
 
     ClearOutput();
-    Click(drawer_x, drawer_y);
-    RunCyclesWithVBlank(5, 50000);
-    TypeString("SYS:");
-    RunCyclesWithVBlank(10, 50000);
+    ASSERT_TRUE(ClickGadget(cancel));
+    EXPECT_TRUE(lxa_wait_exit(5000)) << "Program should exit after Cancel button";
+    EXPECT_EQ(GetOutput().find("PATH="), std::string::npos) << GetOutput();
+}
 
-    Click(file_x, file_y);
-    RunCyclesWithVBlank(5, 50000);
-    TypeString("asl.library");
-    RunCyclesWithVBlank(10, 50000);
+TEST_F(FileReqTest, OKReturnsDrawerAndFile) {
+    int ok = GadgetWithId(GetGadgets(), FR_OK);
+    ASSERT_GE(ok, 0);
 
-    Click(ok_x, ok_y);
-    RunCyclesWithVBlank(20, 50000);
-
-    bool exited = lxa_wait_exit(5000);
-    if (!exited) {
-        Click(window_info.x + 10, window_info.y + 5);
-        exited = lxa_wait_exit(3000);
-    }
-
-    EXPECT_TRUE(exited) << "Program should exit after OK button";
+    ClearOutput();
+    RunFrames(50);              /* the requester activates its File gadget */
+    TypeString("2");            /* the cursor is before the given name */
+    RunFrames(10);
+    ASSERT_TRUE(ClickGadget(ok));
+    EXPECT_TRUE(lxa_wait_exit(5000)) << "Program should exit after OK button";
 
     std::string output = GetOutput();
-    EXPECT_NE(output.find("NUMARGS=1"), std::string::npos)
-        << output;
-    EXPECT_NE(output.find("ARG0_NAME=asl.library"), std::string::npos)
-        << output;
-    EXPECT_NE(output.find("ARG0_LOCK="), std::string::npos)
-        << output;
+    EXPECT_NE(output.find("PATH=libs:  FILE=2asl.library"), std::string::npos) << output;
+    /* 3.1 fills in fr_ArgList only with ASLFR_DoMultiSelect (asl/filereq) */
+    EXPECT_NE(output.find("NUMARGS=0"), std::string::npos) << output;
 }
 
 /* A requester opened without a drawer lists the current directory, as on

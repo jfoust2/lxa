@@ -307,14 +307,6 @@
   "lib": "asl",
   "function": "AslRequest",
   "kind": "partial",
-  "detail": "partial: simplified file requester - own drawing instead of 3.1's GadTools layout, no Control menu, at most 100 entries, no volume list/pattern filtering as on 3.1 (Phase 258)",
-  "file": "src/rom/lxa_asl.c",
-  "symbol": "do_file_request"
- },
- {
-  "lib": "asl",
-  "function": "AslRequest",
-  "kind": "partial",
   "detail": "partial: simplified font requester - own drawing instead of 3.1's GadTools layout, no Control menu, no size list/style/pen/draw-mode gadgets as on 3.1 (Phase 258)",
   "file": "src/rom/lxa_asl.c",
   "symbol": "do_font_request"
@@ -553,6 +545,14 @@
  },
  {
   "lib": "graphics",
+  "function": "MoveSprite",
+  "kind": "partial",
+  "detail": "partial: position is recorded, simple sprites are not displayed (Phase 256)",
+  "file": "src/rom/lxa_graphics.c",
+  "symbol": "_graphics_MoveSprite"
+ },
+ {
+  "lib": "graphics",
   "function": "LockLayerRom",
   "kind": "partial",
   "detail": "partial: no-op, layer is not locked (Phase 256)",
@@ -574,14 +574,6 @@
   "detail": "partial: always succeeds, layer is not locked (Phase 256)",
   "file": "src/rom/lxa_graphics.c",
   "symbol": "__attribute__"
- },
- {
-  "lib": "graphics",
-  "function": "MoveSprite",
-  "kind": "partial",
-  "detail": "partial: position is recorded, simple sprites are not displayed (Phase 256)",
-  "file": "src/rom/lxa_graphics.c",
-  "symbol": "_graphics_MoveSprite"
  },
  {
   "lib": "graphics",

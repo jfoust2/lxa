@@ -47,13 +47,14 @@ at `-Os`. Together with `romhdr.s` and `exceptions.s` (1.5 kB) they are the whol
    25.6 kB freed. The suite fails exactly the same tests before and after,
    and tests run alone take the same time (`ref_expected_outputs_0`,
    `dos_gtest`, three runs each).
-2. **Next: move libraries that AmigaOS 3.1 loads from disk out of the ROM**,
+2. **Begun (asl.library, 0.17.9): move libraries that AmigaOS 3.1 loads from disk out of the ROM**,
    with `add_disk_library()` (`sys/CMakeLists.txt`, AGENTS.md §6.9). On 3.1
    these are not in Kickstart: asl, iffparse, diskfont, locale, commodities,
    mathtrans, mathieeedoubbas/trans, translator, and the printer, parallel,
    serial, clipboard and narrator devices. asl, locale, diskfont, iffparse and
-   commodities alone are about 59 kB at `-Os`. This also makes
-   `LIBS:asl.library` and the others exist as files, as on 3.1. Devices need
+   commodities alone are about 59 kB at `-Os`. They then
+   exist as files in `LIBS:`, as on 3.1. asl went first, because the ROM with
+   3.1's file requester was 8,352 bytes too large. Devices need
    a `DEVS:` loader first. Interactions to check: library override mode
    (§6.26) and the stub inventory.
 3. **Last resort: `-Os` for hot code.** intuition, graphics and dos would give

@@ -1,0 +1,123 @@
+-- string gadget without a hook
+activated:
+  one [one] 3 - two [two] active
+Amiga-N, a menu shortcut:
+  one [one] 3 - two [ntwo] active
+Amiga-A, no shortcut:
+  one [one] 3 - two [natwo] active
+Amiga-X, a shortcut and an editing key:
+  one [one] 3 - two [] active
+Amiga-Q, a shortcut and an editing key:
+  one [one] 3 - two [two] active
+cursor up:
+  one [one] 3 - two [two] active
+F1:
+  one [one] 3 - two [two] active
+Help:
+  one [one] 3 - two [two] active
+Esc:
+  one [one] 3 - two [two] active
+Tab:
+  message GADGETUP 0x0009 id 2
+  one [one] 3 active two [two] -
+-- string gadget with an EditHook
+activated:
+  one [one] 3 active two [two] -
+a:
+  hook 1 raw 0x20 code 97 op 8 act 0x11 modes 0x00 pos 4 num 4 (si 3 3) [onea] was [one]
+  one [onea] 4 active two [two] -
+B:
+  hook 1 raw 0x35 code 66 op 8 act 0x11 modes 0x00 pos 5 num 5 (si 4 4) [oneaB] was [onea]
+  one [oneaB] 5 active two [two] -
+c, the hook makes it C:
+  hook 1 raw 0x33 code 99 op 8 act 0x11 modes 0x00 pos 6 num 6 (si 5 5) [oneaBc] was [oneaB]
+  one [oneaBC] 6 active two [two] -
+z, the hook clears SGA_USE:
+  hook 1 raw 0x31 code 122 op 8 act 0x11 modes 0x00 pos 7 num 7 (si 6 6) [oneaBCz] was [oneaBC]
+  one [oneaBC] 6 active two [two] -
+cursor left:
+  hook 1 raw 0x4f code 0 op 4 act 0x11 modes 0x00 pos 5 num 6 (si 6 6) [oneaBC] was [oneaBC]
+  one [oneaBC] 5 active two [two] -
+shift cursor left:
+  hook 1 raw 0x4f code 0 op 4 act 0x11 modes 0x00 pos 0 num 6 (si 5 6) [oneaBC] was [oneaBC]
+  one [oneaBC] 0 active two [two] -
+cursor right:
+  hook 1 raw 0x4e code 0 op 4 act 0x11 modes 0x00 pos 1 num 6 (si 0 6) [oneaBC] was [oneaBC]
+  one [oneaBC] 1 active two [two] -
+backspace:
+  hook 1 raw 0x41 code 8 op 2 act 0x11 modes 0x00 pos 0 num 5 (si 1 6) [neaBC] was [oneaBC]
+  one [neaBC] 0 active two [two] -
+Del:
+  hook 1 raw 0x46 code 127 op 3 act 0x11 modes 0x00 pos 0 num 4 (si 0 5) [eaBC] was [neaBC]
+  one [eaBC] 0 active two [two] -
+cursor down:
+  hook 1 raw 0x4d code 0 op 1 act 0x11 modes 0x00 pos 0 num 4 (si 0 4) [eaBC] was [eaBC]
+  one [eaBC] 0 active two [two] -
+F1:
+  hook 1 raw 0x50 code 0 op 1 act 0x11 modes 0x00 pos 0 num 4 (si 0 4) [eaBC] was [eaBC]
+  one [eaBC] 0 active two [two] -
+Help:
+  hook 1 raw 0x5f code 0 op 1 act 0x11 modes 0x00 pos 0 num 4 (si 0 4) [eaBC] was [eaBC]
+  one [eaBC] 0 active two [two] -
+Amiga-N:
+  hook 1 raw 0x36 code 110 op 8 act 0x11 modes 0x00 pos 1 num 5 (si 0 4) [neaBC] was [eaBC]
+  one [neaBC] 1 active two [two] -
+Amiga-X:
+  hook 1 raw 0x32 code 120 op 12 act 0x11 modes 0x00 pos 0 num 0 (si 1 5) [] was [neaBC]
+  one [] 0 active two [two] -
+Amiga-Q:
+  hook 1 raw 0x10 code 113 op 6 act 0x11 modes 0x00 pos 3 num 3 (si 0 0) [one] was []
+  one [one] 3 active two [two] -
+cursor up, the hook ends with SGA_REUSE:
+  hook 1 raw 0x4c code 0 op 1 act 0x11 modes 0x00 pos 3 num 3 (si 3 3) [one] was [one]
+  message GADGETUP 0x0000 id 1
+  message RAWKEY 0x004c
+  message RAWKEY 0x00cc
+  one [one] 3 - two [two] -
+activated:
+  one [one] 3 active two [two] -
+e, the hook ends with code 77:
+  hook 1 raw 0x12 code 101 op 8 act 0x11 modes 0x00 pos 4 num 4 (si 3 3) [onee] was [one]
+  message GADGETUP 0x004d id 1
+  message RAWKEY 0x0092
+  one [onee] 4 - two [two] -
+activated:
+  one [onee] 4 active two [two] -
+Return:
+  hook 1 raw 0x44 code 0 op 5 act 0x13 modes 0x00 pos 4 num 4 (si 4 4) [onee] was [onee]
+  message GADGETUP 0x0000 id 1
+  message RAWKEY 0x00c4
+  one [onee] 4 - two [two] -
+activated:
+  one [onee] 4 active two [two] -
+Esc:
+  hook 1 raw 0x45 code 27 op 1 act 0x11 modes 0x00 pos 4 num 4 (si 4 4) [onee] was [onee]
+  one [onee] 4 active two [two] -
+activated:
+  one [onee] 4 active two [two] -
+Tab:
+  hook 1 raw 0x42 code 9 op 5 act 0x33 modes 0x00 pos 4 num 4 (si 4 4) [onee] was [onee]
+  message GADGETUP 0x0009 id 1
+  one [onee] 4 - two [two] active
+-- GACT_LONGINT
+activated:
+  one [onee] 4 - two [12] active
+a:
+  one [onee] 4 - two [12] active
+5:
+  one [onee] 4 - two [125] active
+-:
+  one [onee] 4 - two [125] active
+- at the start:
+  one [onee] 4 - two [-125] active
+space:
+  one [onee] 4 - two [-125] active
+shift backspace at 1:
+  one [onee] 4 - two [125] active
+shift Del:
+  one [onee] 4 - two [] active
+Enter:
+  message GADGETUP 0x0000 id 2
+  message RAWKEY 0x00c3
+  one [onee] 4 - two [] -
+LongInt 0

@@ -276,6 +276,10 @@ static struct IntuiText *g_sysreq_body, *g_sysreq_pos, *g_sysreq_neg;
 static void _create_screen_sys_gadgets(struct Screen *screen);
 static void _free_screen_sys_gadgets(struct Screen *screen);
 
+static BOOL g_string_reuse;
+static void _string_gadget_enter(struct Gadget *gad);
+static VOID _string_gadget_leave(struct Window *window, struct Gadget *gad);
+static VOID _intuition_gadget_domain(struct Window *window, struct IBox *domain);
 /* Forward declaration for internal string gadget key handling */
 static BOOL _handle_string_gadget_key(struct Gadget *gad, struct Window *window, 
                                        UWORD rawkey, UWORD qualifier);
@@ -4528,6 +4532,14 @@ static VOID _intuition_handle_mouse_button_event(struct IntuitionBase *Intuition
             DPRINTF(LOG_DEBUG, "_intuition: SELECTDOWN relX=%d relY=%d gad=0x%08lx firstGad=0x%08lx type=0x%04x\n",
                     relX, relY, (ULONG)gad, (ULONG)window->FirstGadget,
                     gad ? gad->GadgetType : 0xFFFF);
+            /* a click anywhere else ends the active string gadget */
+            if (g_active_gadget && g_active_gadget != gad &&
+                (g_active_gadget->GadgetType & GTYP_GTYPEMASK) == GTYP_STRGADGET)
+            {
+                _string_gadget_leave(g_active_window, g_active_gadget);
+                g_active_gadget = NULL;
+                g_active_window = NULL;
+            }
             if (gad)
                 gadgetUsed = TRUE;
             if (gad && _cg_goactive(window, _gadget_requester(window, gad), gad, &input_event, mouseX, mouseY))
@@ -5225,6 +5237,11 @@ static VOID _intuition_handle_rawkey_event(struct IntuitionBase *IntuitionBase,
                                            BOOL dispatch_input_device)
 {
     struct InputEvent input_event;
+    BOOL string_key;
+
+    /* keys go to the active window, wherever the pointer is */
+    if (IntuitionBase && IntuitionBase->ActiveWindow)
+        window = IntuitionBase->ActiveWindow;
 
     input_event.ie_NextEvent = NULL;
     input_event.ie_Class = IECLASS_RAWKEY;
@@ -5243,8 +5260,9 @@ static VOID _intuition_handle_rawkey_event(struct IntuitionBase *IntuitionBase,
     if (g_cg_gad && _cg_handleinput(&input_event, mouseX, mouseY))
         return;
 
-    if (g_active_gadget && g_active_window &&
-        (g_active_gadget->GadgetType & GTYP_GTYPEMASK) == GTYP_STRGADGET)
+    string_key = g_active_gadget && g_active_window &&
+                 (g_active_gadget->GadgetType & GTYP_GTYPEMASK) == GTYP_STRGADGET;
+    if (string_key)
     {
         BOOL stillActive = _handle_string_gadget_key(g_active_gadget, g_active_window,
                                                      rawkey, qualifier);
@@ -5253,8 +5271,10 @@ static VOID _intuition_handle_rawkey_event(struct IntuitionBase *IntuitionBase,
             g_active_gadget = NULL;
             g_active_window = NULL;
         }
+        if (g_string_reuse)
+            string_key = FALSE;
     }
-    else if (window)
+    if (!string_key && window)
     {
         struct LXAWindowState *state = _intuition_ensure_window_state(
             (struct LXAIntuitionBase *)IntuitionBase, window);
@@ -8442,320 +8462,296 @@ static VOID _string_gadget_leave(struct Window *window, struct Gadget *gad)
         _intuition_RefreshGList(IntuitionBase, gad, window, NULL, 1);
 }
 
+/* a string gadget becomes the active one: the text's length, and the text
+ * itself for Amiga-Q (AmigaOS 3.1, probe intuition/strhook) */
+static void _string_gadget_enter(struct Gadget *gad)
+{
+    struct StringInfo *si = (struct StringInfo *)gad->SpecialInfo;
+    WORD len = 0;
+
+    if (!si || !si->Buffer)
+        return;
+    while (len < si->MaxChars && si->Buffer[len] != '\0')
+    {
+        if (si->UndoBuffer)
+            si->UndoBuffer[len] = si->Buffer[len];
+        len++;
+    }
+    if (si->UndoBuffer && len < si->MaxChars)
+        si->UndoBuffer[len] = '\0';
+    si->NumChars = len;
+}
+
+/* the string gadget Tab (backward: Shift-Tab) goes to: only those with
+ * GFLG_TABCYCLE take part */
+static struct Gadget *_string_gadget_cycle(struct Window *window, struct Gadget *gad, BOOL backward)
+{
+    struct Gadget *g, *first = NULL, *last = NULL, *prev = NULL, *next = NULL;
+    BOOL seen = FALSE;
+
+    for (g = window->FirstGadget; g; g = g->NextGadget)
+    {
+        if (g == gad)
+        {
+            seen = TRUE;
+            prev = last;
+            continue;
+        }
+        if ((g->GadgetType & GTYP_GTYPEMASK) != GTYP_STRGADGET || !(g->Flags & GFLG_TABCYCLE) ||
+            (g->Flags & GFLG_DISABLED))
+            continue;
+        if (!first)
+            first = g;
+        if (seen && !next)
+            next = g;
+        last = g;
+    }
+    if (backward)
+        return prev ? prev : last ? last : gad;
+    return next ? next : first ? first : gad;
+}
+
+/* the key that ended a string gadget goes on to the window (SGA_REUSE) */
+static BOOL g_string_reuse;
+
+/*
+ * A key for the active string gadget: what Intuition does with it, then
+ * the gadget's own EditHook (StringExtend), which may change the plan
+ * (SGWork) - AmigaOS 3.1, probe intuition/strhook.  Returns FALSE when the
+ * gadget is no longer active.
+ */
 static BOOL _handle_string_gadget_key(struct Gadget *gad, struct Window *window,
                                        UWORD rawkey, UWORD qualifier)
 {
     struct StringInfo *si = (struct StringInfo *)gad->SpecialInfo;
-    BOOL keyUp = (rawkey & IECODE_UP_PREFIX) != 0;
-    UWORD code = rawkey & ~IECODE_UP_PREFIX;
-    BOOL needsRefresh = FALSE;
-    
+    struct StringExtend *ext = NULL;
+    struct Hook *hook = NULL;
+    BOOL shift = (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) != 0;
+    UBYTE *work, *buf;
+    ULONG actions = SGA_USE | SGA_REDISPLAY;
+    UWORD ch = 0, op = EO_NOOP;
+    WORD i, num = 0, pos;
+
+    g_string_reuse = FALSE;
     if (!si || !si->Buffer)
         return TRUE;  /* No StringInfo, stay active anyway */
-    
-    if (keyUp)
+    if (rawkey & IECODE_UP_PREFIX)
         return TRUE;  /* Ignore key release events */
-    
-    DPRINTF(LOG_DEBUG, "_intuition: _handle_string_gadget_key code=0x%02x qual=0x%04x buf='%s' pos=%d numch=%d\n",
-            code, qualifier, si->Buffer ? (char*)si->Buffer : "(null)", (int)si->BufferPos, (int)si->NumChars);
-    
-    /* Right-Amiga editing commands (RKRM Libraries, string gadget editing
-     * keys): Amiga-X clears the buffer, Amiga-Q restores the undo buffer;
-     * other Right-Amiga keys insert nothing.  Directory Opus clears its path
-     * gadget with Amiga-X (scenario dopus-select, AmigaOS 3.1). */
-    if (qualifier & IEQUALIFIER_RCOMMAND)
+
+    buf = si->Buffer;
+    while (num < si->MaxChars - 1 && buf[num] != '\0')
+        num++;
+    pos = si->BufferPos;
+    if (pos > num)
+        pos = num;
+    if (pos < 0)
+        pos = 0;
+    si->NumChars = num;
+    si->BufferPos = pos;
+
+    if ((gad->Flags & GFLG_STRINGEXTEND) || (gad->Activation & GACT_STRINGEXTEND))
+        ext = si->Extension;
+    if (ext && ext->WorkBuffer)
+        hook = ext->EditHook;
+    work = buf;
+    if (hook)
     {
-        if (code == 0x32) /* X */
-        {
-            si->Buffer[0] = '\0';
-            si->NumChars = 0;
-            si->BufferPos = 0;
-            si->DispPos = 0;
-            needsRefresh = TRUE;
-        }
-        else if (code == 0x10 && si->UndoBuffer) /* Q */
-        {
-            WORD len = 0;
-            while (len < si->MaxChars - 1 && si->UndoBuffer[len])
-            {
-                si->Buffer[len] = si->UndoBuffer[len];
-                len++;
-            }
-            si->Buffer[len] = '\0';
-            si->NumChars = len;
-            si->BufferPos = len;
-            needsRefresh = TRUE;
-        }
-        if (needsRefresh && IntuitionBase)
-            _intuition_RefreshGList(IntuitionBase, gad, window, NULL, 1);
-        return TRUE;
+        /* the hook sees the old text and Intuition's planned result */
+        work = (UBYTE *)ext->WorkBuffer;
+        for (i = 0; i <= num; i++)
+            work[i] = buf[i];
+        work[num] = '\0';
     }
 
-    /* Check for special keys */
-    switch (code) {
-        case 0x44: /* Return key */
-            gad->Flags &= ~GFLG_SELECTED;
-            _string_update_longint(gad);
-            /* Post IDCMP_GADGETUP */
-            if (gad->Activation & GACT_RELVERIFY) {
-                _post_idcmp_message(window, IDCMP_GADGETUP, 0, qualifier, gad,
-                                    window->MouseX, window->MouseY);
-            }
-            _end_gadget_verify(window, gad);
-            return FALSE;  /* Deactivate gadget */
-            
-        case 0x45: /* Escape key */
-            gad->Flags &= ~GFLG_SELECTED;
-            return FALSE;  /* Deactivate gadget */
-            
-        case 0x41: /* Backspace */
-            if (si->BufferPos > 0 && si->NumChars > 0) {
-                /* Delete character before cursor */
-                WORD i;
-                for (i = si->BufferPos - 1; i < si->NumChars - 1; i++) {
-                    si->Buffer[i] = si->Buffer[i + 1];
-                }
-                si->Buffer[si->NumChars - 1] = '\0';
-                si->BufferPos--;
-                si->NumChars--;
-                needsRefresh = TRUE;
-            }
-            break;
-            
-        case 0x46: /* Delete */
-            if (si->BufferPos < si->NumChars) {
-                /* Delete character at cursor */
-                WORD i;
-                for (i = si->BufferPos; i < si->NumChars - 1; i++) {
-                    si->Buffer[i] = si->Buffer[i + 1];
-                }
-                si->Buffer[si->NumChars - 1] = '\0';
-                si->NumChars--;
-                needsRefresh = TRUE;
-            }
-            break;
-            
-        case 0x4F: /* Cursor Left */
-            if (si->BufferPos > 0) {
-                si->BufferPos--;
-                needsRefresh = TRUE;
-            }
-            break;
-            
-        case 0x4E: /* Cursor Right */
-            if (si->BufferPos < si->NumChars) {
-                si->BufferPos++;
-                needsRefresh = TRUE;
-            }
-            break;
-            
-        case 0x42: /* TAB - cycle to next/previous string gadget */
+    if ((qualifier & IEQUALIFIER_RCOMMAND) && rawkey == 0x32)       /* Amiga-X */
+    {
+        ch = 'x';
+        op = EO_CLEAR;
+        num = pos = 0;
+        work[0] = '\0';
+    }
+    else if ((qualifier & IEQUALIFIER_RCOMMAND) && rawkey == 0x10)  /* Amiga-Q */
+    {
+        ch = 'q';
+        op = EO_RESET;
+        if (si->UndoBuffer)
         {
-            /* Per RKRM, TAB cycles forward and Shift-TAB cycles backward
-             * through the string gadgets in the window's gadget list. */
-            struct Gadget *nextStr;
-            struct Gadget *firstStr;
-            struct Gadget *lastStr;
-            struct Gadget *g;
-            BOOL forward;
+            for (num = 0; num < si->MaxChars - 1 && si->UndoBuffer[num]; num++)
+                work[num] = si->UndoBuffer[num];
+            work[num] = '\0';
+            pos = num;
+        }
+    }
+    else switch (rawkey)
+    {
+        case 0x43: /* Enter */
+        case 0x44: /* Return */
+            op = EO_ENTER;
+            actions |= SGA_END;
+            break;
 
-            forward = !(qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT));
-            nextStr = NULL;
-            firstStr = NULL;
-            lastStr = NULL;
+        case 0x45: /* Esc: nothing, the gadget stays active */
+            ch = 27;
+            break;
 
-            /* Scan all string gadgets in the window list */
-            for (g = window->FirstGadget; g; g = g->NextGadget)
+        case 0x42: /* Tab */
+            ch = 9;
+            if (gad->Flags & GFLG_TABCYCLE)
             {
-                if ((g->GadgetType & GTYP_GTYPEMASK) == GTYP_STRGADGET && g != gad)
-                {
-                    if (!firstStr)
-                        firstStr = g;
-                    lastStr = g;
-                }
+                op = EO_ENTER;
+                actions |= SGA_END | (shift ? SGA_PREVACTIVE : SGA_NEXTACTIVE);
             }
+            break;
 
-            if (forward)
-            {
-                /* Find the next string gadget after the current one */
-                BOOL found_current;
+        case 0x41: /* Backspace; with Shift all before the cursor */
+        {
+            WORD n = shift ? pos : (pos > 0 ? 1 : 0);
 
-                found_current = FALSE;
-                for (g = window->FirstGadget; g; g = g->NextGadget)
-                {
-                    if (g == gad)
-                    {
-                        found_current = TRUE;
-                        continue;
-                    }
-                    if (found_current &&
-                        (g->GadgetType & GTYP_GTYPEMASK) == GTYP_STRGADGET)
-                    {
-                        nextStr = g;
-                        break;
-                    }
-                }
-                /* Wrap around to first string gadget */
-                if (!nextStr)
-                    nextStr = firstStr;
-            }
-            else
-            {
-                /* Shift-TAB: find the previous string gadget */
-                struct Gadget *prev;
-
-                prev = NULL;
-                for (g = window->FirstGadget; g; g = g->NextGadget)
-                {
-                    if (g == gad)
-                        break;
-                    if ((g->GadgetType & GTYP_GTYPEMASK) == GTYP_STRGADGET)
-                        prev = g;
-                }
-                nextStr = prev;
-                /* Wrap around to last string gadget */
-                if (!nextStr)
-                    nextStr = lastStr;
-            }
-
-            if (nextStr)
-            {
-                /* Deactivate current gadget */
-                gad->Flags &= ~GFLG_SELECTED;
-                _string_update_longint(gad);
-                needsRefresh = TRUE;
-
-                /* Activate the new string gadget.
-                 * Set globals directly (ActivateGadget is defined later in file). */
-                nextStr->Flags |= GFLG_SELECTED;
-                g_active_gadget = nextStr;
-                g_active_window = window;
-
-                /* Recompute NumChars and position cursor at end */
-                {
-                    struct StringInfo *nsi = (struct StringInfo *)nextStr->SpecialInfo;
-                    if (nsi && nsi->Buffer)
-                    {
-                        WORD len = 0;
-                        while (nsi->Buffer[len] != '\0' && len < nsi->MaxChars)
-                            len++;
-                        nsi->NumChars = len;
-                        nsi->BufferPos = len;
-                    }
-                }
-
-                /* Refresh both gadgets to update cursor display */
-                if (IntuitionBase)
-                {
-                    _intuition_RefreshGList(IntuitionBase, gad, window, NULL, 1);
-                    _intuition_RefreshGList(IntuitionBase, nextStr, window, NULL, 1);
-                }
-
-                DPRINTF(LOG_DEBUG, "_intuition: TAB cycling to gadget 0x%08lx\n", (ULONG)nextStr);
-                return TRUE;  /* New gadget is now active */
-            }
+            ch = 8;
+            op = EO_DELBACKWARD;
+            for (i = pos; i <= num; i++)
+                work[i - n] = work[i];
+            pos -= n;
+            num -= n;
             break;
         }
-            
+
+        case 0x46: /* Del; with Shift all from the cursor on */
+        {
+            WORD n = shift ? num - pos : (pos < num ? 1 : 0);
+
+            ch = 127;
+            op = EO_DELFORWARD;
+            for (i = pos + n; i <= num; i++)
+                work[i - n] = work[i];
+            num -= n;
+            break;
+        }
+
+        case 0x4F: /* cursor left, with Shift to the start */
+            op = EO_MOVECURSOR;
+            pos = shift ? 0 : (pos > 0 ? pos - 1 : 0);
+            break;
+
+        case 0x4E: /* cursor right, with Shift to the end */
+            op = EO_MOVECURSOR;
+            pos = shift ? num : (pos < num ? pos + 1 : num);
+            break;
+
         default:
-            /* Try to convert raw key to ASCII character */
+            ch = (UBYTE)U_rawkeyToVanilla(rawkey, qualifier & ~(IEQUALIFIER_RCOMMAND | IEQUALIFIER_LCOMMAND));
+            /* no control characters in the text */
+            if ((gad->Activation & GACT_LONGINT) && ch >= 32 && !(ch >= '0' && ch <= '9') &&
+                !((ch == '-' || ch == '+') && pos == 0 && work[0] != '-' && work[0] != '+'))
+                op = EO_BADFORMAT;          /* would not be a number any more */
+            else if (ch >= 32 && (ch < 127 || ch >= 160) && num < si->MaxChars - 1)
             {
-                UBYTE ch = 0;
-                
-                /* Simple ASCII mapping for common keys
-                 * Based on the authoritative rawkey table in lxa_dev_console.c */
-                if (code == 0x00) {
-                    /* Grave accent / tilde */
-                    ch = (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) ? '~' : '`';
-                } else if (code >= 0x01 && code <= 0x09) {
-                    /* Numbers 1-9 on main keyboard */
-                    static const UBYTE numRow[] = "123456789";
-                    static const UBYTE numRowShift[] = "!@#$%^&*(";
-                    if (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT))
-                        ch = numRowShift[code - 0x01];
-                    else
-                        ch = numRow[code - 0x01];
-                } else if (code == 0x0A) {
-                    /* 0 / ) */
-                    ch = (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) ? ')' : '0';
-                } else if (code == 0x0B) {
-                    /* Minus / underscore */
-                    ch = (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) ? '_' : '-';
-                } else if (code == 0x0C) {
-                    /* Equals / plus */
-                    ch = (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) ? '+' : '=';
-                } else if (code == 0x0D) {
-                    /* Backslash / pipe */
-                    ch = (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) ? '|' : '\\';
-                } else if (code >= 0x10 && code <= 0x19) {
-                    /* QWERTYUIOP */
-                    static const UBYTE qRow[] = "qwertyuiop";
-                    ch = qRow[code - 0x10];
-                    if (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT | IEQUALIFIER_CAPSLOCK))
-                        ch = ch - 'a' + 'A';
-                } else if (code >= 0x20 && code <= 0x28) {
-                    /* ASDFGHJKL */
-                    static const UBYTE aRow[] = "asdfghjkl";
-                    ch = aRow[code - 0x20];
-                    if (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT | IEQUALIFIER_CAPSLOCK))
-                        ch = ch - 'a' + 'A';
-                } else if (code >= 0x31 && code <= 0x37) {
-                    /* ZXCVBNM (letters only, not punctuation) */
-                    static const UBYTE zRow[] = "zxcvbnm";
-                    ch = zRow[code - 0x31];
-                    if (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT | IEQUALIFIER_CAPSLOCK))
-                        ch = ch - 'a' + 'A';
-                } else if (code == 0x40) {
-                    /* Space */
-                    ch = ' ';
-                } else if (code == 0x1A) {
-                    /* Left bracket */
-                    ch = (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) ? '{' : '[';
-                } else if (code == 0x1B) {
-                    /* Right bracket */
-                    ch = (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) ? '}' : ']';
-                } else if (code == 0x29) {
-                    /* Semicolon/colon */
-                    ch = (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) ? ':' : ';';
-                } else if (code == 0x2A) {
-                    /* Quote */
-                    ch = (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) ? '"' : '\'';
-                } else if (code == 0x38) {
-                    /* Comma/less-than */
-                    ch = (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) ? '<' : ',';
-                } else if (code == 0x39) {
-                    /* Period/greater-than */
-                    ch = (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) ? '>' : '.';
-                } else if (code == 0x3A) {
-                    /* Slash/question */
-                    ch = (qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) ? '?' : '/';
-                }
-                
-                /* Insert character if we got one and there's room */
-                if (ch != 0 && si->NumChars < si->MaxChars - 1) {
-                    /* Make room at cursor position */
-                    WORD i;
-                    for (i = si->NumChars; i > si->BufferPos; i--) {
-                        si->Buffer[i] = si->Buffer[i - 1];
-                    }
-                    si->Buffer[si->BufferPos] = ch;
-                    si->BufferPos++;
-                    si->NumChars++;
-                    si->Buffer[si->NumChars] = '\0';
-                    needsRefresh = TRUE;
-                }
+                op = EO_INSERTCHAR;
+                for (i = num + 1; i > pos; i--)
+                    work[i] = work[i - 1];
+                work[pos++] = (UBYTE)ch;
+                num++;
+                work[num] = '\0';
             }
             break;
     }
-    
-    /* Refresh the gadget display if needed */
-    if (needsRefresh && IntuitionBase) {
-        DPRINTF(LOG_DEBUG, "_intuition: _handle_string_gadget_key: about to refresh buf='%s' numch=%d pos=%d\n",
-                si->Buffer ? (char*)si->Buffer : "(null)", (int)si->NumChars, (int)si->BufferPos);
-        _intuition_RefreshGList(IntuitionBase, gad, window, NULL, 1);
-        DPRINTF(LOG_DEBUG, "_intuition: _handle_string_gadget_key: refresh done\n");
+
+    if (hook)
+    {
+        struct SGWork sg;
+        struct InputEvent ie;
+        struct GadgetInfo gi;
+        ULONG cmd = SGH_KEY;
+
+        memset(&sg, 0, sizeof(sg));
+        memset(&ie, 0, sizeof(ie));
+        memset(&gi, 0, sizeof(gi));
+        ie.ie_Class = IECLASS_RAWKEY;
+        ie.ie_Code = rawkey;
+        ie.ie_Qualifier = qualifier;
+        gi.gi_Screen = window->WScreen;
+        gi.gi_Window = window;
+        gi.gi_RastPort = window->RPort;
+        gi.gi_Layer = window->WLayer;
+        gi.gi_Pens.DetailPen = window->DetailPen;
+        gi.gi_Pens.BlockPen = window->BlockPen;
+        gi.gi_DrInfo = _intuition_GetScreenDrawInfo((struct IntuitionBase *)NULL, window->WScreen);
+        _intuition_gadget_domain(window, &gi.gi_Domain);
+        sg.Gadget = gad;
+        sg.StringInfo = si;
+        sg.WorkBuffer = (STRPTR)work;
+        sg.PrevBuffer = (STRPTR)buf;
+        sg.Modes = ext->InitialModes;
+        sg.IEvent = &ie;
+        sg.Code = ch;
+        sg.BufferPos = pos;
+        sg.NumChars = num;
+        sg.Actions = actions;
+        sg.LongInt = si->LongInt;
+        sg.GadgetInfo = &gi;
+        sg.EditOp = op;
+        CallHookPkt(hook, &sg, &cmd);
+        actions = sg.Actions;
+        ch = sg.Code;
+        pos = sg.BufferPos;
+        num = sg.NumChars;
+        if (actions & SGA_USE)
+        {
+            if (num < 0)
+                num = 0;
+            if (num > si->MaxChars - 1)
+                num = si->MaxChars - 1;
+            for (i = 0; i < num; i++)
+                buf[i] = work[i];
+            buf[num] = '\0';
+        }
     }
-    
+
+    if (actions & SGA_USE)
+    {
+        si->NumChars = num;
+        si->BufferPos = pos;
+    }
+    if ((actions & SGA_BEEP) && IntuitionBase)
+        _intuition_DisplayBeep(IntuitionBase, window->WScreen);
+
+    if (actions & SGA_END)
+    {
+        struct Gadget *next = NULL;
+
+        gad->Flags &= ~GFLG_SELECTED;
+        _string_update_longint(gad);
+        if (actions & (SGA_NEXTACTIVE | SGA_PREVACTIVE))
+            next = _string_gadget_cycle(window, gad, (actions & SGA_PREVACTIVE) != 0);
+        if (gad->Activation & GACT_RELVERIFY)
+            _post_idcmp_message(window, IDCMP_GADGETUP, ch, qualifier, gad,
+                                window->MouseX, window->MouseY);
+        if (next)
+        {
+            struct StringInfo *nsi = (struct StringInfo *)next->SpecialInfo;
+
+            next->Flags |= GFLG_SELECTED;
+            g_active_gadget = next;
+            g_active_window = window;
+            _string_gadget_enter(next);
+            if (nsi)
+                nsi->BufferPos = nsi->NumChars;
+        }
+        if (IntuitionBase)
+        {
+            _intuition_RefreshGList(IntuitionBase, gad, window, NULL, 1);
+            if (next && next != gad)
+                _intuition_RefreshGList(IntuitionBase, next, window, NULL, 1);
+        }
+        if (next)
+            return TRUE;
+        _end_gadget_verify(window, gad);
+        g_string_reuse = (actions & SGA_REUSE) != 0;
+        return FALSE;
+    }
+
+    if ((actions & SGA_REDISPLAY) && IntuitionBase)
+        _intuition_RefreshGList(IntuitionBase, gad, window, NULL, 1);
     return TRUE;  /* Stay active */
 }
 
@@ -9577,6 +9573,8 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                                 struct StringInfo *si = (struct StringInfo *)gad->SpecialInfo;
                                 if (si && si->Buffer)
                                 {
+                                    if (g_active_gadget != gad || !(gad->Flags & GFLG_SELECTED))
+                                        _string_gadget_enter(gad);
                                     /* the cursor goes to the character under the
                                      * pointer, else to the end of the text
                                      * (AmigaOS 3.1, scenario gallery-asl-screenmode) */
@@ -10063,20 +10061,23 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                         (ULONG)window, (ULONG)kbd_window);
 
                 /* Check if there's an active string gadget that should receive keyboard input */
-                if (g_active_gadget && g_active_window &&
-                    (g_active_gadget->GadgetType & GTYP_GTYPEMASK) == GTYP_STRGADGET)
+                BOOL string_key = g_active_gadget && g_active_window &&
+                    (g_active_gadget->GadgetType & GTYP_GTYPEMASK) == GTYP_STRGADGET;
+                if (string_key)
                 {
                     /* Route keyboard input to the string gadget */
                     BOOL stillActive = _handle_string_gadget_key(g_active_gadget, g_active_window, 
                                                                   rawkey, qualifier);
                     if (!stillActive)
                     {
-                        /* Gadget deactivated (Return/Escape pressed) */
+                        /* Gadget deactivated (Return, or its EditHook) */
                         g_active_gadget = NULL;
                         g_active_window = NULL;
                     }
+                    if (g_string_reuse)
+                        string_key = FALSE;
                 }
-                else if (kbd_window)
+                if (!string_key && kbd_window)
                 {
                     struct Window *window = kbd_window;  /* shadow for existing code below */
                     struct LXAWindowState *state = _intuition_find_window_state(
@@ -15137,7 +15138,10 @@ LONG _intuition_ActivateGadget ( register struct IntuitionBase * IntuitionBase _
         _post_idcmp_message(window, IDCMP_GADGETDOWN, 0, 0, gadget,
                             window->MouseX, window->MouseY);
 
-    /* Set the new active gadget */
+    /* Set the new active gadget; for the one that is active already the
+     * text for Amiga-Q stays (probe intuition/strhook) */
+    if (gadget_type == GTYP_STRGADGET && !(g_active_gadget == gadget && (gadget->Flags & GFLG_SELECTED)))
+        _string_gadget_enter(gadget);
     g_active_gadget = gadget;
     g_active_window = window;
     
@@ -15151,6 +15155,7 @@ LONG _intuition_ActivateGadget ( register struct IntuitionBase * IntuitionBase _
     if ((gadget->GadgetType & GTYP_GTYPEMASK) == GTYP_STRGADGET)
     {
         struct StringInfo *si = (struct StringInfo *)gadget->SpecialInfo;
+
         if (si && si->Buffer)
         {
             WORD len = 0;
@@ -16602,7 +16607,7 @@ LONG _intuition_SysReqHandler ( register struct IntuitionBase * IntuitionBase __
         while ((msg = (struct IntuiMessage *)GetMsg(window->UserPort)))
         {
             ULONG class = msg->Class;
-            /* UWORD code = msg->Code; */
+            UWORD code = msg->Code, qual = msg->Qualifier;
             APTR iaddress = msg->IAddress;
             
             ReplyMsg((struct Message *)msg);
@@ -16610,6 +16615,19 @@ LONG _intuition_SysReqHandler ( register struct IntuitionBase * IntuitionBase __
             /* AmigaOS 3.1: the class is stored only for an event the caller
              * has to handle - a gadget that ends the requester leaves it
              * untouched (reference: RequesterBasic) */
+            if (class == IDCMP_VANILLAKEY)
+            {
+                /* Left-Amiga-V is the first gadget, Left-Amiga-B the last
+                 * (AmigaOS 3.1, probe intuition/reqkeys) */
+                if (qual & IEQUALIFIER_LCOMMAND)
+                {
+                    if (code == 'v' || code == 'V')
+                        return 1;
+                    if (code == 'b' || code == 'B')
+                        return 0;
+                }
+                continue;
+            }
             if (idcmpFlags && class != IDCMP_GADGETUP) *idcmpFlags = class;
             
             if (class == IDCMP_GADGETUP)

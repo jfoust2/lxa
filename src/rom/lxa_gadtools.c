@@ -1684,6 +1684,17 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
                 b.failed = TRUE;
                 break;
             }
+            /* the program's edit hook and, as it needs one, a work buffer */
+            se->EditHook = (struct Hook *)GetTagData(GTST_EditHook, 0, taglist);
+            if (se->EditHook)
+            {
+                se->WorkBuffer = (STRPTR)AllocMem(maxchars + 1, MEMF_CLEAR | MEMF_PUBLIC);
+                if (!se->WorkBuffer)
+                {
+                    b.failed = TRUE;
+                    break;
+                }
+            }
             se->Font = font;
             se->Pens[0] = 1;
             se->Pens[1] = 0;
@@ -3152,7 +3163,11 @@ static void gt_free_member(struct Gadget *gad)
         if (si->UndoBuffer)
             FreeMem(si->UndoBuffer, si->MaxChars + 1);
         if (si->Extension)
+        {
+            if (si->Extension->WorkBuffer)
+                FreeMem(si->Extension->WorkBuffer, si->MaxChars + 1);
             FreeMem(si->Extension, sizeof(struct StringExtend));
+        }
         FreeMem(si, sizeof(struct StringInfo));
     }
     if (g->own_special_type == GTYP_PROPGADGET && g->own_special)

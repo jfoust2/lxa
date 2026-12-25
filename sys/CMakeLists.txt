@@ -50,7 +50,7 @@ set(LIBS_OUTPUTS)
 function(add_disk_library target output_name)
     set(options)
     set(oneValueArgs)
-    set(multiValueArgs SOURCES HEADERS)
+    set(multiValueArgs SOURCES HEADERS CFLAGS)
     cmake_parse_arguments(DISKLIB "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
 
     if(NOT DISKLIB_SOURCES)
@@ -65,7 +65,7 @@ function(add_disk_library target output_name)
 
     add_custom_command(
         OUTPUT ${output}
-        COMMAND ${M68K_GCC_BIN} ${LIBS_CFLAGS} ${LIBS_LDFLAGS} -o ${output} ${DISKLIB_SOURCES}
+        COMMAND ${M68K_GCC_BIN} ${LIBS_CFLAGS} ${DISKLIB_CFLAGS} ${LIBS_LDFLAGS} -o ${output} ${DISKLIB_SOURCES}
         DEPENDS ${DISKLIB_SOURCES} ${DISKLIB_HEADERS}
         COMMENT "Building LIBS:${output_name}"
     )
@@ -117,6 +117,14 @@ add_disk_library(m68040_disklib 68040.library
 add_disk_library(version_disklib version.library
     SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/lxa_versionlib.c
+)
+
+add_disk_library(asl_disklib asl.library
+    SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/lxa_asl.c
+    # -fbbb=-: bebbo GCC's own optimizer stops with an internal error on
+    # this file; -Os as when it was in the ROM (last option wins)
+    CFLAGS -Os -fbbb=-
 )
 
 add_disk_library(datatypes_disklib datatypes.library
