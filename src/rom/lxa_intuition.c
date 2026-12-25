@@ -14535,51 +14535,19 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
      * tf_Baseline to convert from cell-top to baseline coordinates. */
     if (gad->GadgetText)
     {
-        struct IntuiText *it = gad->GadgetText;
-        BOOL has_underline = FALSE;
-        
-        /* Phase 157: Check if there's an underline marker (secondary IntuiText with "_") */
-        if (it && it->NextText && it->NextText->IText && 
-            it->NextText->IText[0] == '_' && it->NextText->IText[1] == '\0')
-        {
-            has_underline = TRUE;
-        }
-        
-        while (it)
-        {
-            if (it->IText)
-            {
-                /* Skip the underscore marker IntuiText */
-                if (it->IText[0] == '_' && it->IText[1] == '\0')
-                {
-                    it = it->NextText;
-                    continue;
-                }
-                
-                LONG tx = left + it->LeftEdge;
-                LONG ty = top + it->TopEdge;
-                WORD baseline = rp->Font ? rp->Font->tf_Baseline : 6;
-                SetAPen(rp, it->FrontPen);
-                SetBPen(rp, it->BackPen);
-                SetDrMd(rp, it->DrawMode);
-                Move(rp, tx, ty + baseline);
-                
-                /* Phase 157: Set FSF_UNDERLINED if this text should be underlined */
-                if (has_underline && it == gad->GadgetText)
-                {
-                    SetSoftStyle(rp, FSF_UNDERLINED, 1);
-                    Text(rp, (STRPTR)it->IText, strlen((char *)it->IText));
-                    SetSoftStyle(rp, 0, FSF_UNDERLINED);   /* enable 0 would change nothing */
-                }
-                else
-                {
-                    Text(rp, (STRPTR)it->IText, strlen((char *)it->IText));
-                }
-            }
-            it = it->NextText;
-        }
+        /* each text in its ITextFont, else in the screen's font: the font and
+         * the style of the window's RastPort do not matter (AmigaOS 3.1, probe
+         * intuition/gadtextfont; Fish 685 Yat-Z's ROLL in topaz 9) */
+        struct TextFont *rpfont = rp->Font;
+
+        if (window->IFont)
+            SetFont(rp, window->IFont);
+        rp->AlgoStyle = FS_NORMAL;
+        _intuition_PrintIText(IntuitionBase, rp, gad->GadgetText, (WORD)left, (WORD)top);
+        if (rpfont)
+            SetFont(rp, rpfont);
     }
-    
+
     /* Proportional gadget: container and knob as AmigaOS 3.1 draws them
      * (tests/probes/intuition/propgad.ref.out).  The layout is in
      * _prop_layout(); Intuition stores the container size and knob inset in

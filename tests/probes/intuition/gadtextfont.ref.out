@@ -1,0 +1,21 @@
+-- window's own font
+no fonts: first 101 at 31,24..68,31 | second 62 at 81,30..102,36 | RastPort size 8 style 0
+topaz 9, none: first 107 at 31,24..77,31 | second 63 at 78,30..102,36 | RastPort size 8 style 0
+none, topaz 9: first 101 at 31,24..68,31 | second 66 at 82,30..107,36 | RastPort size 8 style 0
+topaz 8, topaz 8: first 101 at 31,24..68,31 | second 62 at 81,30..102,36 | RastPort size 8 style 0
+topaz 8 bold, none: first 140 at 31,24..69,31 | second 62 at 81,30..102,36 | RastPort size 8 style 0
+topaz 9 underlined, none: first 147 at 30,24..77,31 | second 63 at 78,30..102,36 | RastPort size 8 style 0
+-- SetFont topaz 9 in the window's RastPort
+no fonts: first 101 at 31,24..68,31 | second 62 at 81,30..102,36 | RastPort size 9 style 0
+topaz 9, none: first 107 at 31,24..77,31 | second 63 at 78,30..102,36 | RastPort size 9 style 0
+none, topaz 9: first 101 at 31,24..68,31 | second 66 at 82,30..107,36 | RastPort size 9 style 0
+topaz 8, topaz 8: first 101 at 31,24..68,31 | second 62 at 81,30..102,36 | RastPort size 9 style 0
+topaz 8 bold, none: first 140 at 31,24..69,31 | second 62 at 81,30..102,36 | RastPort size 9 style 0
+topaz 9 underlined, none: first 147 at 30,24..77,31 | second 63 at 78,30..102,36 | RastPort size 9 style 0
+-- and bold soft style
+no fonts: first 101 at 31,24..68,31 | second 62 at 81,30..102,36 | RastPort size 9 style 2
+topaz 9, none: first 107 at 31,24..77,31 | second 63 at 78,30..102,36 | RastPort size 9 style 2
+none, topaz 9: first 101 at 31,24..68,31 | second 66 at 82,30..107,36 | RastPort size 9 style 2
+topaz 8, topaz 8: first 101 at 31,24..68,31 | second 62 at 81,30..102,36 | RastPort size 9 style 2
+topaz 8 bold, none: first 140 at 31,24..69,31 | second 62 at 81,30..102,36 | RastPort size 9 style 2
+topaz 9 underlined, none: first 147 at 30,24..77,31 | second 63 at 78,30..102,36 | RastPort size 9 style 2

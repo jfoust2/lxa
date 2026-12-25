@@ -140,18 +140,18 @@ runs.
 
 ### Fred Fish
 
-Twenty-nine random samples of twelve disks each were run on the Windows build between 2026-12-20 and
-2026-12-24: 345 disks, 3,016 programs, each started without arguments and left alone for about 12
+Thirty random samples of twelve disks each were run on the Windows build between 2026-12-20 and
+2026-12-24: 357 disks, 3,126 programs, each started without arguments and left alone for about 12
 emulated seconds.
 
 | status | programs |
 |---|---|
-| window open | 1,224 |
-| exit 0 | 998 |
-| running without a window | 183 |
-| exit 1-20 (usage message, missing argument or file) | 395 |
-| other exit code | 146 |
-| CPU exception | 67 |
+| window open | 1,268 |
+| exit 0 | 1,035 |
+| running without a window | 186 |
+| exit 1-20 (usage message, missing argument or file) | 407 |
+| other exit code | 149 |
+| CPU exception | 78 |
 | load error | 3 |
 
 The full list, disk by disk, is in [sweeps/2026-12-23-fish-programs.md](sweeps/2026-12-23-fish-programs.md).
@@ -225,6 +225,19 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 | SpriteEd | 40 | *fixed*: its requesters were too wide for the screen and never appeared |
 | GearCalc 2.0 | 514 | *fixed*: its window border lines were missing |
 | AmigaHost 0.9 | 40 | *fixed*: no cursor; start screen only, nothing on the serial port |
+| Cards'O'Rama 1.0 | 186 | start screen |
+| SimCPM | 186 | *fixed*: its window borders were erased |
+| Cursor 1.0 (BASIC compiler) | 347 | *fixed*: its text was a row too low |
+| PBlanker | 536 | same as 3.1 |
+| EasyExpress 1.0 | 547 | same as 3.1 |
+| FreeCopy 1.8 | 685 | same as 3.1 |
+| MCMaster | 685 | same as 3.1 |
+| Yat-Z 1.1 | 685 | *fixed*: its ROLL button's font |
+| Klondike (WallyWare) | 711 | licence screen |
+| ABackup 2.00 | 780 | main menu; no backup made |
+| MEM | 780 | start screen |
+| BackGammon (Druzovic, Amor) | 849 | player selection |
+| CDTV-Player | 849 | *fixed*: size of the "insert volume" requester; no CD played |
 | Eddie B's Training Log | 514 | *fixed*: its colours were lost |
 | Conquest Combat Simulator | 533 | same as 3.1 |
 | OctaMEDPlayer 1.01 | 533 | window; no module played |

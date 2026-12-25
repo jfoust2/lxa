@@ -245,6 +245,11 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.7** (2026-12-24) - Fred Fish round 30 (12 disks, 110 programs; 357 disks and 3,126 programs in all). Each fix has a probe whose expected output comes from AmigaOS 3.1.
+- console.device: the text area holds whole characters only and never reaches over the window's borders, whatever offsets, page or line length a program sets (Fish 186 SimCPM erased its window's borders); in a GIMMEZEROZERO window it starts at the inner area's corner (Fish 347 Cursor); `ESC c` resets the text area, clears it and turns the cursor on (probe `console/offsets`).
+- Intuition: a gadget's label is drawn in its own `ITextFont`, or in the screen's font, whatever font and style the window's RastPort has (Fish 685 Yat-Z; probe `intuition/gadtextfont`).
+- dos: the "Please insert volume" requester has 3.1's size and layout (Fish 547 VideoMaxe, Fish 849 CDTV-Player; probe `dos/volreq`).
+
 **Version 0.17.6** (2026-12-24) - The two differences left from Fred Fish rounds 27 to 29. The probes' expected output comes from AmigaOS 3.1.
 - Intuition: when a window is drawn, the lines of its border go over the program's gadgets again (Fish 514 GearCalc has its background picture in a gadget as large as the window; probe `intuition/borderorder`).
 - Intuition: `SetWindowTitles()` repaints the title's text and what is left of the previous title, not the whole title bar and its system gadgets (same probe).

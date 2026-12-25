@@ -460,6 +460,29 @@ static void console_destroy_unit(struct LxaConUnit *unit)
     }
 }
 
+/* the last column and row of the window's inner area, in the coordinates of
+ * window->RPort (a GIMMEZEROZERO window has a RastPort of its own for it) */
+static void console_inner_edge(struct Window *window, WORD *right, WORD *bottom)
+{
+    if (window->Flags & WFLG_GIMMEZEROZERO)
+    {
+        *right = window->GZZWidth - 1;
+        *bottom = window->GZZHeight - 1;
+    }
+    else
+    {
+        *right = window->Width - window->BorderRight - 1;
+        *bottom = window->Height - window->BorderBottom - 1;
+    }
+}
+
+/*
+ * The text area (AmigaOS 3.1, probe console/offsets): it starts at the inner
+ * area's corner or at the program's offsets and holds whole characters only;
+ * a page or line length the program sets can make it smaller than what fits
+ * between the offsets and the borders, never larger (Fish 186 SimCPM asks for
+ * 80 columns at offset 0 in a window with borders).
+ */
 static void console_update_window_geometry(struct LxaConUnit *unit)
 {
     struct Window *window;
@@ -506,8 +529,8 @@ static void console_update_window_geometry(struct LxaConUnit *unit)
         unit->cu.cu_YRSize = 8;
     }
 
-    auto_origin_x = window->BorderLeft;
-    auto_origin_y = window->BorderTop;
+    auto_origin_x = (window->Flags & WFLG_GIMMEZEROZERO) ? 0 : window->BorderLeft;
+    auto_origin_y = (window->Flags & WFLG_GIMMEZEROZERO) ? 0 : window->BorderTop;
 
     raster_width = bm ? (WORD)GetBitMapAttr(bm, BMA_WIDTH) : window->Width;
     raster_height = bm ? (WORD)bm->Rows : window->Height;
@@ -527,32 +550,15 @@ static void console_update_window_geometry(struct LxaConUnit *unit)
     unit->cu.cu_XROrigin = origin_x;
     unit->cu.cu_YROrigin = origin_y;
 
-    if (unit->auto_line_length)
     {
-        unit->cu.cu_XRExtant = window->Width - window->BorderRight - 1;
-    }
-    else
-    {
-        LONG explicit_extant = (LONG)origin_x + ((LONG)unit->line_length * unit->cu.cu_XRSize) - 1;
-        if (explicit_extant >= raster_width)
-            explicit_extant = raster_width - 1;
-        unit->cu.cu_XRExtant = (WORD)explicit_extant;
-    }
+        WORD right, bottom;
 
-    if (unit->auto_page_length)
-    {
-        unit->cu.cu_YRExtant = window->Height - window->BorderBottom - 1;
+        console_inner_edge(window, &right, &bottom);
+        width = right - origin_x + 1;
+        /* 3.1 takes the left offset, not the top one, from the height of a
+         * GIMMEZEROZERO window's inner area */
+        height = bottom - ((window->Flags & WFLG_GIMMEZEROZERO) ? origin_x : origin_y) + 1;
     }
-    else
-    {
-        LONG explicit_extant = (LONG)origin_y + ((LONG)unit->page_length * unit->cu.cu_YRSize) - 1;
-        if (explicit_extant >= raster_height)
-            explicit_extant = raster_height - 1;
-        unit->cu.cu_YRExtant = (WORD)explicit_extant;
-    }
-
-    width = unit->cu.cu_XRExtant - unit->cu.cu_XROrigin + 1;
-    height = unit->cu.cu_YRExtant - unit->cu.cu_YROrigin + 1;
 
     if (width < unit->cu.cu_XRSize) {
         width = unit->cu.cu_XRSize;
@@ -561,8 +567,12 @@ static void console_update_window_geometry(struct LxaConUnit *unit)
         height = unit->cu.cu_YRSize;
     }
 
-    cols = unit->auto_line_length ? (UWORD)(width / unit->cu.cu_XRSize) : unit->line_length;
-    rows = unit->auto_page_length ? (UWORD)(height / unit->cu.cu_YRSize) : unit->page_length;
+    cols = (UWORD)(width / unit->cu.cu_XRSize);
+    rows = (UWORD)(height / unit->cu.cu_YRSize);
+    if (!unit->auto_line_length && unit->line_length < cols)
+        cols = unit->line_length;
+    if (!unit->auto_page_length && unit->page_length < rows)
+        rows = unit->page_length;
 
     if (cols == 0)
         cols = 1;
@@ -571,6 +581,8 @@ static void console_update_window_geometry(struct LxaConUnit *unit)
 
     unit->cu.cu_XMax = cols - 1;
     unit->cu.cu_YMax = rows - 1;
+    unit->cu.cu_XRExtant = origin_x + cols * unit->cu.cu_XRSize - 1;
+    unit->cu.cu_YRExtant = origin_y + rows * unit->cu.cu_YRSize - 1;
 
     if (unit->cu.cu_XCP > unit->cu.cu_XMax) {
         unit->cu.cu_XCP = unit->cu.cu_XMax;
@@ -2578,6 +2590,7 @@ static void console_clear_display(struct LxaConUnit *unit)
 {
     struct Window *window;
     struct RastPort *rp;
+    WORD right, bottom;
     
     if (!unit || !unit->cu.cu_Window) return;
     
@@ -2585,10 +2598,18 @@ static void console_clear_display(struct LxaConUnit *unit)
     rp = window->RPort;
     if (!rp) return;
     
+    /* also the strips right of and below the last whole character, up to the
+     * borders, unless the program set that length itself */
+    console_inner_edge(window, &right, &bottom);
+    if (window->Flags & WFLG_GIMMEZEROZERO)     /* as for the number of rows */
+        bottom += unit->cu.cu_YROrigin - unit->cu.cu_XROrigin;
+    if (!unit->auto_line_length || right < unit->cu.cu_XRExtant)
+        right = unit->cu.cu_XRExtant;
+    if (!unit->auto_page_length || bottom < unit->cu.cu_YRExtant)
+        bottom = unit->cu.cu_YRExtant;
     SetAPen(rp, unit->cu.cu_BgPen);
     SetDrMd(rp, JAM2);
-    RectFill(rp, unit->cu.cu_XROrigin, unit->cu.cu_YROrigin, 
-             unit->cu.cu_XRExtant, unit->cu.cu_YRExtant);
+    RectFill(rp, unit->cu.cu_XROrigin, unit->cu.cu_YROrigin, right, bottom);
 
     if (unit->visible_text) {
         console_fill_chars(unit->visible_text,
@@ -2836,8 +2857,12 @@ static void console_process_csi(struct LxaConUnit *unit, char final)
         {
             int mode = (nparams >= 1) ? params[0] : 0;
             switch (mode) {
-                case 0:  /* Clear from cursor to end of screen */
-                    console_clear_to_eos(unit);
+                case 0:  /* Clear from cursor to end of screen; at the
+                          * home position all of it (3.1) */
+                    if (unit->cu.cu_XCP == 0 && unit->cu.cu_YCP == 0)
+                        console_clear_display(unit);
+                    else
+                        console_clear_to_eos(unit);
                     break;
                 case 1:  /* Clear from start of screen to cursor */
                     console_clear_to_bos(unit);
@@ -3493,6 +3518,15 @@ static void console_process_char_inner(struct LxaConUnit *unit, char c)
             unit->cu.cu_FgPen = 1;
             unit->cu.cu_BgPen = 0;
             unit->cu.cu_DrawMode = JAM2;
+            /* automatic text area, cleared, with the cursor on (AmigaOS
+             * 3.1, probe console/offsets) */
+            unit->auto_page_length = TRUE;
+            unit->auto_line_length = TRUE;
+            unit->auto_left_offset = TRUE;
+            unit->auto_top_offset = TRUE;
+            unit->cursor_visible = TRUE;
+            console_update_window_geometry(unit);
+            console_clear_display(unit);
         } else {
             /* Unknown ESC sequence, ignore */
             unit->esc_active = FALSE;

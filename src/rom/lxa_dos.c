@@ -6552,9 +6552,6 @@ LONG _dos_ErrorReport ( register struct DosLibrary * __dos_a6 __asm("a6"),
     struct Process *me;
     struct Window *ref_window = NULL;
     struct IntuitionBase *IntuitionBase;
-    struct IntuiText body_text, extra_text[3];
-    struct IntuiText retry_text;
-    struct IntuiText cancel_text;
     STRPTR body_buf;
     CONST_STRPTR body_format = NULL;
     APTR fmt_args[2];
@@ -6752,63 +6749,20 @@ LONG _dos_ErrorReport ( register struct DosLibrary * __dos_a6 __asm("a6"),
         return DOSTRUE;
     }
 
-    body_text.FrontPen = 1;
-    body_text.BackPen = 0;
-    body_text.DrawMode = JAM1;
-    body_text.LeftEdge = 8;
-    body_text.TopEdge = 4;
-    body_text.ITextFont = NULL;
-    body_text.IText = (UBYTE *)body_buf;
-    body_text.NextText = NULL;
-
-    /* one IntuiText per line, 9 pixels apart (AmigaOS 3.1: "Please
-     * insert volume" / name / "in any drive") */
+    /* an EasyRequest() on 3.1 (probe dos/volreq; Fish 547 VideoMaxe): the
+     * body is an argument, its text may contain '%' */
     {
-        struct IntuiText *prev = &body_text;
-        char *c;
-        int n = 0;
+        struct EasyStruct es;
+        ULONG args[1];
 
-        for (c = (char *)body_buf; *c && n < 3; c++)
-        {
-            if (*c != '\n')
-                continue;
-            *c = 0;
-            extra_text[n] = body_text;
-            extra_text[n].TopEdge = body_text.TopEdge + 9 * (n + 1);
-            extra_text[n].IText = (UBYTE *)(c + 1);
-            extra_text[n].NextText = NULL;
-            prev->NextText = &extra_text[n];
-            prev = &extra_text[n];
-            n++;
-        }
+        es.es_StructSize = sizeof(es);
+        es.es_Flags = 0;
+        es.es_Title = NULL;
+        es.es_TextFormat = (UBYTE *)"%s";
+        es.es_GadgetFormat = (UBYTE *)"Retry|Cancel";
+        args[0] = (ULONG)body_buf;
+        result = EasyRequestArgs(ref_window, &es, NULL, args) ? DOSFALSE : DOSTRUE;
     }
-
-    retry_text.FrontPen = 1;
-    retry_text.BackPen = 0;
-    retry_text.DrawMode = JAM1;
-    retry_text.LeftEdge = 0;
-    retry_text.TopEdge = 0;
-    retry_text.ITextFont = NULL;
-    retry_text.IText = (UBYTE *)"Retry";
-    retry_text.NextText = NULL;
-
-    cancel_text.FrontPen = 1;
-    cancel_text.BackPen = 0;
-    cancel_text.DrawMode = JAM1;
-    cancel_text.LeftEdge = 0;
-    cancel_text.TopEdge = 0;
-    cancel_text.ITextFont = NULL;
-    cancel_text.IText = (UBYTE *)"Cancel";
-    cancel_text.NextText = NULL;
-
-    result = AutoRequest(ref_window,
-                         &body_text,
-                         &retry_text,
-                         &cancel_text,
-                         0,
-                         0,
-                         440,
-                         80) ? DOSFALSE : DOSTRUE;
 
     CloseLibrary((struct Library *)IntuitionBase);
     FreeVec(body_buf);

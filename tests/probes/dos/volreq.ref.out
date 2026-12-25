@@ -1,7 +1,8 @@
 Lock() returned without a requester = FALSE
 requester title = "System Request"
-gadget 1: Retry
-gadget 0: Cancel
+requester 226x74
+gadget 1: Retry at 8,56 64x14
+gadget 0: Cancel at 146,56 72x14
 Lock() returned after Cancel = TRUE
 Lock() succeeded = FALSE
 IoErr() = 218

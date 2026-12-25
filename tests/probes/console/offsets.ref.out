@@ -1,0 +1,93 @@
+-- plain window with size gadget
+form feed: changed 4,11..144,69 | max 16,6 origin 4,11 extant 139,66 pos 0,0
+write X: changed 4,11..11,18 | max 16,6 origin 4,11 extant 139,66 pos 1,0
+home, write X: changed 4,11..11,18 | max 16,6 origin 4,11 extant 139,66 pos 1,0
+row 2 column 3, erase display: changed 4,19..139,66 | max 16,6 origin 4,11 extant 139,66 pos 2,1
+erase line: changed 20,19..139,26 | max 16,6 origin 4,11 extant 139,66 pos 2,1
+left offset 0: changed -1,-1..-1,-1 | max 17,6 origin 0,11 extant 143,66 pos 2,1
+top offset 8: changed -1,-1..-1,-1 | max 17,6 origin 0,8 extant 143,63 pos 2,1
+page length 24: changed -1,-1..-1,-1 | max 17,6 origin 0,8 extant 143,63 pos 2,1
+line length 80: changed -1,-1..-1,-1 | max 17,6 origin 0,8 extant 143,63 pos 2,1
+home, erase display: changed 0,8..143,63 | max 17,6 origin 0,8 extant 143,63 pos 0,0
+form feed: changed 0,8..143,63 | max 17,6 origin 0,8 extant 143,63 pos 0,0
+home, erase line: changed 0,8..143,15 | max 17,6 origin 0,8 extant 143,63 pos 0,0
+write X: changed 0,8..7,15 | max 17,6 origin 0,8 extant 143,63 pos 1,0
+page length 3, line length 10, home, erase display: changed 0,8..79,31 | max 9,2 origin 0,8 extant 79,31 pos 0,0
+form feed: changed 0,8..79,31 | max 9,2 origin 0,8 extant 79,31 pos 0,0
+row 9 column 99, write X: changed 0,16..79,31 | max 9,2 origin 0,8 extant 79,31 pos 0,2
+offsets 20,30, home, erase display: changed 20,30..99,53 | max 9,2 origin 20,30 extant 99,53 pos 0,0
+all automatic, form feed: changed 4,11..144,69 | max 16,6 origin 4,11 extant 139,66 pos 0,0
+reset: changed 4,11..144,69 | max 16,6 origin 4,11 extant 139,66 pos 0,0
+home, erase display: changed 4,11..144,69 | max 16,6 origin 4,11 extant 139,66 pos 0,0
+left offset 4 only, form feed: changed 4,11..144,69 | max 16,6 origin 4,11 extant 139,66 pos 0,0
+left offset 20 only, form feed: changed 20,11..144,69 | max 14,6 origin 20,11 extant 139,66 pos 0,0
+left offset automatic, top offset 3, form feed: changed 4,3..144,69 | max 16,7 origin 4,3 extant 139,66 pos 0,0
+top offset 16, form feed: changed 4,16..144,69 | max 16,5 origin 4,16 extant 139,63 pos 0,0
+top offset 24, form feed: changed 4,24..144,69 | max 16,4 origin 4,24 extant 139,63 pos 0,0
+top offset 40, form feed: changed 4,40..144,69 | max 16,2 origin 4,40 extant 139,63 pos 0,0
+top offset automatic, page length 3, form feed: changed 4,11..144,34 | max 16,2 origin 4,11 extant 139,34 pos 0,0
+page length automatic, line length 10, form feed: changed 4,11..83,69 | max 9,6 origin 4,11 extant 83,66 pos 0,0
+line length 99, form feed: changed 4,11..139,69 | max 16,6 origin 4,11 extant 139,66 pos 0,0
+line length automatic, form feed: changed 4,11..144,69 | max 16,6 origin 4,11 extant 139,66 pos 0,0
+-- GIMMEZEROZERO window
+form feed: changed 4,11..144,69 | max 16,6 origin 0,0 extant 135,55 pos 0,0
+write X: changed 4,11..11,18 | max 16,6 origin 0,0 extant 135,55 pos 1,0
+home, write X: changed 4,11..11,18 | max 16,6 origin 0,0 extant 135,55 pos 1,0
+row 2 column 3, erase display: changed 4,19..139,66 | max 16,6 origin 0,0 extant 135,55 pos 2,1
+erase line: changed 20,19..139,26 | max 16,6 origin 0,0 extant 135,55 pos 2,1
+left offset 0: changed -1,-1..-1,-1 | max 16,6 origin 0,0 extant 135,55 pos 2,1
+top offset 8: changed -1,-1..-1,-1 | max 16,6 origin 0,8 extant 135,63 pos 2,1
+page length 24: changed -1,-1..-1,-1 | max 16,6 origin 0,8 extant 135,63 pos 2,1
+line length 80: changed -1,-1..-1,-1 | max 16,6 origin 0,8 extant 135,63 pos 2,1
+home, erase display: changed 4,19..139,69 | max 16,6 origin 0,8 extant 135,63 pos 0,0
+form feed: changed 4,19..139,69 | max 16,6 origin 0,8 extant 135,63 pos 0,0
+home, erase line: changed 4,19..139,26 | max 16,6 origin 0,8 extant 135,63 pos 0,0
+write X: changed 4,19..11,26 | max 16,6 origin 0,8 extant 135,63 pos 1,0
+page length 3, line length 10, home, erase display: changed 4,19..83,42 | max 9,2 origin 0,8 extant 79,31 pos 0,0
+form feed: changed 4,19..83,42 | max 9,2 origin 0,8 extant 79,31 pos 0,0
+row 9 column 99, write X: changed 4,27..83,42 | max 9,2 origin 0,8 extant 79,31 pos 0,2
+offsets 20,30, home, erase display: changed 24,41..103,64 | max 9,2 origin 20,30 extant 99,53 pos 0,0
+all automatic, form feed: changed 4,11..144,69 | max 16,6 origin 0,0 extant 135,55 pos 0,0
+reset: changed 4,11..144,69 | max 16,6 origin 0,0 extant 135,55 pos 0,0
+home, erase display: changed 4,11..144,69 | max 16,6 origin 0,0 extant 135,55 pos 0,0
+left offset 4 only, form feed: changed 8,11..144,65 | max 16,5 origin 4,0 extant 139,47 pos 0,0
+left offset 20 only, form feed: changed 24,11..144,49 | max 14,3 origin 20,0 extant 139,31 pos 0,0
+left offset automatic, top offset 3, form feed: changed 4,14..144,69 | max 16,6 origin 0,3 extant 135,58 pos 0,0
+top offset 16, form feed: changed 4,27..144,69 | max 16,6 origin 0,16 extant 135,71 pos 0,0
+top offset 24, form feed: changed 4,35..144,69 | max 16,6 origin 0,24 extant 135,79 pos 0,0
+top offset 40, form feed: changed 4,51..144,69 | max 16,6 origin 0,40 extant 135,95 pos 0,0
+top offset automatic, page length 3, form feed: changed 4,11..144,34 | max 16,2 origin 0,0 extant 135,23 pos 0,0
+page length automatic, line length 10, form feed: changed 4,11..83,69 | max 9,6 origin 0,0 extant 79,55 pos 0,0
+line length 99, form feed: changed 4,11..139,69 | max 16,6 origin 0,0 extant 135,55 pos 0,0
+line length automatic, form feed: changed 4,11..144,69 | max 16,6 origin 0,0 extant 135,55 pos 0,0
+-- borderless
+form feed: changed 0,0..162,71 | max 19,8 origin 0,0 extant 159,71 pos 0,0
+write X: changed 0,0..7,7 | max 19,8 origin 0,0 extant 159,71 pos 1,0
+home, write X: changed 0,0..7,7 | max 19,8 origin 0,0 extant 159,71 pos 1,0
+row 2 column 3, erase display: changed 0,8..159,71 | max 19,8 origin 0,0 extant 159,71 pos 2,1
+erase line: changed 16,8..159,15 | max 19,8 origin 0,0 extant 159,71 pos 2,1
+left offset 0: changed -1,-1..-1,-1 | max 19,8 origin 0,0 extant 159,71 pos 2,1
+top offset 8: changed -1,-1..-1,-1 | max 19,7 origin 0,8 extant 159,71 pos 2,1
+page length 24: changed -1,-1..-1,-1 | max 19,7 origin 0,8 extant 159,71 pos 2,1
+line length 80: changed -1,-1..-1,-1 | max 19,7 origin 0,8 extant 159,71 pos 2,1
+home, erase display: changed 0,8..159,71 | max 19,7 origin 0,8 extant 159,71 pos 0,0
+form feed: changed 0,8..159,71 | max 19,7 origin 0,8 extant 159,71 pos 0,0
+home, erase line: changed 0,8..159,15 | max 19,7 origin 0,8 extant 159,71 pos 0,0
+write X: changed 0,8..7,15 | max 19,7 origin 0,8 extant 159,71 pos 1,0
+page length 3, line length 10, home, erase display: changed 0,8..79,31 | max 9,2 origin 0,8 extant 79,31 pos 0,0
+form feed: changed 0,8..79,31 | max 9,2 origin 0,8 extant 79,31 pos 0,0
+row 9 column 99, write X: changed 0,16..79,31 | max 9,2 origin 0,8 extant 79,31 pos 0,2
+offsets 20,30, home, erase display: changed 20,30..99,53 | max 9,2 origin 20,30 extant 99,53 pos 0,0
+all automatic, form feed: changed 0,0..162,71 | max 19,8 origin 0,0 extant 159,71 pos 0,0
+reset: changed 0,0..162,71 | max 19,8 origin 0,0 extant 159,71 pos 0,0
+home, erase display: changed 0,0..162,71 | max 19,8 origin 0,0 extant 159,71 pos 0,0
+left offset 4 only, form feed: changed 4,0..162,71 | max 18,8 origin 4,0 extant 155,71 pos 0,0
+left offset 20 only, form feed: changed 20,0..162,71 | max 16,8 origin 20,0 extant 155,71 pos 0,0
+left offset automatic, top offset 3, form feed: changed 0,3..162,71 | max 19,7 origin 0,3 extant 159,66 pos 0,0
+top offset 16, form feed: changed 0,16..162,71 | max 19,6 origin 0,16 extant 159,71 pos 0,0
+top offset 24, form feed: changed 0,24..162,71 | max 19,5 origin 0,24 extant 159,71 pos 0,0
+top offset 40, form feed: changed 0,40..162,71 | max 19,3 origin 0,40 extant 159,71 pos 0,0
+top offset automatic, page length 3, form feed: changed 0,0..162,23 | max 19,2 origin 0,0 extant 159,23 pos 0,0
+page length automatic, line length 10, form feed: changed 0,0..79,71 | max 9,8 origin 0,0 extant 79,71 pos 0,0
+line length 99, form feed: changed 0,0..159,71 | max 19,8 origin 0,0 extant 159,71 pos 0,0
+line length automatic, form feed: changed 0,0..162,71 | max 19,8 origin 0,0 extant 159,71 pos 0,0

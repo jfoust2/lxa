@@ -98,6 +98,8 @@ int main(void)
         struct IntuiMessage *im = AllocMem(sizeof(*im), MEMF_PUBLIC | MEMF_CLEAR);
 
         P_STR("requester title", w->Title ? (const char *)w->Title : "(none)");
+        /* its size (Fish 547 VideoMaxe, Fish 849 CDTV-Player) */
+        probe_s("requester "); probe_dec(w->Width); probe_ch('x'); probe_dec(w->Height); probe_ch('\n');
         for (g = w->FirstGadget; g; g = g->NextGadget) {
             /* the answer gadgets (3.1 also has an image gadget for the body) */
             if ((g->GadgetType & GTYP_SYSGADGET) || !(g->Activation & GACT_RELVERIFY))
@@ -106,6 +108,8 @@ int main(void)
             probe_dec(g->GadgetID);
             probe_s(": ");
             probe_s(g->GadgetText && g->GadgetText->IText ? (const char *)g->GadgetText->IText : "(no text)");
+            probe_s(" at "); probe_dec(g->LeftEdge); probe_ch(','); probe_dec(g->TopEdge);
+            probe_ch(' '); probe_dec(g->Width); probe_ch('x'); probe_dec(g->Height);
             probe_ch('\n');
             if (g->GadgetID == 0)
                 cancel = g;
