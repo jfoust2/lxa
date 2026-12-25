@@ -1,0 +1,24 @@
+-- normal
+  20,30 60x20: 20,30 60x20 text at 162,0 edges 20,30
+  0,0 60x20: 0,0 60x20 text at 60,0 edges 0,0
+  -10,-5 60x20: -10,-5 60x20 text at 60,5 edges -10,-5
+  160,85 60x20: 160,85 22x13 text at 22,0 edges 160,85
+  300,150 60x20:  edges 300,150
+  0,0 300x200: 0,0 182x98 text at 182,0 edges 0,0
+  10,10 180x90: 10,10 172x88 text at 172,1 edges 10,10
+-- GIMMEZEROZERO
+  20,30 60x20: 24,41 60x20 text at 158,0 edges 20,30
+  0,0 60x20: 4,11 60x20 text at 178,0 edges 0,0
+  -10,-5 60x20: -6,6 60x20 text at 160,0 edges -10,-5
+  160,85 60x20: 164,96 18x2 text at 18,0 edges 160,85
+  300,150 60x20:  edges 300,150
+  0,0 300x200: 4,11 178x87 text at 178,0 edges 0,0
+  10,10 180x90: 14,21 168x77 text at 168,0 edges 10,10
+-- borderless
+  20,30 60x20: 20,30 60x20 text at 6,6 edges 20,30
+  0,0 60x20: 0,0 60x20 text at 6,6 edges 0,0
+  -10,-5 60x20: -10,-5 60x20 text at 6,6 edges -10,-5
+  160,85 60x20: 160,85 40x15 text at 6,6 edges 160,85
+  300,150 60x20:  edges 300,150
+  0,0 300x200: 0,0 200x100 text at 6,6 edges 0,0
+  10,10 180x90: 10,10 180x90 text at 6,6 edges 10,10

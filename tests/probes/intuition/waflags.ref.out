@@ -1,0 +1,86 @@
+-- SizeGadget
+TRUE, then Flags: 0x08020201
+Flags, then TRUE: 0x08020201
+FALSE, then Flags with it: 0x08020200
+Flags with it, then FALSE: 0x08020200
+-- DragBar
+TRUE, then Flags: 0x08020202
+Flags, then TRUE: 0x08020202
+FALSE, then Flags with it: 0x08020200
+Flags with it, then FALSE: 0x08020200
+-- DepthGadget
+TRUE, then Flags: 0x08020204
+Flags, then TRUE: 0x08020204
+FALSE, then Flags with it: 0x08020200
+Flags with it, then FALSE: 0x08020200
+-- CloseGadget
+TRUE, then Flags: 0x08020208
+Flags, then TRUE: 0x08020208
+FALSE, then Flags with it: 0x08020200
+Flags with it, then FALSE: 0x08020200
+-- Backdrop
+TRUE, then Flags: 0x08020300
+Flags, then TRUE: 0x08020300
+FALSE, then Flags with it: 0x08020200
+Flags with it, then FALSE: 0x08020200
+-- ReportMouse
+TRUE, then Flags: 0x08020200
+Flags, then TRUE: 0x08020200
+FALSE, then Flags with it: 0x08020000
+Flags with it, then FALSE: 0x08020000
+-- NoCareRefresh
+TRUE, then Flags: 0x08020200
+Flags, then TRUE: 0x08020200
+FALSE, then Flags with it: 0x08000200
+Flags with it, then FALSE: 0x08000200
+-- Borderless
+TRUE, then Flags: 0x08020a00
+Flags, then TRUE: 0x08020a00
+FALSE, then Flags with it: 0x08020200
+Flags with it, then FALSE: 0x08020200
+-- Activate
+TRUE, then Flags: 0x08021200
+Flags, then TRUE: 0x08021200
+FALSE, then Flags with it: 0x08020200
+Flags with it, then FALSE: 0x08020200
+-- RMBTrap
+TRUE, then Flags: 0x08030200
+Flags, then TRUE: 0x08030200
+FALSE, then Flags with it: 0x08020200
+Flags with it, then FALSE: 0x08020200
+-- SimpleRefresh
+TRUE, then Flags: 0x08020240
+Flags, then TRUE: 0x08020240
+FALSE, then Flags with it: 0x08020200
+Flags with it, then FALSE: 0x08020200
+-- SmartRefresh
+TRUE, then Flags: 0x08020200
+Flags, then TRUE: 0x08020200
+FALSE, then Flags with it: 0x08020200
+Flags with it, then FALSE: 0x08020200
+-- SizeBRight
+TRUE, then Flags: 0x08020210
+Flags, then TRUE: 0x08020210
+FALSE, then Flags with it: 0x08020200
+Flags with it, then FALSE: 0x08020200
+-- SizeBBottom
+TRUE, then Flags: 0x08020220
+Flags, then TRUE: 0x08020220
+FALSE, then Flags with it: 0x08020200
+Flags with it, then FALSE: 0x08020200
+-- GimmeZeroZero
+TRUE, then Flags: 0x08020600
+Flags, then TRUE: 0x08020600
+FALSE, then Flags with it: 0x08020200
+Flags with it, then FALSE: 0x08020200
+-- NewLookMenus
+TRUE, then Flags: 0x08220200
+Flags, then TRUE: 0x08220200
+FALSE, then Flags with it: 0x08020200
+Flags with it, then FALSE: 0x08020200
+-- NewWindow with drag bar and size gadget
+no tags: 0x08000003
+Flags close: 0x0800000b
+DragBar FALSE: 0x08000001
+DepthGadget TRUE, Flags close: 0x0800000f
+Flags twice: 0x0800000b

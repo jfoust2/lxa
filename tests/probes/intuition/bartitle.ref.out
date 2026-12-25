@@ -1,0 +1,32 @@
+-- title shown
+open: 139 3381 0 0 0xa8451f85
+ShowTitle(FALSE): 139 3381 0 0 0xa8451f85
+active window with a title: 209 3311 0 0 0x311ed18f
+SetWindowTitles: 236 3284 0 0 0x1e583efc
+second active window: 254 3266 0 0 0x173c76a2
+ActivateWindow first: 236 3284 0 0 0x1e583efc
+ActivateWindow second: 254 3266 0 0 0x173c76a2
+closed the inactive one: 254 3266 0 0 0x173c76a2
+window over the bar: 1094 2426 0 0 0x1aff204e
+closed it: 254 3266 0 0 0x173c76a2
+backdrop window over a part of the bar: 1366 2154 0 0 0xac989d9e
+SetWindowTitles: 1413 2107 0 0 0xb8291cd7
+closed the backdrop window: 365 3155 0 0 0xfebd2e7b
+ShowTitle(TRUE): 365 3155 0 0 0xfebd2e7b
+closed all: 139 3381 0 0 0xa8451f85
+-- opened with SA_ShowTitle FALSE
+open: 139 3381 0 0 0xa8451f85
+ShowTitle(FALSE): 139 3381 0 0 0xa8451f85
+active window with a title: 209 3311 0 0 0x311ed18f
+SetWindowTitles: 236 3284 0 0 0x1e583efc
+second active window: 254 3266 0 0 0x173c76a2
+ActivateWindow first: 236 3284 0 0 0x1e583efc
+ActivateWindow second: 254 3266 0 0 0x173c76a2
+closed the inactive one: 254 3266 0 0 0x173c76a2
+window over the bar: 1094 2426 0 0 0x1aff204e
+closed it: 254 3266 0 0 0x173c76a2
+backdrop window over a part of the bar: 1366 2154 0 0 0xac989d9e
+SetWindowTitles: 1413 2107 0 0 0xb8291cd7
+closed the backdrop window: 365 3155 0 0 0xfebd2e7b
+ShowTitle(TRUE): 365 3155 0 0 0xfebd2e7b
+closed all: 139 3381 0 0 0xa8451f85

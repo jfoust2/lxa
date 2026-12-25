@@ -39,6 +39,8 @@ static void dump(struct Window *w)
     }
 }
 
+static UWORD g_border = GACT_RIGHTBORDER;
+
 static void one(struct Screen *s, struct Window *other, UWORD pflags, UWORD vbody)
 {
     static struct Image knob;
@@ -52,7 +54,7 @@ static void one(struct Screen *s, struct Window *other, UWORD pflags, UWORD vbod
     pi.Flags = pflags; pi.HorizPot = 0; pi.VertPot = 0; pi.HorizBody = 0xffff; pi.VertBody = vbody;
     g.LeftEdge = -13; g.TopEdge = 12; g.Width = 10; g.Height = -23;
     g.Flags = GFLG_RELRIGHT | GFLG_RELHEIGHT | GFLG_GADGIMAGE;
-    g.Activation = GACT_RELVERIFY | GACT_IMMEDIATE | GACT_FOLLOWMOUSE | GACT_RIGHTBORDER;
+    g.Activation = GACT_RELVERIFY | GACT_IMMEDIATE | GACT_FOLLOWMOUSE | g_border;
     g.GadgetType = GTYP_PROPGADGET;
     g.GadgetRender = (APTR)&knob; g.SpecialInfo = (APTR)&pi;
 
@@ -109,6 +111,13 @@ static void screen(const char *label, struct Screen *s)
         one(s, other, AUTOKNOB | FREEVERT | PROPNEWLOOK, 0x4000);
         one(s, other, AUTOKNOB | FREEVERT | PROPBORDERLESS, 0x4000);
         one(s, other, AUTOKNOB | FREEVERT | PROPNEWLOOK | PROPBORDERLESS, 0x4000);
+        /* in the border without saying so (Fish 843 BrowserII); the size
+         * gadget makes the right border wide enough */
+        g_border = 0;
+        probe_s("  no border flag\n");
+        one(s, other, AUTOKNOB | FREEVERT | PROPNEWLOOK, 0xffff);
+        one(s, other, AUTOKNOB | FREEVERT, 0x4000);
+        g_border = GACT_RIGHTBORDER;
         CloseWindow(other);
     }
     CloseScreen(s);

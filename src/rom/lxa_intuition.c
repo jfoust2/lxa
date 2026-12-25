@@ -190,7 +190,7 @@ struct LXAWindowState {
     BOOL zip_valid;
     struct MsgPort *console_port;       /* attached console.device unit's input port */
     struct MsgPort *console_reply_port; /* Intuition-owned reply port for it */
-    struct Window *prev_active;   /* active when this window opened active: active again when it closes */
+    struct Window *prev_active;   /* the next window in the chain: active when this one closes */
 };
 
 /* the input events Intuition passes on to an attached console.device unit */
@@ -1564,8 +1564,9 @@ static void _prop_layout(const struct PropInfo *pi, WORD width, WORD height, str
         pl->rh = 0;
     pl->kw = _prop_knob_size(pl->rw, pi->HorizBody, (pi->Flags & FREEHORIZ) != 0, KNOBHMIN);
     pl->kh = _prop_knob_size(pl->rh, pi->VertBody, (pi->Flags & FREEVERT) != 0, KNOBVMIN);
-    pl->kx = (WORD)(((ULONG)(pl->rw - pl->kw) * (ULONG)pi->HorizPot) / MAXPOT);
-    pl->ky = (WORD)(((ULONG)(pl->rh - pl->kh) * (ULONG)pi->VertPot) / MAXPOT);
+    /* (Pot + 1) / 65536 of the way (probe gadtools/sliderknob) */
+    pl->kx = (WORD)(((ULONG)(pl->rw - pl->kw) * ((ULONG)pi->HorizPot + 1)) >> 16);
+    pl->ky = (WORD)(((ULONG)(pl->rh - pl->kh) * ((ULONG)pi->VertPot + 1)) >> 16);
 }
 
 /*
@@ -1681,8 +1682,7 @@ static void _intuition_show_window_screen_title(struct Window *window)
     if (screen->Title == title)
         return;
     screen->Title = title;
-    if (screen->Flags & SHOWTITLE)
-        _render_screen_title_bar(screen);
+    _render_screen_title_bar(screen);
 }
 static UWORD _find_menu_commkey(struct Menu *strip, char key);
 static void _menu_check_item(struct MenuItem *chain, struct MenuItem *item, BOOL mark_toggled);
@@ -5748,10 +5748,9 @@ VOID _intuition_CloseWindow ( register struct IntuitionBase * IntuitionBase __as
 
     state = _intuition_find_window_state((struct LXAIntuitionBase *)IntuitionBase, window);
 
-    /* AmigaOS 3.1 (tests/probes/intuition/activation): closing the active
-     * window activates the window that was active when it opened (with
-     * WFLG_ACTIVATE), if that one is still open.  Forget this window as
-     * the predecessor of others. */
+    /* AmigaOS 3.1 (probes intuition/activation, intuition/closeactive):
+     * closing the active window activates the next one in the chain of
+     * windows; closing any window takes it out of that chain. */
     {
         struct Node *node;
         struct LXAIntuitionBase *lb = (struct LXAIntuitionBase *)IntuitionBase;
@@ -5760,7 +5759,20 @@ VOID _intuition_CloseWindow ( register struct IntuitionBase * IntuitionBase __as
             reactivate = state->prev_active;
         for (node = lb->WindowStateList.lh_Head; node && node->ln_Succ; node = node->ln_Succ)
             if (((struct LXAWindowState *)node)->prev_active == window)
-                ((struct LXAWindowState *)node)->prev_active = NULL;
+                ((struct LXAWindowState *)node)->prev_active = state ? state->prev_active : NULL;
+        /* without one, the window of the screen that was opened last,
+         * wherever it stands (probe intuition/closeactive) */
+        if (state && IntuitionBase->ActiveWindow == window && !reactivate)
+        {
+            /* the state list is in the order of opening */
+            for (node = lb->WindowStateList.lh_Head; node && node->ln_Succ; node = node->ln_Succ)
+            {
+                struct Window *w = ((struct LXAWindowState *)node)->window;
+
+                if (w && w != window && w->WScreen == window->WScreen)
+                    reactivate = w;
+            }
+        }
     }
 
     /* Close the tracked host window if one exists. */
@@ -5818,8 +5830,7 @@ VOID _intuition_CloseWindow ( register struct IntuitionBase * IntuitionBase __as
         bar_layer->Flags &= ~LAYERREFRESH;
         if (bar_layer->DamageList)
             ClearRegion(bar_layer->DamageList);
-        if (window->WScreen->Flags & SHOWTITLE)
-            bar_screen = window->WScreen;
+        bar_screen = window->WScreen;
     }
     else if (bar_old_damage)
         bar_layer->Flags |= LAYERREFRESH;
@@ -5866,8 +5877,7 @@ VOID _intuition_CloseWindow ( register struct IntuitionBase * IntuitionBase __as
         if (scr && scr->Title != scr->DefaultTitle)
         {
             scr->Title = scr->DefaultTitle;
-            if (scr->Flags & SHOWTITLE)
-                bar_screen = scr;
+            bar_screen = scr;
         }
     }
 
@@ -6193,9 +6203,12 @@ VOID _intuition_EndRequest ( register struct IntuitionBase * IntuitionBase __asm
          * refresh) or a refresh message (simple refresh) restores it */
         DeleteLayer(0, requester->ReqLayer);
         requester->ReqLayer = NULL;
-        _rerender_requester_stack(window);
+        /* gadgets the program has not drawn stay undrawn (probe
+         * intuition/reqaddg) */
+        if (window->Flags & WFLG_SIMPLE_REFRESH)
+            _rerender_requester_stack(window);
     }
-    else if (window->RPort)
+    else if (window->RPort && requester->ReqLayer)
     {
         _calculate_requester_box(window, requester, &left, &top, &width, &height);
         UBYTE save_fg = window->RPort->FgPen;
@@ -6880,20 +6893,14 @@ static void _calculate_requester_box(struct Window *window, struct Requester *re
         calc_top = ((LONG)window->Height - calc_height) / 2 + req->RelTop;
     }
 
-    if (calc_left < 0)
-        calc_left = 0;
-    if (calc_top < 0)
-        calc_top = 0;
-
-    if (calc_width > window->Width)
-        calc_left = 0;
-    else if (calc_left + calc_width > window->Width)
-        calc_left = window->Width - calc_width;
-
-    if (calc_height > window->Height)
-        calc_top = 0;
-    else if (calc_top + calc_height > window->Height)
-        calc_top = window->Height - calc_height;
+    /* AmigaOS 3.1 does not move a requester into the window; in a
+     * GIMMEZEROZERO window it is placed in the inner area (probe
+     * intuition/reqgzz; Fish 461 DiskPrint) */
+    if (window->Flags & WFLG_GIMMEZEROZERO)
+    {
+        calc_left += window->BorderLeft;
+        calc_top += window->BorderTop;
+    }
 
     if (left)
         *left = calc_left;
@@ -7872,8 +7879,7 @@ static void _uncover_end(struct Screen *screen, struct Window **wins, ULONG old,
         bar->Flags &= ~LAYERREFRESH;
         if (bar->DamageList)
             ClearRegion(bar->DamageList);
-        if (screen->Flags & SHOWTITLE)
-            _render_screen_title_bar(screen);
+        _render_screen_title_bar(screen);
     }
 
     for (i = 0; i < UNCOVER_MAX && wins[i]; i++)
@@ -10312,7 +10318,9 @@ VOID _intuition_ModifyProp ( register struct IntuitionBase * IntuitionBase __asm
         return;
 
     /* Update the PropInfo fields */
-    pi->Flags = flags;
+    /* PROPNEWLOOK stays as the program set it up (probe intuition/propflags;
+     * Fish 804 TrueED) */
+    pi->Flags = (pi->Flags & PROPNEWLOOK) | (flags & ~PROPNEWLOOK);
     pi->HorizPot = horizPot;
     pi->VertPot = vertPot;
     pi->HorizBody = horizBody;
@@ -11148,8 +11156,7 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
     if (!g_screen_from_tags)
         _intuition_setup_palextra(screen);
 
-    if (screen->Flags & SHOWTITLE)
-        _render_screen_title_bar(screen);
+    _render_screen_title_bar(screen);
 
     DPRINTF(LOG_DEBUG, "[ROM] OpenScreen: IntuitionBase=0x%08lx, FirstScreen set to 0x%08lx\n",
             (ULONG)IntuitionBase, (ULONG)screen);
@@ -12180,9 +12187,10 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
          * opened on a public screen through the public screen mechanism
          * (WBENCHSCREEN/PUBLICSCREEN type, WA_PubScreen[Name]) is a
          * visitor; a CUSTOMSCREEN window on the opener's own screen is not */
-        if (pub && ((struct LXAPubScreenNode *)pub)->is_public &&
-            (!newWindow->Screen ||
-             (newWindow->Type & SCREENTYPE) != CUSTOMSCREEN))
+        if ((newWindow->Screen && (newWindow->Type & SCREENTYPE) == PUBLICSCREEN) ||
+            (pub && ((struct LXAPubScreenNode *)pub)->is_public &&
+             (!newWindow->Screen ||
+              (newWindow->Type & SCREENTYPE) != CUSTOMSCREEN)))
             window->Flags |= WFLG_VISITOR;
     }
     {
@@ -12357,7 +12365,18 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
         state->host_window_handle = window_handle;
         state->open_left = window->LeftEdge;
         state->open_top = window->TopEdge;
-        state->prev_active = (newWindow->Flags & WFLG_ACTIVATE) ? IntuitionBase->ActiveWindow : NULL;
+        /* a new window, active or not, goes into the chain right before the
+         * active one (AmigaOS 3.1, probe intuition/closeactive) */
+        if (IntuitionBase->ActiveWindow && IntuitionBase->ActiveWindow != window)
+        {
+            struct Node *node;
+
+            for (node = ((struct LXAIntuitionBase *)IntuitionBase)->WindowStateList.lh_Head;
+                 node && node->ln_Succ; node = node->ln_Succ)
+                if (((struct LXAWindowState *)node)->prev_active == IntuitionBase->ActiveWindow)
+                    ((struct LXAWindowState *)node)->prev_active = window;
+            state->prev_active = IntuitionBase->ActiveWindow;
+        }
         host_window_handle = window_handle;
 
         if (window_handle)
@@ -12707,23 +12726,7 @@ UWORD _intuition_RemoveGadget ( register struct IntuitionBase * IntuitionBase __
     if (!window || !gadget)
         return 0xFFFF;
     
-    /* Find the gadget's position first */
-    struct Gadget *curr = window->FirstGadget;
-    UWORD pos = 0;
-    
-    while (curr && curr != gadget)
-    {
-        pos++;
-        curr = curr->NextGadget;
-    }
-    
-    if (!curr)
-        return 0xFFFF;  /* Gadget not found */
-    
-    /* Remove it using RemoveGList */
-    _intuition_RemoveGList(IntuitionBase, window, gadget, 1);
-    
-    return pos;
+    return _intuition_RemoveGList(IntuitionBase, window, gadget, 1);
 }
 
 VOID _intuition_ReportMouse ( register struct IntuitionBase * IntuitionBase __asm("a6"),
@@ -12756,7 +12759,7 @@ static void _render_requester(struct Window *window, struct Requester *req)
     struct RastPort *rp;
     LONG left, top, width, height;
     
-    if (!window || !req || !window->RPort) return;
+    if (!window || !req || !window->RPort || !req->ReqLayer) return;
     
     rp = window->RPort;
     
@@ -12830,17 +12833,27 @@ LONG _intuition_Request ( register struct IntuitionBase * IntuitionBase __asm("a
     
     requester->Flags |= REQACTIVE;
     requester->RWindow = window;
+    {
+        struct Gadget *g;
+
+        for (g = requester->ReqGadget; g; g = g->NextGadget)
+            g->GadgetType |= GTYP_REQGADGET;
+    }
     /* AmigaOS 3.1: a requester is a layer of its own in front of the
      * window, inside the window's bounds */
+    BOOL outside = FALSE;       /* nothing of it lies in the window: no layer */
+
     requester->ReqLayer = NULL;
     if (window->WScreen && LayersBase)
     {
         LONG l, t, w, h;
         _calculate_requester_box(window, requester, &l, &t, &w, &h);
-        if (w > window->Width - l)
-            w = window->Width - l;
-        if (h > window->Height - t)
-            h = window->Height - t;
+        /* cut at the right and bottom borders */
+        if (w > window->Width - window->BorderRight - l)
+            w = window->Width - window->BorderRight - l;
+        if (h > window->Height - window->BorderBottom - t)
+            h = window->Height - window->BorderBottom - t;
+        outside = w <= 0 || h <= 0;
         if (w > 0 && h > 0)
             requester->ReqLayer = CreateUpfrontLayer(&window->WScreen->LayerInfo,
                                                      &window->WScreen->BitMap,
@@ -12851,7 +12864,7 @@ LONG _intuition_Request ( register struct IntuitionBase * IntuitionBase __asm("a
         if (requester->ReqLayer && window->RPort && window->RPort->Font)
             SetFont(requester->ReqLayer->rp, window->RPort->Font);
     }
-    if (!requester->ReqLayer)
+    if (!requester->ReqLayer && !outside)
         requester->ReqLayer = window->WLayer;
     window->ReqCount++;
     window->Flags |= WFLG_INREQUEST;
@@ -13129,8 +13142,9 @@ VOID _intuition_SetWindowTitles ( register struct IntuitionBase * IntuitionBase 
         if (window->WScreen && IntuitionBase->ActiveWindow == window) {
             window->WScreen->Title = screenTitle ? (UBYTE *)screenTitle
                                                  : window->WScreen->DefaultTitle;
-            if (window->WScreen->Flags & SHOWTITLE)
-                _render_screen_title_bar(window->WScreen);
+            /* also after ShowTitle(FALSE): the bar shows where no backdrop
+             * window covers it (Fish 517 Hex, probe intuition/bartitle) */
+            _render_screen_title_bar(window->WScreen);
         }
     }
 }
@@ -14229,6 +14243,9 @@ static void _render_gadget(struct Window *window, struct Requester *req, struct 
 
     if (!window || !gad || !window->RPort)
         return;
+    /* only a gadget of the requester kind is placed in the requester */
+    if (!(gad->GadgetType & GTYP_REQGADGET))
+        req = NULL;
     if (!req)
         req = _gadget_requester(window, gad);
     saved = *window->RPort;
@@ -14261,6 +14278,11 @@ static void _render_gadget(struct Window *window, struct Requester *req, struct 
         !_gadtools_IsGadTools(gad))
         _complement_gadget_area(window, req, gad);
 }
+
+/* NewModifyProp() of one gadget: only the knob moves (probe
+ * intuition/newmodprop); its box before the change, relative to the range */
+static BOOL g_prop_delta;
+static WORD g_prop_old_x, g_prop_old_y, g_prop_old_w, g_prop_old_h;
 
 static void _render_gadget_impl(struct Window *window, struct Requester *req, struct Gadget *gad)
 {
@@ -14596,7 +14618,7 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
      * Per RKRM: IntuiText.TopEdge is the top edge of the character cell,
      * not the baseline.  Text() renders at the baseline, so we must add
      * tf_Baseline to convert from cell-top to baseline coordinates. */
-    if (gad->GadgetText)
+    if (gad->GadgetText && !g_prop_delta)
     {
         /* each text in its ITextFont, else in the screen's font: the font and
          * the style of the window's RastPort do not matter (AmigaOS 3.1, probe
@@ -14649,7 +14671,8 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
          * background in an inactive one; on an old-look screen that is
          * BlockPen/DetailPen and the frame is drawn in the other of the two */
         BOOL in_border = !req && window && (gad->Activation &
-            (GACT_RIGHTBORDER | GACT_LEFTBORDER | GACT_TOPBORDER | GACT_BOTTOMBORDER)) != 0;
+            (GACT_RIGHTBORDER | GACT_LEFTBORDER | GACT_TOPBORDER | GACT_BOTTOMBORDER |
+             GACT_BORDERSNIFF)) != 0;   /* found to lie in a border (Fish 843 BrowserII) */
         BOOL nl_border = newlook && in_border;
         BOOL oldscreen = (_screen_sysi_size(window->WScreen) & LXA_SYSI_OLDLOOK) != 0;
         BOOL active = (window->Flags & WFLG_WINDOWACTIVE) != 0;
@@ -14675,8 +14698,44 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
         pi->LeftBorder = (UWORD)pl.lb;
         pi->TopBorder = (UWORD)pl.tb;
 
+        /* the parts of the container to fill */
+        struct { WORD x0, y0, x1, y1; } fill[4];
+        WORD nfill = 1, fi;
+
         SetDrMd(rp, JAM2);
-        if (!borderless)
+        if (g_prop_delta)
+        {
+            WORD bx = (WORD)(left + pl.lb), by = (WORD)(top + pl.tb);
+            WORD ox0 = bx + g_prop_old_x, oy0 = by + g_prop_old_y;
+            WORD ox1 = ox0 + g_prop_old_w - 1, oy1 = oy0 + g_prop_old_h - 1;
+            WORD nx0, ny0, nx1, ny1;
+
+            _prop_custom_knob(gad, pi, &pl);
+            /* the knob stays where it is: nothing to draw (Fish 668 Textra) */
+            if (pl.kx == g_prop_old_x && pl.ky == g_prop_old_y &&
+                pl.kw == g_prop_old_w && pl.kh == g_prop_old_h)
+                return;
+            nx0 = bx + pl.kx; ny0 = by + pl.ky;
+            nx1 = nx0 + pl.kw - 1; ny1 = ny0 + pl.kh - 1;
+            /* the old box without the new one */
+            nfill = 0;
+            if (nx0 > ox1 || nx1 < ox0 || ny0 > oy1 || ny1 < oy0)
+            {
+                fill[0].x0 = ox0; fill[0].y0 = oy0; fill[0].x1 = ox1; fill[0].y1 = oy1;
+                nfill = 1;
+            }
+            else
+            {
+                WORD my0 = oy0 > ny0 ? oy0 : ny0, my1 = oy1 < ny1 ? oy1 : ny1;
+
+                fill[0].x0 = ox0; fill[0].y0 = oy0; fill[0].x1 = ox1; fill[0].y1 = ny0 - 1;
+                fill[1].x0 = ox0; fill[1].y0 = ny1 + 1; fill[1].x1 = ox1; fill[1].y1 = oy1;
+                fill[2].x0 = ox0; fill[2].y0 = my0; fill[2].x1 = nx0 - 1; fill[2].y1 = my1;
+                fill[3].x0 = nx1 + 1; fill[3].y0 = my0; fill[3].x1 = ox1; fill[3].y1 = my1;
+                nfill = 4;
+            }
+        }
+        else if (!borderless)
         {
             SetAPen(rp, frame);
             RectFill(rp, x0, y0, x1, y1);
@@ -14685,8 +14744,15 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
             y0++;
             y1--;
         }
-        if (x0 <= x1 && y0 <= y1)
+        if (!g_prop_delta)
         {
+            fill[0].x0 = x0; fill[0].y0 = y0; fill[0].x1 = x1; fill[0].y1 = y1;
+        }
+        for (fi = 0; fi < nfill; fi++)
+        {
+            x0 = fill[fi].x0; y0 = fill[fi].y0; x1 = fill[fi].x1; y1 = fill[fi].y1;
+            if (x0 > x1 || y0 > y1)
+                continue;
             if (newlook)
             {
                 static const UWORD dither[2] = { 0x5555, 0xAAAA };
@@ -14837,15 +14903,26 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
                 aw = (aw / rp->TxWidth) * rp->TxWidth;
             if (rp->TxHeight > 0 && ah > rp->TxHeight)
                 ah = rp->TxHeight;
+            /* left justified text never needs more than MaxChars cells
+             * (AmigaOS 3.1, probe intuition/strmax; Fish 517 CWToy) */
+            WORD cw = aw;
+            if (!(gad->Activation & (GACT_STRINGCENTER | GACT_STRINGRIGHT)) &&
+                rp->TxWidth > 0 && si->MaxChars > 0 && si->MaxChars < aw / rp->TxWidth)
+                cw = si->MaxChars * rp->TxWidth;
             SetAPen(rp, 0);
             SetDrMd(rp, JAM2);
-            RectFill(rp, left, top, left + aw - 1, top + ah - 1);
+            RectFill(rp, left, top, left + cw - 1, top + ah - 1);
 
             fit = lxa_string_layout(rp, si, aw);
             len = si->NumChars;
             disp = si->DispPos;
             tw = fit > 0 ? TextLength(rp, si->Buffer + disp, fit) : 0;
             textX = left;
+            /* a cursor behind the text has a cell of its own, also while
+             * the gadget is not active (probe intuition/strmax; Fish 35
+             * DirUtil's centred messages) */
+            if (si->BufferPos >= len)
+                tw += TextLength(rp, (STRPTR)" ", 1);
             if (gad->Activation & GACT_STRINGCENTER)
                 textX = left + (aw - tw) / 2;
             else if (gad->Activation & GACT_STRINGRIGHT)
@@ -14929,7 +15006,17 @@ UWORD _intuition_AddGList ( register struct IntuitionBase * IntuitionBase __asm(
             remaining--;
     }
 
-    insert_link = &window->FirstGadget;
+    /* GTYP_REQGADGET says which list the gadgets join, whatever the
+     * requester argument (AmigaOS 3.1, probe intuition/reqaddg; Fish 668
+     * Textra adds its welcome text to the open requester) */
+    if (gadget->GadgetType & GTYP_REQGADGET)
+    {
+        if (!requester)
+            return (UWORD)-1;
+        insert_link = &requester->ReqGadget;
+    }
+    else
+        insert_link = &window->FirstGadget;
     actual_position = 0;
 
     if (position == (UWORD)-1)
@@ -14992,6 +15079,15 @@ UWORD _intuition_RemoveGList ( register struct IntuitionBase * IntuitionBase __a
 
     link = &remPtr->FirstGadget;
     position = 0;
+    /* a requester's gadget is looked for in the open requesters */
+    if (gadget->GadgetType & GTYP_REQGADGET)
+    {
+        struct Requester *rq = _gadget_requester(remPtr, gadget);
+
+        if (!rq)
+            return (UWORD)-1;
+        link = &rq->ReqGadget;
+    }
     while (*link && *link != gadget)
     {
         link = &(*link)->NextGadget;
@@ -15170,6 +15266,18 @@ LONG _intuition_ActivateGadget ( register struct IntuitionBase * IntuitionBase _
     return TRUE;
 }
 
+static void _render_gadget_prop_delta(struct Window *window, struct Requester *req,
+                                      struct Gadget *gad, const struct Image *old)
+{
+    g_prop_old_x = old->LeftEdge;
+    g_prop_old_y = old->TopEdge;
+    g_prop_old_w = old->Width;
+    g_prop_old_h = old->Height;
+    g_prop_delta = TRUE;
+    _render_gadget(window, req, gad);
+    g_prop_delta = FALSE;
+}
+
 VOID _intuition_NewModifyProp ( register struct IntuitionBase * IntuitionBase __asm("a6"),
                                                         register struct Gadget * gadget __asm("a0"),
                                                         register struct Window * window __asm("a1"),
@@ -15184,21 +15292,32 @@ VOID _intuition_NewModifyProp ( register struct IntuitionBase * IntuitionBase __
     DPRINTF (LOG_DEBUG, "_intuition: NewModifyProp() gadget=0x%08lx window=0x%08lx req=0x%08lx numGad=%d\n",
              (ULONG)gadget, (ULONG)window, (ULONG)requester, (int)numGad);
 
+    struct Image old;
+
     /* the values without ModifyProp()'s redraw of the rest of the list */
     if (!gadget || (gadget->GadgetType & GTYP_GTYPEMASK) != GTYP_PROPGADGET || !gadget->SpecialInfo)
         return;
     {
         struct PropInfo *pi = (struct PropInfo *)gadget->SpecialInfo;
 
-        pi->Flags = flags;
+        if (gadget->GadgetRender)
+            old = *(struct Image *)gadget->GadgetRender;
+        pi->Flags = (pi->Flags & PROPNEWLOOK) | (flags & ~PROPNEWLOOK);
         pi->HorizPot = horizPot;
         pi->VertPot = vertPot;
         pi->HorizBody = horizBody;
         pi->VertBody = vertBody;
     }
 
-    if (window)
-        _intuition_RefreshGList(IntuitionBase, gadget, window, requester, numGad);
+    if (!window)
+        return;
+    if (numGad == 1 && gadget->GadgetRender && !_gadtools_IsGadTools(gadget))
+    {
+        _render_gadget_prop_delta(window, requester, gadget, &old);
+        return;
+    }
+    /* 0 is all gadgets as well (probe intuition/newmodprop) */
+    _intuition_RefreshGList(IntuitionBase, gadget, window, requester, numGad ? numGad : -1);
 }
 
 LONG _intuition_QueryOverscan ( register struct IntuitionBase * IntuitionBase __asm("a6"),
@@ -16661,6 +16780,8 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
     LXA_UNIMPLEMENTED("intuition", "OpenWindowTagList", "partial: ignores WA_BackFill, WA_RptQueue, WA_Pointer, WA_BusyPointer, WA_Checkmark, WA_HelpGroup (Phase 256)");
 
     BOOL auto_adjust = (newWindow == NULL);   /* 3.1: the default without a NewWindow */
+    BOOL custom_screen = FALSE;     /* the window goes to a custom screen */
+    BOOL pubname_given = FALSE;     /* there is a WA_PubScreenName */
     BOOL pubname_missing = FALSE;   /* WA_PubScreenName not found / private */
     BOOL pubname_fallback = FALSE;  /* WA_PubScreenFallBack */
     BOOL top_specified = FALSE;
@@ -16704,6 +16825,23 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
     /* Process tags to override NewWindow fields */
     if (tagList)
     {
+        /* the first WA_Flags adds to the NewWindow's flags and the boolean
+         * tags change the result, wherever they are in the list
+         * (AmigaOS 3.1, probe intuition/waflags; Fish 929 WBvwm) */
+        nw.Flags |= GetTagData(WA_Flags, 0, tagList);
+
+        /* a custom screen, by tag or in the NewWindow, wins over the public
+         * screen tags, and WA_PubScreenName over WA_PubScreen, wherever
+         * they are; WA_CustomScreen NULL opens nothing (AmigaOS 3.1, probe
+         * intuition/wascreen; Fish 924 HD_Frequency) */
+        tag = FindTagItem(WA_CustomScreen, tagList);
+        if (tag && !tag->ti_Data)
+            return NULL;
+        custom_screen = tag || (newWindow && (nw.Type & SCREENTYPE) == CUSTOMSCREEN);
+        if (custom_screen && !tag && !nw.Screen)
+            return NULL;
+        pubname_given = FindTagItem(WA_PubScreenName, tagList) != NULL;
+
         tstate = (struct TagItem *)tagList;
         while ((tag = NextTagItem(&tstate)))
         {
@@ -16732,7 +16870,7 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
                     nw.IDCMPFlags = (ULONG)tag->ti_Data;
                     break;
                 case WA_Flags:
-                    nw.Flags = (ULONG)tag->ti_Data;
+                    /* taken before the loop */
                     break;
                 case WA_Gadgets:
                     nw.FirstGadget = (struct Gadget *)tag->ti_Data;
@@ -16842,6 +16980,8 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
                         nw.Flags &= ~(WFLG_SMART_REFRESH | WFLG_SUPER_BITMAP);
                         nw.Flags |= WFLG_SIMPLE_REFRESH;
                     }
+                    else
+                        nw.Flags &= ~WFLG_SIMPLE_REFRESH;
                     break;
                 case WA_SmartRefresh:
                     if (tag->ti_Data)
@@ -16880,6 +17020,8 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
                     const char *pub_name = (const char *)tag->ti_Data;
                     struct Screen *pub_screen = NULL;
 
+                    if (custom_screen)
+                        break;
                     DPRINTF(LOG_DEBUG, "_intuition: OpenWindowTagList() WA_PubScreenName='%s'\n",
                             pub_name ? pub_name : "(null)");
 
@@ -16917,6 +17059,8 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
                      */
                     DPRINTF(LOG_DEBUG, "_intuition: OpenWindowTagList() WA_PubScreen=0x%08lx\n",
                             (ULONG)tag->ti_Data);
+                    if (custom_screen || pubname_given)
+                        break;
                     if (tag->ti_Data)
                     {
                         nw.Screen = (struct Screen *)tag->ti_Data;
@@ -17148,8 +17292,7 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
         {
             /* a NULL title blanks the bar */
             win->WScreen->Title = screen_title;
-            if (win->WScreen->Flags & SHOWTITLE)
-                _render_screen_title_bar(win->WScreen);
+            _render_screen_title_bar(win->WScreen);
         }
     }
 
@@ -17563,8 +17706,7 @@ struct Screen * _intuition_OpenScreenTagList ( register struct IntuitionBase * I
                 lxa_pub->pens[BARTRIMPEN] = screen->BlockPen;
             }
             DPRINTF(LOG_DEBUG, "_intuition: OpenScreenTagList() applied %d custom pens\n", (int)i);
-            if (screen->Flags & SHOWTITLE)
-                _render_screen_title_bar(screen);
+            _render_screen_title_bar(screen);
         }
 
         /* Apply SA_PubName: re-register the screen with the requested

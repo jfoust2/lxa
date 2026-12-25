@@ -140,18 +140,18 @@ runs.
 
 ### Fred Fish
 
-Thirty-one random samples of twelve disks each were run on the Windows build between 2026-12-20 and
-2026-12-24: 369 disks, 3,205 programs, each started without arguments and left alone for about 12
+Thirty-seven random samples of twelve disks each were run on the Windows build between 2026-12-20 and
+2026-12-24: 441 disks, 3,895 programs, each started without arguments and left alone for about 12
 emulated seconds.
 
 | status | programs |
 |---|---|
-| window open | 1,306 |
-| exit 0 | 1,059 |
-| running without a window | 188 |
-| exit 1-20 (usage message, missing argument or file) | 417 |
-| other exit code | 151 |
-| CPU exception | 81 |
+| window open | 1,546 |
+| exit 0 | 1,255 |
+| running without a window | 239 |
+| exit 1-20 (usage message, missing argument or file) | 492 |
+| other exit code | 257 |
+| CPU exception | 103 |
 | load error | 3 |
 
 The full list, disk by disk, is in [sweeps/2026-12-23-fish-programs.md](sweeps/2026-12-23-fish-programs.md).
@@ -163,6 +163,18 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 
 | program | Fish disk | notes |
 |---|---|---|
+| EditKeys | 642 | *fixed*: the file requester of 3.1 |
+| Hex, CWToy | 517 | *fixed*: screen title after ShowTitle(FALSE); string gadget clears MaxChars characters |
+| TplEdit | 480 | *fixed*: list with a labelled string gadget |
+| CloseWD | 742 | *fixed*: underlined labels of mutual exclude gadgets |
+| MDPalette | 929 | *fixed*: the selected colour of a palette gadget |
+| HD_Frequency | 924 | *fixed*: opened its window on the wrong screen |
+| ReqTools preferences | 875 | *fixed*: zoom gadget, button texts |
+| TrueED, DiskPrint | 804, 461 | *fixed*: scroll bar look; requester position |
+| PolyFit | 1000 | *fixed*: slider knob one pixel off |
+| DirUtil, SpriteMaker, MacView | 35 | DirUtil *fixed*: centred text |
+| AmiGazer, GALer, SoftLock, Run68010 | 619, 633, 638 | |
+| DiskZap, Sizzlers, MandelVroom, Solitaire | 50, 215, 512 | |
 | MuchMore | 470 and others | *fixed*: asl file requester without a drawer |
 | StopWatch | 581 | *fixed*: CIA resource vectors |
 | Bankn (ckbook, readme, reports ...) | 120, 163 | *fixed*: a colour map swapped into the screen is shown |

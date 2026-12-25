@@ -245,6 +245,16 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.10** (2026-12-24) - Fred Fish rounds 32 to 37 (72 disks, 690 programs; 441 disks and 3,895 programs in all; 168 of them compared with AmigaOS 3.1 side by side). Each fix has a probe whose expected output comes from AmigaOS 3.1.
+- Intuition: `WA_Flags` adds to the NewWindow's flags and the boolean window tags win, in any order (Fish 929 WBvwm had no close and depth gadgets, Fish 875 ReqTools no zoom gadget; probe `intuition/waflags`).
+- Intuition: `WA_CustomScreen` wins over the public screen tags, `WA_PubScreenName` over `WA_PubScreen` (Fish 924 HD_Frequency opened on the Workbench; probe `intuition/wascreen`).
+- Intuition: closing the active window activates the next window as on 3.1, also after `ActivateWindow()` and for windows opened inactive (probe `intuition/closeactive`).
+- Intuition: `AddGList()` and `RemoveGList()` work on requesters (Fish 668 Textra's welcome text was missing); requesters are placed and cut as on 3.1, also in GIMMEZEROZERO windows (Fish 461 DiskPrint); `EndRequest()` no longer draws the window's gadgets (probes `intuition/reqaddg`, `intuition/reqgzz`).
+- Intuition: a new screen title shows after `ShowTitle(FALSE)` too (Fish 517 Hex; probe `intuition/bartitle`).
+- Intuition: `NewModifyProp()` of one gadget redraws only what the knob's move changes, `PROPNEWLOOK` cannot be changed later (Fish 804 TrueED), knob positions are exact to the pixel, scroll bars found in a border take its colours (Fish 843 BrowserII; probes `intuition/newmodprop`, `intuition/propflags`, `intuition/propborder`, `intuition/borderprop`).
+- Intuition and GadTools: a string gadget clears only `MaxChars` characters (Fish 517 CWToy); centred and right justified text leaves room for the cursor (Fish 35 DirUtil; probes `intuition/strmax`, `gadtools/strjust`).
+- GadTools: the selected colour of a palette with an indicator is visible (Fish 929 MDPalette); `GTSL_Level` -1 works; scroller positions round as on 3.1 (Fish 1000 PolyFit); labels of mutual exclude gadgets are underlined (Fish 742 CloseWD); buttons ignore `NG_HIGHLABEL`; a list leaves room for its string gadget's label (Fish 480 TplEdit; probes `gadtools/palettegrid`, `gadtools/sliderknob`, `gadtools/labelpens`, `gadtools/lvlabel`).
+
 **Version 0.17.9** (2026-12-24) - The file requester of AmigaOS 3.1. Expected output of all probes comes from AmigaOS 3.1.
 - asl: the file requester is laid out, drawn and used as on 3.1: list with sizes and dates, Volumes and Parent, Control menu with its shortcuts, cursor keys, multi-selection, save mode, drawers only, patterns, Delete, any number of files, all V38 `ASLFR_*` tags and results (Fish 642 EditKeys and MuchMore; probes `asl/filereqlayout`, `asl/filereq`, `asl/filereq2`). The font requester is still a simplified one.
 - asl.library is a disk library, `LIBS:asl.library`, as on 3.1; it no longer takes space in the ROM. Existing installations get the file at the next start.

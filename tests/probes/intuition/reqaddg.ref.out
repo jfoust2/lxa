@@ -1,0 +1,37 @@
+-- REQGADGET, open requester
+Request = 1: window[] requester[] drawn 0 0 0 0 in window 0 0 0 0
+AddGList all = 0: window[] requester[1234] drawn 0 0 0 0 in window 0 0 0 0
+RefreshGList = 0: window[] requester[1234] drawn 120 120 120 120 in window 0 0 0 0
+RemoveGList 2 from the second = 1: window[] requester[14] drawn 120 120 120 120 in window 0 0 0 0
+AddGList 1 at 0 = 0: window[] requester[314] drawn 120 120 120 120 in window 0 0 0 0
+AddGList 1 at 1 = 1: window[] requester[3214] drawn 120 120 120 120 in window 0 0 0 0
+RemoveGadget = 2: window[] requester[324] drawn 120 120 120 120 in window 0 0 0 0
+EndRequest = 0: window[] requester[324] drawn 0 0 0 0 in window 0 0 0 0
+-- REQGADGET, before Request
+AddGList all = 0: window[] requester[1234] drawn 0 0 0 0 in window 0 0 0 0
+Request = 1: window[] requester[1234] drawn 120 120 120 120 in window 0 0 0 0
+RemoveGList all = 65535: window[] requester[1234] drawn 0 0 0 0 in window 0 0 0 0
+-- REQGADGET, in ReqGadget
+Request = 1: window[] requester[1234] drawn 120 120 120 120 in window 0 0 0 0
+type 0x1001
+RemoveGList 1 = 1: window[] requester[134] drawn 120 120 120 120 in window 0 0 0 0
+RefreshGList = 0: window[] requester[134] drawn 120 0 120 120 in window 0 0 0 0
+-- no REQGADGET, open requester
+Request = 1: window[] requester[] drawn 0 0 0 0 in window 0 0 0 0
+AddGList all = 0: window[1234] requester[] drawn 0 0 0 0 in window 0 0 0 0
+RefreshGList = 0: window[1234] requester[] drawn 0 0 0 0 in window 120 120 120 120
+RemoveGList 2 from the second = 1: window[14] requester[] drawn 0 0 0 0 in window 120 120 120 120
+AddGList 1 at 0 = 0: window[314] requester[] drawn 0 0 0 0 in window 120 120 120 120
+AddGList 1 at 1 = 1: window[3214] requester[] drawn 0 0 0 0 in window 120 120 120 120
+RemoveGadget = 2: window[324] requester[] drawn 0 0 0 0 in window 120 120 120 120
+AddGadget = 3: window[3241] requester[] drawn 0 0 0 0 in window 120 120 120 120
+EndRequest = 0: window[3241] requester[] drawn 0 0 0 0 in window 120 120 120 120
+-- no REQGADGET, before Request
+AddGList all = 0: window[1234] requester[] drawn 0 0 0 0 in window 0 0 0 0
+Request = 1: window[1234] requester[] drawn 0 0 0 0 in window 0 0 0 0
+RemoveGList all = 0: window[] requester[] drawn 0 0 0 0 in window 0 0 0 0
+-- no REQGADGET, in ReqGadget
+Request = 1: window[] requester[1234] drawn 120 120 120 120 in window 0 0 0 0
+type 0x1001
+RemoveGList 1 = 1: window[] requester[134] drawn 120 120 120 120 in window 0 0 0 0
+RefreshGList = 0: window[] requester[134] drawn 120 0 120 120 in window 0 0 0 0

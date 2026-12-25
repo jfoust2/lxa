@@ -1,0 +1,63 @@
+-- BUTTON
+pixels 20646 230 124 0 0x58f38166
+-- CHECKBOX
+text [Label] pens 2 0 mode 0 at -48,2 style 0
+text [L] pens 2 0 mode 0 at -48,2 style 1
+pixels 20806 44 150 0 0x7e952d4c
+-- INTEGER
+text [Label] pens 2 0 mode 0 at -54,0 style 0
+text [L] pens 2 0 mode 0 at -54,0 style 1
+pixels 20382 272 346 0 0xb52a600c
+-- CYCLE
+text [Label] pens 2 0 mode 0 at -48,3 style 0
+text [L] pens 2 0 mode 0 at -48,3 style 1
+pixels 20498 262 240 0 0x5a155ece
+-- SCROLLER
+text [Label] pens 2 0 mode 0 at -48,3 style 0
+text [L] pens 2 0 mode 0 at -48,3 style 1
+pixels 19726 1044 230 0 0x7b9c1e5c
+-- SLIDER
+text [Label] pens 2 0 mode 0 at -48,3 style 0
+text [L] pens 2 0 mode 0 at -48,3 style 1
+pixels 20586 184 230 0 0x6a864b68
+-- STRING
+text [Label] pens 2 0 mode 0 at -54,0 style 0
+text [L] pens 2 0 mode 0 at -54,0 style 1
+pixels 20414 240 346 0 0xb109222c
+-- TEXT
+text [Label] pens 2 0 mode 0 at -48,3 style 0
+text [L] pens 2 0 mode 0 at -48,3 style 1
+pixels 20894 0 106 0 0xa636473c
+-- BUTTON, text left
+pixels 20646 230 124 0 0x7a0ca116
+-- BUTTON, disabled
+pixels 20386 520 94 0 0x3fdd844c
+-- MX with underscores
+text [Time] pens 1 0 mode 0 at -40,1 style 0
+text [i] pens 1 0 mode 0 at -32,1 style 1
+text [Name] pens 1 0 mode 0 at -40,1 style 0
+text [N] pens 1 0 mode 0 at -40,1 style 1
+text [Plain] pens 1 0 mode 0 at -48,1 style 0
+text [] pens 1 0 mode 0 at -48,1 style 1
+pixels 20516 362 81 41 0x59b5e697
+-- MX, highlighted, left
+text [Time] pens 1 0 mode 0 at -40,1 style 0
+text [i] pens 1 0 mode 0 at -32,1 style 1
+text [Name] pens 1 0 mode 0 at -40,1 style 0
+text [N] pens 1 0 mode 0 at -40,1 style 1
+text [Plain] pens 1 0 mode 0 at -48,1 style 0
+text [] pens 1 0 mode 0 at -48,1 style 1
+pixels 20516 362 81 41 0x59b5e697
+-- MX, right
+text [Time] pens 1 0 mode 0 at 24,1 style 0
+text [i] pens 1 0 mode 0 at 32,1 style 1
+text [Name] pens 1 0 mode 0 at 24,1 style 0
+text [N] pens 1 0 mode 0 at 24,1 style 1
+text [Plain] pens 1 0 mode 0 at 24,1 style 0
+text [] pens 1 0 mode 0 at 24,1 style 1
+pixels 20516 362 81 41 0x273e8277
+-- MX without the tag
+text [T_ime] pens 1 0 mode 0 at 24,1 style 0
+text [_Name] pens 1 0 mode 0 at 24,1 style 0
+text [Plain] pens 1 0 mode 0 at 24,1 style 0
+pixels 20518 360 81 41 0x490191d5

@@ -1,0 +1,20 @@
+-- no window
+  BuildSysRequest: [System Request] 152 60
+  EasyRequest, title NULL: [System Request] 152 56
+  EasyRequest, title empty: [] 116 56
+  EasyRequest, title Mine: [Mine] 116 56
+-- window without a title
+  BuildSysRequest: NULL 116 60
+  EasyRequest, title NULL: NULL 116 56
+  EasyRequest, title empty: [] 116 56
+  EasyRequest, title Mine: [Mine] 116 56
+-- window with an empty title
+  BuildSysRequest: [] 116 60
+  EasyRequest, title NULL: [] 116 56
+  EasyRequest, title empty: [] 116 56
+  EasyRequest, title Mine: [Mine] 116 56
+-- window with a title
+  BuildSysRequest: [Program] 116 60
+  EasyRequest, title NULL: [Program] 116 56
+  EasyRequest, title empty: [] 116 56
+  EasyRequest, title Mine: [Mine] 116 56

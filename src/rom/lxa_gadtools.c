@@ -146,6 +146,7 @@ struct GTGadgetData
     struct Gadget *main;
     struct Gadget *pub;         /* returned by CreateGadget() */
     struct Gadget *label_gad;   /* carries the label IntuiText */
+    ULONG label_place;          /* PLACETEXT_* of that label */
     struct Gadget *arrow_dec, *arrow_inc;
     struct Gadget *lv_prop;
     struct Gadget *lv_string;
@@ -1390,7 +1391,7 @@ static void gt_scroller_values(LONG top, LONG total, LONG visible, UWORD *pot, U
     if (total > visible && total > 1 && visible > 0)
     {
         *body = (UWORD)(((ULONG)(visible - 1) * 0xFFFFUL) / (ULONG)(total - 1));
-        *pot = (UWORD)(((ULONG)top * 0xFFFFUL + (ULONG)(total - visible) / 2) / (ULONG)(total - visible));
+        *pot = (UWORD)(((ULONG)top * 0xFFFFUL) / (ULONG)(total - visible));
     }
     else
     {
@@ -1544,6 +1545,7 @@ static void gt_label(struct gt_build *b, struct Gadget *gad, ULONG defplace, WOR
         }
         gad->GadgetText = it;
         data->label_gad = gad;
+        data->label_place = place;
         data->underline_pos = ul;
         tw = gt_label_text_width(data->font, it->IText, gt_strlen(it->IText));
     }
@@ -1623,7 +1625,9 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
             gt_images(&b, mg, 0, 0, W, H, FRAME_BUTTON, FALSE, TRUE);
             /* the label is part of the button imagery (no GadgetText) */
             data->label = gt_strip_underscore(ng->ng_GadgetText, us, &ul_pos);
-            data->label_pen = (ng->ng_Flags & NG_HIGHLABEL) ? HIGHLIGHTTEXTPEN : TEXTPEN;
+            /* NG_HIGHLABEL changes nothing here (AmigaOS 3.1, probe
+             * gadtools/labelpens; Fish 875 ReqTools) */
+            data->label_pen = TEXTPEN;
             data->underline_pos = (data->label && ul_pos >= 0 && data->label[ul_pos]) ? ul_pos : -1;
             tw = data->label ? gt_label_text_width(font, data->label, gt_strlen(data->label)) : 0;
             gt_label_pos(place, W, H, tw, fh, &data->label_x, &data->label_y);
@@ -2081,6 +2085,11 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
             if (sg && (sdata = gt_get_data(sg)) && sdata->kind == GT_KIND_STRING)
             {
                 avail = H - sdata->box_h;
+                /* a label above or below the string takes room as well
+                 * (probe gadtools/lvlabel; Fish 480 TplEdit) */
+                if (sdata->label_gad && sdata->label_gad->GadgetText &&
+                    (sdata->label_place & (PLACETEXT_ABOVE | PLACETEXT_BELOW)))
+                    avail -= fh + 4;
                 if (sdata->box_w != W)
                     b.failed = TRUE;
             }
@@ -2576,10 +2585,12 @@ static void gt_draw_arrow_button(struct RastPort *rp, WORD x, WORD y, WORD w, WO
 }
 
 /* knob of a GadTools slider/scroller: solid, no border, the size rounded up */
-static void gt_draw_prop(struct RastPort *rp, struct PropInfo *pi, WORD x, WORD y, WORD w, WORD h,
+static void gt_draw_prop(struct RastPort *rp, struct Gadget *pg, WORD x, WORD y, WORD w, WORD h,
                          const UWORD *pens)
 {
     WORD kw = w, kh = h, kx = x, ky = y;
+    struct PropInfo *pi = (struct PropInfo *)pg->SpecialInfo;
+    struct Image *knob = (struct Image *)pg->GadgetRender;
 
     SetAPen(rp, pens[BACKGROUNDPEN]);
     RectFill(rp, x, y, x + w - 1, y + h - 1);
@@ -2590,17 +2601,27 @@ static void gt_draw_prop(struct RastPort *rp, struct PropInfo *pi, WORD x, WORD 
         kw = (WORD)(((ULONG)w * pi->HorizBody + 0xFFFE) / 0xFFFF);
         if (kw < 6) kw = 6;
         if (kw > w) kw = w;
-        kx = x + (WORD)(((ULONG)(w - kw) * pi->HorizPot) / 0xFFFF);
+        kx = x + (WORD)(((ULONG)(w - kw) * ((ULONG)pi->HorizPot + 1)) >> 16);
     }
     if (pi->Flags & FREEVERT)
     {
         kh = (WORD)(((ULONG)h * pi->VertBody + 0xFFFE) / 0xFFFF);
         if (kh < 4) kh = 4;
         if (kh > h) kh = h;
-        ky = y + (WORD)(((ULONG)(h - kh) * pi->VertPot) / 0xFFFF);
+        ky = y + (WORD)(((ULONG)(h - kh) * ((ULONG)pi->VertPot + 1)) >> 16);
     }
     SetAPen(rp, pens[SHADOWPEN]);
     RectFill(rp, kx, ky, kx + kw - 1, ky + kh - 1);
+    /* the AUTOKNOB image holds the knob's box (probe gadtools/sliderknob) */
+    pi->CWidth = w;
+    pi->CHeight = h;
+    if ((pi->Flags & AUTOKNOB) && knob)
+    {
+        knob->LeftEdge = kx - x;
+        knob->TopEdge = ky - y;
+        knob->Width = kw;
+        knob->Height = kh;
+    }
 }
 
 static void gt_draw_cycle_glyph(struct RastPort *rp, WORD x, WORD y, WORD gh)
@@ -2629,9 +2650,12 @@ static void gt_draw_label_chain(struct RastPort *rp, struct Gadget *gad, WORD gl
     {
         if (!it->IText)
             continue;
+        /* the labels of mutual exclude buttons carry the underlined
+         * character as a second text (probe gadtools/labelpens) */
         gt_draw_text(rp, gl + it->LeftEdge, gt + it->TopEdge, it->IText, gt_strlen(it->IText),
                      pens[it->FrontPen == 2 ? HIGHLIGHTTEXTPEN : TEXTPEN],
-                     (gad == data->label_gad && it == gad->GadgetText) ? data->underline_pos : -1);
+                     gad == data->label_gad ? (it == gad->GadgetText ? data->underline_pos : -1) :
+                     (it->ITextFont && (it->ITextFont->ta_Style & FSF_UNDERLINED)) ? 0 : -1);
     }
 }
 
@@ -2845,6 +2869,10 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
                  * (AmigaOS 3.1: LightRAVE's display list shows the
                  * selected device centred) */
                 WORD tx = mgl, tw = fit > 0 ? TextLength(rp, si->Buffer + disp, fit) : 0;
+                /* a cursor behind the text has a cell of its own
+                 * (probe gadtools/strjust) */
+                if (si->BufferPos >= len)
+                    tw += TextLength(rp, (STRPTR)" ", 1);
                 if (mg->Activation & GACT_STRINGCENTER)
                     tx = mgl + (gw - tw) / 2;
                 else if (mg->Activation & GACT_STRINGRIGHT)
@@ -2880,7 +2908,7 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
             if (!own)
             {
                 lxa_draw_frame(rp, FRAME_BUTTON, FALSE, L, T, W, H, IDS_NORMAL, TRUE, pens);
-                gt_draw_prop(rp, (struct PropInfo *)mg->SpecialInfo, mgl, mgt, mg->Width, mg->Height, pens);
+                gt_draw_prop(rp, mg, mgl, mgt, mg->Width, mg->Height, pens);
             }
             if (data->level_text && !glist)
             {
@@ -2925,7 +2953,7 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
                     fw = W - 2 * data->arrows;
             }
             lxa_draw_frame(rp, FRAME_BUTTON, FALSE, L, T, fw, fhh, IDS_NORMAL, TRUE, pens);
-            gt_draw_prop(rp, (struct PropInfo *)mg->SpecialInfo, mgl, mgt, mg->Width, mg->Height, pens);
+            gt_draw_prop(rp, mg, mgl, mgt, mg->Width, mg->Height, pens);
             if (data->label_gad)
                 gt_draw_label_chain(rp, data->label_gad, ox + data->label_gad->LeftEdge,
                                     oy + data->label_gad->TopEdge, data, pens);
@@ -2985,7 +3013,7 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
                 struct Gadget *p = data->lv_prop, *d = data->arrow_dec, *u = data->arrow_inc;
                 lxa_draw_frame(rp, FRAME_BUTTON, FALSE, L + lw, T, sw, H - 2 * data->arrows,
                                IDS_NORMAL, TRUE, pens);
-                gt_draw_prop(rp, (struct PropInfo *)p->SpecialInfo, ox + p->LeftEdge, oy + p->TopEdge,
+                gt_draw_prop(rp, p, ox + p->LeftEdge, oy + p->TopEdge,
                              p->Width, p->Height, pens);
                 gt_draw_arrow_button(rp, ox + d->LeftEdge, oy + d->TopEdge, d->Width, d->Height, UPIMAGE,
                                      (d->Flags & GFLG_SELECTED) != 0, pens);
@@ -3023,11 +3051,20 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
 
                 if (bw < 4 || bh < 2)
                     break;
-                SetAPen(rp, data->pal_offset + i);
-                RectFill(rp, x, y, x + bw - 4, y + bh - 2);
                 if (data->pal_indicator && data->value == data->pal_offset + i)
+                {
+                    /* the colour is one pixel inside its frame */
                     lxa_draw_frame(rp, FRAME_BUTTON, TRUE, x - 2, y - 1, bw + 1, bh + 1,
                                    IDS_NORMAL, FALSE, pens);
+                    if (bw >= 6 && bh >= 4)
+                    {
+                        SetAPen(rp, data->pal_offset + i);
+                        RectFill(rp, x + 1, y + 1, x + bw - 5, y + bh - 3);
+                    }
+                    continue;
+                }
+                SetAPen(rp, data->pal_offset + i);
+                RectFill(rp, x, y, x + bw - 4, y + bh - 2);
             }
             gt_draw_label_chain(rp, mg, mgl, mgt, data, pens);
             if (disabled)
@@ -3294,8 +3331,9 @@ void _gadtools_GT_SetGadgetAttrsA ( register struct GadToolsBase *GadToolsBase _
         struct PropInfo *pi = (struct PropInfo *)gad->SpecialInfo;
         if (pi)
         {
-            LONG level = (LONG)GetTagData(GTSL_Level, -1, taglist);
-            if (level != -1)
+            struct TagItem *lt = gt_find_tagitem(GTSL_Level, taglist);
+            LONG level = lt ? (LONG)lt->ti_Data : 0;
+            if (lt)
             {
                 LONG sl_min = data->min;
                 LONG sl_max = data->max;

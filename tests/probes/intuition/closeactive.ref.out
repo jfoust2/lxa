@@ -1,0 +1,110 @@
+-- close in order
+open -> D
+D -> C
+C -> B
+B -> A
+A -> anchor
+-- a, close
+open -> D
+a -> A
+A -> anchor
+D -> anchor
+C -> anchor
+B -> anchor
+-- a b, close both
+open -> D
+a -> A
+b -> B
+B -> A
+A -> anchor
+D -> anchor
+C -> anchor
+-- a b, close a first
+open -> D
+a -> A
+b -> B
+A -> B
+B -> anchor
+D -> anchor
+C -> anchor
+-- b, close d then b
+open -> D
+b -> B
+D -> B
+B -> A
+A -> anchor
+C -> anchor
+-- a b a b, close b
+open -> D
+a -> A
+b -> B
+a -> A
+b -> B
+B -> A
+A -> anchor
+D -> anchor
+C -> anchor
+-- c a d, close d, a
+open -> D
+c -> C
+a -> A
+d -> D
+D -> C
+A -> C
+C -> B
+B -> anchor
+-- the active one again
+open -> D
+d -> D
+d -> D
+D -> C
+C -> B
+B -> A
+A -> anchor
+-- opened inactive, a b, close
+open -> anchor
+a -> A
+b -> B
+B -> C
+A -> C
+-- opened inactive, c a b, close
+open -> anchor
+c -> C
+a -> A
+b -> B
+B -> C
+A -> C
+C -> D
+-- d to the back, a, close
+open -> D
+4 -> D
+a -> A
+A -> anchor
+D -> anchor
+C -> anchor
+B -> anchor
+-- b to the front, a, close
+open -> D
+6 -> D
+a -> A
+A -> anchor
+B -> anchor
+D -> anchor
+C -> anchor
+-- inactive, b to the front, a, close
+open -> anchor
+6 -> anchor
+a -> A
+A -> B
+B -> C
+D -> C
+C -> anchor
+-- inactive, d and c to the back, a, close
+open -> anchor
+4 -> anchor
+3 -> anchor
+a -> A
+A -> B
+B -> C
+C -> D
+D -> anchor

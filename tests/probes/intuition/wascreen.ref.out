@@ -1,0 +1,26 @@
+Custom: own 0x00000000
+Custom, Pub NULL: own 0x00000000
+Pub NULL, Custom: own 0x00000000
+Custom, Pub wb: own 0x00000000
+Pub wb, Custom: own 0x00000000
+Custom NULL: NULL
+Custom NULL, Pub wb: NULL
+Custom NULL, Pub NULL: NULL
+Pub own: own 0x08000000
+Custom, PubName Workbench: own 0x00000000
+PubName Workbench, Custom: own 0x00000000
+Custom, PubName NULL: own 0x00000000
+PubName missing, Custom: own 0x00000000
+Custom, PubName missing: own 0x00000000
+Custom, PubName missing, FallBack: own 0x00000000
+Pub own, PubName Workbench: Workbench 0x08000000
+PubName Workbench, Pub own: Workbench 0x08000000
+NewWindow custom, no screen, Pub wb: NULL
+NewWindow custom, no screen, PubName: NULL
+NewWindow custom, no screen, Custom: own 0x00000002
+NewWindow Workbench, Pub own: own 0x08000002
+NewWindow Workbench, Custom own: own 0x00000002
+NewWindow own: own 0x00000002
+NewWindow own, Pub NULL: own 0x00000002
+NewWindow own, Pub wb: own 0x00000002
+NewWindow own, Custom NULL: NULL

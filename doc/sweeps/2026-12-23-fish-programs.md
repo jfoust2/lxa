@@ -1,6 +1,6 @@
 # Fred Fish programs run on lxa (Windows build), 2026-12-20 to 2026-12-24
 
-Generated from the sweep logs of thirty-one random samples of twelve disks each (369 disks, 3205 programs).
+Generated from the sweep logs of thirty-seven random samples of twelve disks each (441 disks, 3895 programs).
 Every hunk executable on a disk was started in classic mode (`LXA_CLASSIC=1`) without arguments or input and
 left alone for about 12 emulated seconds. This is a start-up check, not a functional test; see
 `doc/known-good.md` for what the statuses mean and for the programs compared with AmigaOS 3.1.
@@ -8,18 +8,23 @@ The statuses are those of the sweep that ran the disk; later fixes are not refle
 
 | status | programs |
 |---|---|
-| window open | 1306 |
-| exit 0 | 1059 |
-| running without a window | 188 |
-| exit 1-20 | 417 |
-| other exit code | 151 |
-| cpu exception | 81 |
+| window open | 1546 |
+| exit 0 | 1255 |
+| running without a window | 239 |
+| exit 1-20 | 492 |
+| other exit code | 257 |
+| cpu exception | 103 |
 | load error | 3 |
 
 `exit 1-20` is nearly always a usage message or a missing file. `other exit code`, `cpu exception` and
 `load error` were triaged round by round against 3.1 (fonts, keymaps and handlers run as programs, crash
 demonstrations, programs that fail the same way on 3.1); the lxa bugs among them are fixed and listed in
 `doc/known-good.md` and `doc/sweeps/2026-12-20-fish-sample.md`.
+
+## Disk 3
+
+- exit 0: `cforth/b2l`, `cforth/l2b`, `ff/ff`, `roff/tpr`
+- exit 1-20: `cforth/forth`, `gothic/gothic`
 
 ## Disk 4
 
@@ -97,6 +102,21 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 0: `Cc/filezap`, `Enough/enough`
 - cpu exception: `Rubik/Rubik`
 
+## Disk 35
+
+- window open: `ASendPacket/asendpacket`, `DirUtil/dirutil.lattice`, `DirUtil/dirutil.manx`, `DirUtil2/dirutil`, `FileRequester/gfdemo`, `MacView/MacView`, `QuickCopy/QuickCopy`, `QuickCopy/QuickCopy1.0A`, `QuickCopy/QuickCopy1.0EA`, `SpriteMaker/SpriteMaker`, `TriClops/Triclops/Triclops`
+- exit 0: `Plop/plop`, `Tsize/tsize`
+- running without a window: `PopCLI/popcli`, `ScrollPf/scrollpf.lattice`, `ScrollPf/scrollpf.manx32`, `SendPacket/sendpacket.lattice`, `SendPacket/sendpacket.manx16`, `SendPacket/sendpacket.manx32`
+- exit 1-20: `ConsoleWindow/console`, `UnIfdef/unifdef`
+- other exit code: `Tracker/Tracker`
+
+## Disk 36
+
+- window open: `Clock/clock`, `DietAid/DietAid`, `Fm/fm`, `Vc/vc`, `Vt100/vt100`, `YaBoing/YaBoing`
+- exit 0: `Csh/csh`, `Echo/echo`
+- exit 1-20: `Acp/acp`, `FixHunk/FixHunk`, `Lex/lex`
+- other exit code: `KickBench/kick`
+
 ## Disk 37
 
 - exit 1-20: `parser/parse`, `st`
@@ -123,6 +143,20 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 
 - other exit code: `ViewILBM/ViewILBM`
 
+## Disk 49
+
+- window open: `DirUtil/du`, `Polygon/Polygon2`
+- exit 0: `QMouse/LaceTogl`, `QMouse/QMouse`
+- exit 1-20: `Multidef/multidef`, `MyUpdate/myupdate`, `Touch/touch`
+- cpu exception: `Cycloids/Hypocycloid3`, `Plot/Plot`, `Plot/plot2`, `Trees/BCS`
+
+## Disk 50
+
+- window open: `BreakOut/BreakOut`, `DiskZap/DiskZap`, `FirstSiliCon/sili`, `Missile/Missile`, `Sizzlers/Sizzlers`
+- exit 0: `Wombat/sgTopaz.8`
+- exit 1-20: `Asm/c/as`, `Wombat/Wtp`
+- cpu exception: `PerfectSound/Perfect Sound`
+
 ## Disk 51
 
 - exit 0: `Sq.Usq/sq`, `Sq.Usq/usq`
@@ -147,6 +181,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 0: `DropCloth/dropcloth`, `Robotroff/robotroff`
 - running without a window: `Clock/more`
 - exit 1-20: `FixWB/fixwb`
+
+## Disk 62
+
+- window open: `hack`, `HackIconII`
+- exit 0: `About Hack`
 
 ## Disk 63
 
@@ -180,6 +219,19 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - running without a window: `Cled/CLED`, `Control/control.ld`, `Units/units`
 - exit 1-20: `TDebug/tdebug`, `XCopy/xcopy`
 - cpu exception: `Less/less`, `Less/less.orig`
+
+## Disk 82
+
+- window open: `Adventure/adventure`, `AmicTerm/AMIC`, `D2D-Demo/Disk-2-Disk`, `DiskMan/DiskMan`, `DX-Synth/VoiceFiler`, `Panl/PANL`, `Rocket/rocket`, `Sand/Sand`
+- cpu exception: `c/less`
+
+## Disk 84
+
+- window open: `BlitLab/blitlab`, `GravityWars/GravityWars`, `Viacom/viacom`
+- exit 0: `Ed/ed`, `HunkPad/Avery/hunkpad`, `HunkPad/Hamilton/hunkpad`, `PopCLI/PopCLI`
+- running without a window: `AudioTools/EXECUTABLE.FILES/audio.AmiC.exe`, `AudioTools/EXECUTABLE.FILES/audio.LatC.exe`, `AudioTools/EXECUTABLE.FILES/audio.ManxC.exe`, `PipeHandler/pipe-handler`
+- other exit code: `PipeHandler/pipe-handler-l`
+- cpu exception: `c/less`, `ScottDevice/scottdisk.device`
 
 ## Disk 87
 
@@ -219,6 +271,14 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - running without a window: `c/Ty`, `PrintPop/PrintPop`
 - exit 1-20: `Zoo/booz`, `Zoo/zoo`
 - other exit code: `AList/AList`
+- cpu exception: `c/less`
+
+## Disk 111
+
+- window open: `Gauge/Gauge`, `Mandel/Mandel`
+- exit 0: `AmyLoad/load.device`, `HeliosMouse/HeliosMouse`
+- running without a window: `PopLife/PopLife`
+- exit 1-20: `AmyLoad/amyload`, `AssignDev/assigndev`, `Labels/alf`, `Labels/num`
 - cpu exception: `c/less`
 
 ## Disk 114
@@ -306,6 +366,21 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 1-20: `c/Zoo`
 - cpu exception: `c/less`
 
+## Disk 149
+
+- window open: `DX-VoiceSorter/voicesorter`, `Keep/keep`
+- running without a window: `c/more`, `Scheme/Scheme`
+- other exit code: `AnimalSounds/ssp`
+- cpu exception: `c/less`, `Less/less`
+
+## Disk 150
+
+- window open: `Airfoil/airfoil`, `Airfoil/circfoil`, `Iconizer/Iconizer`
+- exit 0: `Iconizer/icon2ptr`, `StealMemBoot/stealmemboot`
+- exit 1-20: `ExecLib/test`, `Pilot/PILOT`
+- other exit code: `Pilot/demopilot`
+- cpu exception: `c/less`
+
 ## Disk 153
 
 - window open: `Dme/dme`, `HP11/hp11`, `HPMan/hpman`
@@ -384,6 +459,13 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 1-20: `c/BooZ`
 - cpu exception: `c/less`
 
+## Disk 177
+
+- exit 0: `ASpice/Spice`, `DiskSalv/DiskSalv`, `Marge/Marge`
+- running without a window: `Path/path-handler`
+- exit 1-20: `Jask/Jask`
+- cpu exception: `c/less`
+
 ## Disk 186
 
 - window open: `Cards'O'Rama/Cards'O'Rama`, `SimCPM/simcpm`, `SimCPM/simcpm010`
@@ -453,6 +535,16 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 ## Disk 209
 
 - exit 1-20: `c/zoo`, `Dps/dps`
+- cpu exception: `c/less`
+
+## Disk 210
+
+- window open: `Calc/Calc3.0`, `LabelPrint/LabelPrint`, `LabelPrint/LabelPrintE`, `NuHand/newmovie`
+- cpu exception: `c/less`
+
+## Disk 215
+
+- window open: `MandelVroom/MandelVroom`
 - cpu exception: `c/less`
 
 ## Disk 216
@@ -534,6 +626,12 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `ATOF/ATOF`, `BootIntro/BootIntro-NextGeneration`, `c/MuchMore`, `Fenster/Fenster`, `Fenster/OpenWindow`, `PathMaster/FS`, `PathMaster/lattice/FS`, `PathMaster/manx/FS`, `Reversi/RevComp`
 - exit 0: `Vlt/VLT`
 
+## Disk 246
+
+- window open: `c/MuchMore`, `LabelPrint/LabelPrint`, `NComm/NComm`
+- exit 0: `NComm/NComm2.8`, `NoClick/NoClick3.6`, `ScreenShare/addscr`, `ScreenShare/addsym`, `ScreenShare/showscr`
+- other exit code: `c/viewilbm`, `Dmake/dmake`, `NComm/NComm1.8`, `Ty/src/ty`, `Ty/ty`
+
 ## Disk 248
 
 - window open: `AmiGantt/AmiGantt`, `c/MuchMore`, `Flipper/Flipper`, `Maze/EasyMaze`, `Maze/Maze`, `Maze/PrintEasyMaze`, `Maze/PrintMaze`, `NetHandler/util/netstat`
@@ -571,6 +669,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 
 - window open: `Accordion/Accordion Demo`, `Calculation/Calculation Demo`, `SeaHaven/SeaHaven Demo`
 - exit 0: `c/MuchMore`, `CCLib/loc`, `CCLib/nukelib`, `CCLib/test`
+
+## Disk 263
+
+- window open: `Sentinel/3.5_Megabyte_Version`, `Sentinel/3_Megabyte_Version`
+- exit 0: `c/MuchMore`, `Sentinel/HD_3.5_Megabyte_Version`, `Sentinel/HD_3_Megabyte_Version`, `Sentinel/projector`, `Sentinel/sound.mod`
 
 ## Disk 265
 
@@ -621,6 +724,12 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - running without a window: `Msh/l/MessyFileSystem`
 - exit 1-20: `Msh/c/ignore`, `Msh/c/messyfmt`, `Msh/devs/messydisk.device`
 
+## Disk 331
+
+- window open: `CRobots/CRobots`, `LhArcA/LhArcA`, `PatchLoadSeg/testloadseg`, `VirusUtils/viruskiller`
+- exit 0: `c/MuchMore`, `c/Xicon`, `Csh/Shell`, `Lvr/lvr`, `NTSC-PAL/BootNTSC`, `NTSC-PAL/BootPAL`, `NTSC-PAL/NTSC`, `NTSC-PAL/PAL`, `PatchLoadSeg/patchloadseg`, `VirusUtils/virushunter`
+- exit 1-20: `Iff2Ex/iff2ex`
+
 ## Disk 333
 
 - window open: `MultiPlot/MultiPlot`
@@ -631,6 +740,12 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 
 - exit 0: `c/MuchMore`, `PPMore/PPMore`, `PPShow/PPShow`, `WhatIs/Whatis`
 - exit 1-20: `c/zoo`
+
+## Disk 338
+
+- window open: `SASTools/Vibrator/Interlace`, `SASTools/Vibrator/Vibrator`, `SID/SID`
+- exit 0: `c/lharc`, `c/MuchMore`, `SASTools/BigCLI/BigCLI`, `SASTools/M2ouse/M2ouse`, `SASTools/VirusTools/JAFVK`, `SASTools/VirusTools/KillRLE`
+- running without a window: `SASTools/EatIT/EatIT`, `SASTools/MCP/turboMCP`, `SASTools/UFO/UFO`, `SASTools/WBruise/WBruise`
 
 ## Disk 340
 
@@ -672,6 +787,13 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 1-20: `LockDevice/LockDevice`
 - other exit code: `c/viewilbm`
 
+## Disk 373
+
+- window open: `Multiplot/MultiPlot`
+- exit 0: `c/MuchMore`, `c/Xicon`, `Multiplot/plot2draw`, `Multiplot/plot2mcad`, `Multiplot/Plt/xicon`, `Multiplot/txt_2_icad`
+- running without a window: `Multiplot/Plt/plt-handler`
+- other exit code: `Multiplot/Plt/cf`
+
 ## Disk 374
 
 - window open: `PopArt/PopArt`, `PopArt/PopArtLite`
@@ -688,6 +810,27 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 ## Disk 376
 
 - exit 0: `c/MuchMore`, `c/Xicon`, `Matrix/Matrix.Deutsch`, `Matrix/Matrix.English`, `Plotter/Plotter.Deutsch`, `Plotter/Plotter.English`
+
+## Disk 378
+
+- window open: `ANSIMaster/ANSIMaster`, `c/MuchMore`, `JoyLib/JoyDemo`, `MachIII/MachIII.Unreg`, `MachIII/SetMachIII`, `MuchMore/MuchMore`, `MuchMorePoPa/MuchMorePoPa`, `Observer/Observer`, `TheGuru/GuruEd`, `TheGuru/GuruSettings`
+- exit 0: `Adapt/adapt`, `ANSIMaster/fonts/IBM/8`, `c/Xicon`, `MachIII/AllTitles`, `MachIII/WTFPatch3`
+- running without a window: `TheGuru/TheGuru`, `TheGuru/TheGuru2.0`
+- other exit code: `DevRen/DevRen`
+
+## Disk 379
+
+- window open: `c/MuchMore`, `FileEncrypt/FileEncrypt`, `TheA64Package/A64`, `TheA64Package/InstallA64Font`, `TheA64Package/PrintFile`, `Yawn!/Yawn!`
+- exit 0: `Append/append.deutsch`, `Append/append.english`, `TheA64Package/A64Utilities/64Cmd`, `TheA64Package/A64Utilities/64Dir`, `TheA64Package/A64Utilities/64Print`, `TheA64Package/A64Utilities/64ToAmiga`, `TheA64Package/A64Utilities/AmigaTo64`, `TheA64Package/A64Utilities/Pet2ASCII`, `TheA64Package/A64Utilities/StripLoadAddr`, `Xnum/xnum`
+- other exit code: `LLSort/LLSort`, `TheA64Package/Fonts/A64/6`, `TheA64Package/ROM`
+- cpu exception: `TheA64Package/A64Utilities/64Status`
+
+## Disk 382
+
+- window open: `c/MuchMore`
+- exit 0: `c/lharc`, `Msh/c/Die`
+- running without a window: `Msh/l/MessyFileSystem`
+- exit 1-20: `Msh/c/Ignore`, `Msh/c/MessyFmt`, `Msh/devs/messydisk.device`
 
 ## Disk 383
 
@@ -759,6 +902,13 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - running without a window: `ATCopy/ATCopy`, `MadBlanker/MadBlanker`
 - exit 1-20: `GnuAwk/gawk`, `GnuGrep/egrep`
 
+## Disk 407
+
+- window open: `c/MuchMore`, `WonderSound/WonderSound`
+- exit 0: `c/lharc`, `c/Xicon`, `DMouse/c/dmouse`, `DMouse/l/dmouse-handler`
+- running without a window: `DMouse/l/null-handler`
+- exit 1-20: `Flex/flex`
+
 ## Disk 408
 
 - window open: `c/MuchMore`
@@ -792,6 +942,13 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`, `Din/DinDemo`, `Lila/Lila`, `PPAnim/PPAnim`, `Wrap/Wrap_1.32`
 - exit 0: `c/lharc`, `c/Xicon`
 - other exit code: `c/viewilbm`
+
+## Disk 421
+
+- window open: `c/MuchMore`, `EZAsm/window`, `NoVirus/novirus.brain`, `Zon/Zon-V1`, `Zon/zonfile.12`
+- exit 0: `c/Xicon`, `DMouse/c/dmouse`, `DMouse/l/dmouse-handler`, `NoVirus/NoVirus_Demo`, `Zon/zonfile.05`
+- running without a window: `DMouse/l/null-handler`, `EZAsm/colorchg`, `EZAsm/scroll`, `Zon/zonfile.00`
+- cpu exception: `EZAsm/EZAsm`
 
 ## Disk 423
 
@@ -828,6 +985,12 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `AIBB/AIBB2`, `c/MuchMore`, `Curses/examples/battle/battle`, `Curses/examples/hanoi/hanoi`, `Curses/examples/odds/knight`, `Curses/examples/odds/rain`, `Curses/examples/odds/worms`, `DeluxeChanger/DeluxeChanger`, `HDClick/HDClick_NTSC`, `HDClick/HDClick_PAL`
 - exit 0: `c/Xicon`
 
+## Disk 440
+
+- window open: `3DPlot/3DPlot2`, `c/MuchMore`, `MegaD/MegaD`
+- exit 0: `c/lharc`, `c/Xicon`
+- other exit code: `DMake/dmake`
+
 ## Disk 443
 
 - window open: `c/MuchMore`
@@ -863,6 +1026,20 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 
 - window open: `c/MuchMore`
 - exit 0: `c/lharc`, `c/Xicon`
+
+## Disk 461
+
+- window open: `c/MuchMore`, `c/PPShow`, `DiskPrint/DEUTSCH/DiskPrint2.7.2d`, `DiskPrint/ENGLISH/DiskPrint2.7.2e`, `MandAnim/MandAnim_v1.2`, `SBall/S-Ball`, `TDraw/TDraw`
+- exit 0: `c/Xicon`, `DFrags/dfrags`, `MandAnim/ARPtoLIBS`, `NewList/NewList`, `TDraw/tbar`
+- running without a window: `Tron/NTSC-RESET`, `Tron/Tron`
+- exit 1-20: `TDraw/TRand`
+- other exit code: `DiskPrint/DEUTSCH/ClickMe`, `DiskPrint/ENGLISH/ClickMe`
+- cpu exception: `Logic/Logic_II`
+
+## Disk 463
+
+- window open: `c/MuchMore`, `FileIO/TestFileIO`
+- exit 0: `c/lharc`, `ExecRexx/ExecRexx`, `LibTool/LibTool`
 
 ## Disk 464
 
@@ -918,6 +1095,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`, `TDP/TDP`
 - exit 0: `c/lharc`, `c/Xicon`, `CheckPrt/CheckPrt`
 
+## Disk 480
+
+- window open: `c/MuchMore`, `Cryptor/cryptor.deutsch/cryptor1.0d`, `Cryptor/cryptor.english/cryptor1.0e`, `TplEdit/TPLEDIT`
+- exit 0: `c/lharc`, `NoCare/NoCare`
+
 ## Disk 481
 
 - window open: `c/MuchMore`, `K1/K1`, `TLPatch/SpeechToy`, `TurboMCP/turboMCP`, `WaveMaker/WaveMaker`
@@ -955,6 +1137,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`, `LoanCalc/LC`
 - exit 0: `c/lharc`, `c/Xicon`
 
+## Disk 495
+
+- window open: `AnalytiCalc/Analy`, `AnalytiCalc/AnalyBig`, `c/MuchMore`
+- exit 0: `c/IconJ`, `c/lharc`
+
 ## Disk 497
 
 - window open: `c/MuchMore`, `ChangeColors/ChangeColors`, `ChangeColors/Farben`
@@ -990,6 +1177,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`, `DirWork/dw`
 - exit 0: `c/lharc`, `c/Xicon`
 
+## Disk 512
+
+- window open: `c/MuchMore`, `FlipIt/flip18`, `Solitaire/Solitaire`
+- exit 0: `c/lharc`, `M2Pascal/m2pascal`
+
 ## Disk 514
 
 - window open: `c/MuchMore`, `GearCalc/GearCalc`, `S220to8SVX/S220to8SVX1.4`, `TLog/TLog`
@@ -1000,10 +1192,21 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`, `D110EdDemo/D110EditorDEMO`, `PP/PP`, `SetCCOPTS/SetCCOPTS_NTSC`, `SetCCOPTS/SetCCOPTS_PAL`
 - exit 0: `c/iview`, `c/lharc`, `c/Xicon`
 
+## Disk 517
+
+- window open: `AmiBack/Ami-Back20`, `c/MuchMore`, `CWToy/CWToy`, `Hex/Hex`, `Spliner/Spliner`
+- exit 0: `c/Xicon`
+- exit 1-20: `Aequipot/AequipotN`, `Aequipot/AequipotP`
+- other exit code: `RussianFonts/Fonts/Dzhugashvili/31`, `RussianFonts/Fonts/Russia/28`, `RussianFonts/Fonts/Uljanov/13`, `RussianFonts/Fonts/Uljanov/14`, `RussianFonts/Fonts/Uljanov/18`, `RussianFonts/Fonts/Uljanov/20`, `RussianFonts/Fonts/Uljanov/21`
+
 ## Disk 518
 
 - window open: `AmiDock/amidock`, `c/MuchMore`
 - exit 0: `c/lharc`, `c/Xicon`, `Lister/lister`
+
+## Disk 520
+
+- window open: `c/MuchMore`
 
 ## Disk 521
 
@@ -1100,6 +1303,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`, `c/MultiInstall`, `FreePaint/FPaint`, `LabelMaker/LabelMakerV1.5`, `MambaMove/MambaMove`, `MultiInstall/MultiInstall`, `SandGlass/SandGlass`, `TG/TG Eyes`
 - exit 0: `c/lharc`
 
+## Disk 552
+
+- window open: `c/MuchMore`
+- exit 0: `c/lharc`, `TaskPri/TaskPri`, `TSFSuite/bin/TSFADC_v53`, `TSFSuite/bin/tsff1`, `TSFSuite/bin/tsff2`, `TSFSuite/bin/tsff4`, `TSFSuite/bin/tsfm1`, `TSFSuite/bin/tsfm2`, `TSFSuite/bin/tsfm4`, `TSFSuite/bin/tsx_v64`
+
 ## Disk 555
 
 - window open: `c/MuchMore`, `EasyColor/EasyColor_Demo`, `FED/FED`, `FlashCopy/Flash-Copy`
@@ -1146,6 +1354,14 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 1-20: `Gwin/Examples/changecolor`, `Gwin/Examples/clipdemo`, `Gwin/Examples/colormap2`, `Gwin/Examples/graph`, `Gwin/Examples/graph2`, `Gwin/Examples/graph3`, `Gwin/Examples/menu`, `Gwin/Examples/placeobject`, `Gwin/Examples/request`, `Gwin/Examples/rubberbandbox`, `Gwin/Examples/rubberbandline`, `Gwin/Examples/screentypes`, `Gwin/Examples/speedy`, `Gwin/Examples/spiceplot`, `Gwin/Examples/text`, `Gwin/Examples/three-d`
 - other exit code: `Gwin/Examples/recovermem`
 
+## Disk 572
+
+- window open: `c/MuchMore`, `Multiplot/MultiPlot`
+- exit 0: `c/XIcon`, `CrossFade/CrossFade`, `Multiplot/MPlot_support/plot2draw`, `Multiplot/MPlot_support/plot2mcad`, `Multiplot/MPlot_support/txt_2_icad`
+- running without a window: `Multiplot/Plt/plt-handler`, `ResetHandler/ResetHandler`
+- exit 1-20: `Multiplot/MPlot_support/hpgl2ps`
+- other exit code: `Multiplot/Plt/cf`, `WBStart/WBStarter`
+
 ## Disk 573
 
 - window open: `c/MuchMore`, `MathPlot/MathPlot`, `MultiPlayer/Player`, `Plasma/Plasma_32`, `Plasma/Plasma_32_020`
@@ -1156,6 +1372,12 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 
 - window open: `c/MuchMore`, `MKSLens/MKS_Lens`, `NewZAP/NewZAP`
 - exit 0: `c/lharc`, `c/XIcon`, `DiskSpeed/DiskSpeed`
+
+## Disk 577
+
+- window open: `c/MuchMore`, `TurboQuantum/TurboQuantum`
+- exit 0: `c/lharc`, `c/XIcon`
+- exit 1-20: `LhA/LhA`, `LhA/LhASFX`, `OwnDevUnit/c/lockserial`
 
 ## Disk 581
 
@@ -1176,11 +1398,26 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 0: `GMC/SetGMC`
 - running without a window: `c/LoadImage`
 
+## Disk 588
+
+- window open: `c/MuchMore`
+- exit 0: `c/XIcon`
+- running without a window: `FracBlank/FracBlank_881`, `FracBlank/FracBlank_FFP`
+- exit 1-20: `FifoLib/bin/remcli`, `FifoLib/bin/test`, `FifoLib/l/fifo-handler`
+- other exit code: `MandelSquare/MandelSquare`
+
 ## Disk 589
 
 - window open: `c/MuchMore`
 - exit 0: `c/XIcon`
 - exit 1-20: `c/lha`
+
+## Disk 592
+
+- window open: `c/MuchMore`, `CirclesUp/CirclesUp`, `EZAsm/scrwin`, `LAZi/LAZi`, `LAZi/LAZir`, `NumbersUp/NumbersUp`, `Star/star`
+- exit 0: `EZAsm/EZAsm`, `EZAsm/Mk`, `PublicService/PublicService`
+- exit 1-20: `EZAsm/A68k`
+- other exit code: `EZAsm/Blink`
 
 ## Disk 593
 
@@ -1215,6 +1452,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 1-20: `NewList/LinkStuff/DeleteLink`, `NewList/LinkStuff/MakeLink`, `NewList/NewList6-13`, `NewList/NewList6-20`, `NewList/NewList6-20.020`, `ShadowMaster/config/font-config`, `ShadowMaster/config/no-config`, `ShadowMaster/savers/guard`
 - other exit code: `ThinFonts/fonts/Thin609/10`, `ThinFonts/fonts/Thin609/8`, `ThinFonts/fonts/Thin609/9`, `ThinFonts/fonts/Thin611/11`, `ThinFonts/fonts/Thin611/12`, `ThinFonts/fonts/Thin711/11`, `ThinFonts/fonts/Thin711/12`
 
+## Disk 598
+
+- window open: `c/MuchMore`, `DX100/DX100`, `FB-01/FB-01`, `TX81z/TX81Z`
+- exit 0: `ANSI/ansi`
+
 ## Disk 600
 
 - window open: `c/MuchMore`, `Env/Env`, `MemCheck/MemCheckInstaller`, `Multi_Player/multi_player`, `Paragon/Paragon`, `Rothello/Rothello`
@@ -1228,6 +1470,20 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`, `MathsAdv/TheMathsAventure`
 - exit 0: `c/lharc`, `c/XIcon`, `JM/JM-Handler.68000`, `MBPress/MBPress`
 - exit 1-20: `JM/JM`, `JM/JM.68000`, `JM/pri`, `JM/pri.68000`, `JM/ps`, `JM/ps.68000`, `JM/stat`, `JM/stat.68000`, `JM/taskinfo`, `JM/taskinfo.68000`, `JM/uptime`, `JM/uptime.68000`
+
+## Disk 603
+
+- window open: `c/MuchMore`, `DungeonMap/DungeonMap`
+- exit 0: `c/XIcon`, `ICONtrol/ICONtrol`
+- exit 1-20: `c/lha`
+
+## Disk 604
+
+- window open: `ArpRequest/ARPtoDF0`, `c/MuchMore`
+- exit 0: `c/XIcon`
+- running without a window: `RingWar/RingWar`
+- exit 1-20: `c/lha`
+- other exit code: `MIDIstuff/Algo`, `MIDIstuff/ClockD`, `MIDIstuff/Control`, `MIDIstuff/Dump`, `MIDIstuff/Echo`, `MIDIstuff/Holder`, `MIDIstuff/Keys`, `MIDIstuff/Ports`, `MIDIstuff/Recorder`
 
 ## Disk 605
 
@@ -1249,6 +1505,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 
 - window open: `c/MuchMore`, `FastLife/FastLife`, `Vertex/Vertex`
 - running without a window: `CloneCmdKeys/CloneCommandKeys`
+
+## Disk 609
+
+- window open: `AutoPort/AutoPort`, `bBaseII/bBaseII`, `bBaseII/bBaseII50K`, `BootPic/BootPic`, `c/MuchMore`, `CryptoKing/CK`
+- exit 0: `c/IView`, `c/XIcon`, `STScan/stscan_ntsc`, `STScan/stscan_pal`
 
 ## Disk 610
 
@@ -1277,11 +1538,24 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 0: `c/XIcon`
 - exit 1-20: `c/lha`
 
+## Disk 619
+
+- window open: `AmiGazer/AmiGazer`, `c/MuchMore`, `SysInfo/SysInfo`
+- exit 0: `c/XIcon`, `IFF/IFF`, `Set040/Set040`, `Set040/Utilities/kickspeed`, `Set040/Utilities/mmusr`
+- exit 1-20: `c/lha`
+
 ## Disk 623
 
 - window open: `AIB/AIB`, `c/MuchMore`, `RemapInfo/RemapInfo`, `ReqTools/demo/demo`
 - exit 0: `MakeIcon/MakeIcon`, `PPLib/LoadPPLib`, `ReqTools/RTPatch/RTPatch`
 - running without a window: `WindowTiler/WindowTiler`
+
+## Disk 624
+
+- window open: `c/MuchMore`, `MachIV/MachIV`, `MachIV/SetMachIV`, `PCMenu/PCMenu`
+- exit 0: `MachIV/Beep`
+- running without a window: `MachIV/SimpleBlanker`
+- exit 1-20: `c/lha`
 
 ## Disk 626
 
@@ -1307,6 +1581,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `Attacks/Attacks`, `c/MuchMore`, `Copper/Copper`
 - exit 0: `c/XIcon`, `MrED/fonts/ansi/8`, `MrED/MrED1.20`, `PrintFiles/Deutsch/PrintFiles_D`, `PrintFiles/English/PrintFiles_E`
 
+## Disk 633
+
+- window open: `c/MuchMore`, `GALer/GALer`, `PlansDemo/PlansDemo`, `PlansDemo/VED`, `SoftLock/SoftLock`
+- running without a window: `GALer/GALerTest`
+
 ## Disk 634
 
 - window open: `c/MuchMore`, `NewDefTool/NewDefTool`, `Slicer/Slicer`
@@ -1317,6 +1596,12 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`, `Electron/Electron`, `EnvPrint/EnvPrint`, `LISA/Kickstart 1.3`, `LISA/OS 2.0`, `MemMan/MemMan`, `SmallPalette/SmallPalette`, `TurboLife/TurboLife`, `WizardClock/WizardClock`
 - exit 0: `c/IView`, `Henon/Henon`
 - exit 1-20: `Alert/Alert`
+
+## Disk 638
+
+- window open: `c/MuchMore`, `Run68010/Run68010`
+- exit 0: `c/lharc`, `ShellTimer/ShellTimer`
+- running without a window: `ShellTimer/ShellTimerDaemon`
 
 ## Disk 639
 
@@ -1375,6 +1660,14 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 1-20: `c/lha`
 - other exit code: `501/Fonts/Helvetica/24`, `501/Fonts/Helvetica/9`, `501/Fonts/ruby/12`, `501/Fonts/ruby/15`, `501/Fonts/ruby/8`
 
+## Disk 654
+
+- window open: `c/MuchMore`
+- exit 0: `NewBoot/NBInstall_NTSC`, `NewBoot/NBInstall_PAL`
+- running without a window: `WBLink/WBLink`
+- exit 1-20: `c/lha`
+- other exit code: `2View/2View`, `DSound/DSound`
+
 ## Disk 656
 
 - window open: `c/MuchMore`, `JbSpool/JbSpool`, `SurfacePlot/SurfacePlot`
@@ -1426,6 +1719,12 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 
 - window open: `c/MEDPlayer`, `c/MuchMore`, `PopUpMenu/PopUpMenu`
 
+## Disk 668
+
+- window open: `c/MuchMore`, `Textra/Textra`
+- running without a window: `Exploding/WBStartup/ExpLayers`
+- exit 1-20: `c/lha`
+
 ## Disk 669
 
 - window open: `c/MuchMore`, `Leggi/Leggi`, `Leggi/LeggiPrefs`, `Leggi/LG`, `VirusChecker/Virus_Checker`
@@ -1437,6 +1736,14 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`
 - exit 1-20: `c/lha`
 
+## Disk 673
+
+- window open: `c/MuchMore`
+- exit 0: `c/XIcon`, `ShellTools/History`, `ShellTools/Recorder`
+- running without a window: `Offender/Offender_NTSC`, `Offender/Offender_PAL`
+- exit 1-20: `c/lha`, `ShellTools/Foreach`, `ShellTools/Pipe`
+- other exit code: `Offender/Fonts/Script/15`, `Offender/Fonts/Script/20`
+
 ## Disk 676
 
 - window open: `c/MuchMore`
@@ -1445,6 +1752,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 
 - window open: `c/MuchMore`, `ReOrg/Deutsch/V2.1/ReOrg`, `ReOrg/English/V2.1/ReOrg`, `ResAnalyzer/ResAnalyzer`
 - exit 0: `PPLib/LoadPPLib`, `ReOrg/Deutsch/V1.1/ReOrg`, `ReOrg/English/V1.1/ReOrg`
+
+## Disk 679
+
+- window open: `Backcoupling/English/Backcoupling`, `c/MuchMore`
+- exit 1-20: `Backcoupling/German/Rückkopplung`, `c/zoo`
 
 ## Disk 680
 
@@ -1480,6 +1792,12 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 0: `c/XIcon`, `PowerPlayer/PMC`, `XPRD/XPRD`, `XPRD/XPRD.030`
 - running without a window: `FracBlank/FracBlank_881`, `FracBlank/FracBlank_FFP`, `XSB/xsbcx`
 - exit 1-20: `XSB/testxsb`
+
+## Disk 688
+
+- window open: `c/MuchMore`, `OctaMEDPlayer/OctaMEDPlayer`, `ScreenSnap/ScreenSnap`
+- exit 0: `OctaMEDPlayer/Programmers/ProPlayer/objconv`
+- exit 1-20: `UpdateIcon/UpdateIcon`
 
 ## Disk 689
 
@@ -1601,15 +1919,40 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`, `PowerVisor/docs/searchit.gcc`
 - exit 0: `PowerVisor/docs/ConvertGuide2Doc`, `PowerVisor/docs/searchit`, `PowerVisor/docs/searchit.lc`
 
+## Disk 741
+
+- window open: `BioComp/BioComp`, `c/MuchMore`
+- exit 0: `Shell2Front/Shell2Front`
+- exit 1-20: `c/lha`, `ShowI/ShowI`, `Sizer/Sizer`
+
+## Disk 742
+
+- window open: `c/MuchMore`, `CloseWD/CloseWD`, `ColorSwitch/ColorSwitch`, `KeyClick/keyclick`
+- exit 0: `AList/AList`, `ICalc/icalc`, `SetPrefs/SetPrefs`
+- running without a window: `Pal/pal`, `PatchLace/patchlace`
+
 ## Disk 744
 
 - window open: `AutoRunner/AutoRunner`, `c/MuchMore`, `FO2/FO2`, `FO2/Sources_FO2/FO2`, `Hextract/Hextract`, `P-Index/indexbuilder`, `Statistics/Statistics1.26`
 - exit 0: `FO/FO`, `IList/IList`, `NFD/NFD`, `P-Index/itb`, `P-Index/P-Index`, `P-Index/P-Reader`, `P-Reader/P-Reader`
 
+## Disk 748
+
+- window open: `c/MuchMore`, `DeliTracker/DeliTracker_1.3`, `DeliTracker/DeliTracker_2.x`
+- exit 0: `DeliTracker/c/Echo`, `DeliTracker/c/EndCLI`, `DeliTracker/c/IconX`, `DeliTracker/Developer/Developer.run`
+- exit 1-20: `DeliTracker/c/Copy`
+- other exit code: `DeliTracker/DeliPlayers/Delta1.0`, `DeliTracker/DeliPlayers/Delta2.0`, `DeliTracker/DeliPlayers/DSS`, `DeliTracker/DeliPlayers/EMS`, `DeliTracker/DeliPlayers/FC1.3`, `DeliTracker/DeliPlayers/FC1.4`, `DeliTracker/DeliPlayers/Fred`, `DeliTracker/DeliPlayers/FTM`, `DeliTracker/DeliPlayers/GMC`, `DeliTracker/DeliPlayers/Hippel`, `DeliTracker/DeliPlayers/Hippel-COSO`, `DeliTracker/DeliPlayers/IFF-8SVX`, `DeliTracker/DeliPlayers/IFF-SMUS`, `DeliTracker/DeliPlayers/JamCracker`, `DeliTracker/DeliPlayers/KRIS`, `DeliTracker/DeliPlayers/M.O.N`, `DeliTracker/DeliPlayers/MarkII`, `DeliTracker/DeliPlayers/MED`, `DeliTracker/DeliPlayers/Mugician`, `DeliTracker/DeliPlayers/Music-Ass`, `DeliTracker/DeliPlayers/NoiseTrackerPak`, `DeliTracker/DeliPlayers/npacker2`, `DeliTracker/DeliPlayers/npacker3`, `DeliTracker/DeliPlayers/OctaMED`, `DeliTracker/DeliPlayers/OKPlay`, `DeliTracker/DeliPlayers/PlayerStore/TestPlayer`, `DeliTracker/DeliPlayers/PROMIZER`, `DeliTracker/DeliPlayers/SaPlayer`, `DeliTracker/DeliPlayers/SIDMon1.0`, `DeliTracker/DeliPlayers/SIDMon2.0`, `DeliTracker/DeliPlayers/SoundFX13`, `DeliTracker/DeliPlayers/SoundFX20`, `DeliTracker/DeliPlayers/SoundMon`, `DeliTracker/DeliPlayers/ST26`, `DeliTracker/DeliPlayers/StarTrekker4AM`, `DeliTracker/DeliPlayers/TFMX_1.5`, `DeliTracker/DeliPlayers/TFMX_7V`, `DeliTracker/DeliPlayers/TFMX_Pro`, `DeliTracker/DeliPlayers/TME`, `DeliTracker/DeliPlayers/Whittaker`
+
 ## Disk 755
 
 - window open: `c/MuchMore`
 - exit 0: `c/pmorenuts`, `OctaMED/OctaMED`
+
+## Disk 756
+
+- window open: `c/MuchMore`, `Run68013/Run68013`
+- exit 0: `c/XIcon`, `PopUpMenu/PopUpMenu`
+- exit 1-20: `c/lha`
 
 ## Disk 758
 
@@ -1694,6 +2037,12 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 0: `AppISizer/AppISizer`, `GetSC/GetSC`, `SetSC/SetSC`, `Spartan/generic_version/SetBase2.3`, `Spartan/generic_version/spartan.device`, `Spartan/true_SCSI_version/SetBase2.4`, `Spartan/true_SCSI_version/spartan.device`
 - exit 1-20: `MakeInfo/makeinfo`, `MakeInfo/texindex`, `RIVer/RIVer`
 
+## Disk 789
+
+- window open: `c/MuchMore`, `PongoDemo/PoNGoDEMO`
+- exit 0: `c/XIcon`, `QMouse/QMouse`
+- exit 1-20: `MakeDMake/MakeDMake`
+
 ## Disk 791
 
 - window open: `c/MuchMore`, `HSV/HSV`, `Replex/Replex`
@@ -1712,6 +2061,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`, `ReflexFinal/ReflexFinal`, `SOUNDEffect/Version_1.30`
 - running without a window: `Snap/minsnap`, `Snap/snap`
 
+## Disk 795
+
+- window open: `c/MuchMore`
+- exit 0: `c/XIcon`, `UnDelete/UnDelete`
+
 ## Disk 796
 
 - window open: `c/MuchMore`
@@ -1729,6 +2083,22 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 0: `AppISizer/AppISizer`, `QMouse/QMouse`
 - exit 1-20: `Fd2AsmInc/fd2AsmInc`
 
+## Disk 803
+
+- window open: `c/MuchMore`, `HyperANSI/HyperANSI`, `MiniPac/Minipac`, `SCAN8800/SCAN8800`, `SCAN8800/SCAN8800_T`
+- exit 0: `c/IView`
+- running without a window: `SCAN8800/Example_in_C/SCAN8800_1`, `SCAN8800/Example_in_C/SCAN8800_2`
+- exit 1-20: `Hackdisk/HackDiskTest`
+- other exit code: `HyperANSI/Fonts/HyperANSI/8`
+- cpu exception: `Hackdisk/hackdisk.device`
+
+## Disk 804
+
+- window open: `AmigaWorld/AmigaWorld`, `c/MuchMore`, `DiskMate/DiskMate`, `Euphorion/Euphorion-Game`, `TrueED/TrueED`
+- exit 0: `c/XIcon`, `Password/Password`
+- running without a window: `PubChange/PubChange`
+- other exit code: `AmigaWorld/Fonts/Lucifer/8`
+
 ## Disk 805
 
 - window open: `c/MuchMore`, `CDTV-Player/CDTV-PLAYER1.5`, `Clouds/Clouds`
@@ -1742,6 +2112,12 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 0: `bsh/bsh`, `bsh/ls`
 - exit 1-20: `bsh/lodlib`
 - other exit code: `bsh/test`
+
+## Disk 816
+
+- window open: `c/MuchMore`, `Egypt/Egypt`, `Look/LookV1.6`
+- exit 0: `c/XIcon`
+- exit 1-20: `c/lha`
 
 ## Disk 817
 
@@ -1799,6 +2175,18 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 
 - window open: `c/MuchMore`
 
+## Disk 831
+
+- window open: `c/MuchMore`
+- exit 1-20: `c/lha`
+- other exit code: `GrabKick/GrabKick`
+
+## Disk 832
+
+- window open: `c/MuchMore`
+- exit 0: `NameThatMonster/NameThatMonster`
+- exit 1-20: `c/lha`, `FakeKey/FakeKey`
+
 ## Disk 834
 
 - window open: `c/MuchMore`, `WBGenie/WBGenie`
@@ -1829,6 +2217,18 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - running without a window: `AniMan/AniMan5`
 - other exit code: `GifInfo/GifInfo`
 
+## Disk 842
+
+- window open: `c/MuchMore`
+- exit 1-20: `c/lha`
+- cpu exception: `AntiCicloVir/AntiCicloVir`
+
+## Disk 843
+
+- window open: `BrowserII/2.0/BD`, `BrowserII/2.0/BrowserII`, `C/MuchMore`, `C/MuchMorePoPa`, `MeMeter/MeMeter`, `ParM/1.3/ParM`, `ParM/1.3/SetMouse`, `ParM/2.0/ParM`, `ParM/2.0/SetMouse`
+- exit 0: `C/LirePic`, `ParM/1.3/C/End`, `ParM/1.3/C/ParMCD`, `ParM/1.3/C/WaitReturn`, `ParM/2.0/C/End`, `WBRun/1.3/WBRun`, `WhatIs/2.0/AddIcon`, `WhatIs/2.0/For`, `WhatIs/AskReparse`
+- exit 1-20: `BrowserII/1.3/BD`, `BrowserII/1.3/BrowserII`, `BrowserII/2.0/C/BaseName`, `BrowserII/2.0/C/For`, `BrowserII/2.0/C/TackOn`, `BrowserII/2.0/C/VolName`, `ParM/2.0/C/ParMCD`, `WBRun/2.0/WBRun`
+
 ## Disk 844
 
 - window open: `c/MuchMore`, `DBB/DBB`, `DiskPrint/Deutsch/DiskPrint`, `DiskPrint/Deutsch/FullView`, `DiskPrint/English/MuchMore`, `DiskPrint/English/Title`
@@ -1856,6 +2256,13 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`, `KeyCall/Keycall`, `KeyCall/WB2_Icon`
 - exit 0: `Banner/banner`, `c/XIcon`, `KeyCall/KeyMenu`, `KeyCall/More`, `LP/files`, `LP/lp`, `LP/ti`
 - exit 1-20: `c/lha`
+
+## Disk 857
+
+- window open: `c/MuchMore`, `SolitaireSamp/Solitaire Sampler`, `UDraw/UDraw`
+- exit 0: `c/XIcon`, `Eval/Eval`, `MakePatch/libs/PTool.Library`, `MakePatch/MakePatch`, `MakePatch/PatchEm`
+- other exit code: `SolitaireSamp/fonts/Times/24`, `SolitaireSamp/fonts/topaz/11`, `UDraw/Fonts/Thin/7`, `UDraw/Fonts/Tpz/14`
+- cpu exception: `UDraw/devs/keymaps/UDraw`
 
 ## Disk 858
 
@@ -1894,6 +2301,13 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`, `CL_SEP92/FullView`, `Clock/Clock`, `Uhr/Uhr`
 - exit 0: `c/XIcon`, `Clock/c/Sam`
 
+## Disk 873
+
+- window open: `c/MuchMore`, `Cross/Cross`
+- exit 0: `c/XIcon`, `FInf/FInf`
+- exit 1-20: `c/lha`
+- other exit code: `MRIconSort/MRIconSort`
+
 ## Disk 874
 
 - window open: `c/MuchMore`, `DFA/DFA/DFA`, `DFA/DFA_020/DFA`
@@ -1901,6 +2315,13 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - running without a window: `TWA/TWA`
 - exit 1-20: `DFA/c/lha`
 - other exit code: `DFA/locale/Languages/suomi.language`
+
+## Disk 875
+
+- window open: `ADoc/ADoc`, `APrf/APrf`, `APrf/APrfEnglish`, `AZap/AZap`, `Blanker/Blanker`, `Blanker/ReqTools/ReqTools`, `c/MuchMore`, `SeekSpeed/SeekSpeed`
+- exit 0: `Blanker/Blankers/Clock`, `Blanker/Blankers/Moire`, `Blanker/Blankers/Text`, `c/XIcon`
+- exit 1-20: `ADoc/AutoConvert`
+- other exit code: `ADoc/reqtools.library13`, `ADoc/reqtools.library20`, `KillAGA/KillAGA`
 
 ## Disk 877
 
@@ -1937,6 +2358,14 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 0: `FHSpread/FHHC`, `JACOsub/fonts/JACOsub/29.4C`, `JACOsub/fonts/JACOsub/36.4C`, `JACOsub/jconvert`, `MakeLink/makelink`, `NBuff/NBuffDemo`, `NBuff/NBuffDemo_fast`, `SegTextMaster/Examples/example`, `ThrowMouse/throwmouse`, `X10Commander/X10 COMMANDER`
 - other exit code: `JACOsub/fonts/JACOsub/24e`
 
+## Disk 888
+
+- window open: `c/MuchMore`, `MainActor/MainActor`
+- exit 0: `CFN/cfn_newshell`
+- running without a window: `CFN/cfn`, `SwitchWindow/SwitchWindow`
+- exit 1-20: `NewList/Misc/DeleteLink`, `NewList/Misc/MakeLink`, `NewList/NewList8`, `NewList/Newlist8.030`
+- other exit code: `MainActor/Anim_Loaders/IFF-Anim5`, `MainActor/Anim_Loaders/IFF-Anim7_16`, `MainActor/Anim_Loaders/IFF-Anim7_32`, `MainActor/Anim_Loaders/IFF-AnimBrush`, `MainActor/Anim_Savers/IFF-Anim5`, `MainActor/Anim_Savers/IFF-Anim7_16`, `MainActor/Anim_Savers/IFF-Anim7_32`, `MainActor/Pic_Loaders/IFF`, `MainActor/Pic_Savers/ICON`, `MainActor/Pic_Savers/IFF`, `NewList/Misc/SetCon`
+
 ## Disk 889
 
 - window open: `c/MuchMore`, `DiskCat/DiskCat`, `DxConverter/DeluxeConverter`
@@ -1952,6 +2381,12 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 
 - window open: `c/MuchMore`, `DviHp/DviHp`, `Look/LookV1.9`, `MouseAideDEMO/MouseAideDEMO`, `TeXPrt/TeXPrt`
 - exit 0: `DviHp/HP_LJ_DviHp`, `Gemini10X/Gemini-10X`, `Indent/indent`
+
+## Disk 894
+
+- window open: `AntiRascism/AntiRaBB/AntiRaBB`, `c/MuchMore`, `CDTV-Player/cdtv-player`, `LazyBench/LazyBench1.3`, `LazyBench/LazyBench2.0`
+- exit 0: `c/XIcon`, `Resize/resize`
+- cpu exception: `GreekFont/Devs/Keyboards/greek`
 
 ## Disk 897
 
@@ -2036,6 +2471,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - exit 0: `MAGICPUBNAME/MagicPubName`, `RAWINSERT/RawInsert`, `SETENV39/SetEnv`
 - exit 1-20: `MAGICCLIP/MagicClip`
 
+## Disk 924
+
+- window open: `C/MuchMore`, `EDWORDPRO/EdWordPro`, `HD_FREQUENCY/HD_Frequency`, `HD_FREQUENCY/HD_Frequency1mb`, `P-COMPRESS2/P-Compress2`, `P-READER/P-Reader`, `S-OMNI/S-Omni`, `S-OMNI/script.se`, `WB-VERSION/WB-Version`
+- exit 0: `EDWORDPRO/XIcon`, `S-EXEC/S-Exec`, `S-OMNI/REXXcomd.se`, `S_ANIM5/S_Anim5`
+
 ## Disk 928
 
 - window open: `ANNOTATE/Ann`, `C/MuchMore`, `DEFPUBSCREEN/DefPubScreen`, `MISERPRINT/MiserPrint`, `PRIMAN/PriMan`, `TEXFORMAT/NON-MUI/TeXFormat`
@@ -2043,6 +2483,11 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - running without a window: `ADDTOOLS/AddTools`
 - exit 1-20: `TEXFORMAT/TEXPRT/TeXPrt.68000`
 - other exit code: `MRCHOICE/MultiRequestChoice`, `TEXFORMAT/MUI/TeXFormat`
+
+## Disk 929
+
+- window open: `C/MuchMore`, `MEGAD/MDDisk`, `MEGAD/MDPalette`, `WBVWM/WBvwm`
+- exit 0: `MEGAD/MDPrefs`, `MEGAD/MegaD`
 
 ## Disk 930
 
@@ -2181,6 +2626,14 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 - window open: `c/MuchMore`, `QuickFile/QFDefine`, `QuickFile/QuickFile`, `RCON/l/RCON-Server`, `RCON/Prefs/RCON-Prefs`
 - exit 1-20: `RCON/c/Setkey`
 
+## Disk 978
+
+- window open: `c/MuchMore`, `MiserPrint/MiserPrint`
+- exit 0: `MouseClock/SetMClock`, `NewEdit/Source/debug`
+- running without a window: `NewEdit/NewEdit`
+- exit 1-20: `Man/Man`
+- other exit code: `MakeCat/MakeCat`, `MakeCat/UnMakeCat`
+
 ## Disk 979
 
 - window open: `c/MuchMore`, `KeysPlease/KeysPlease`, `SnoopLibs/SnoopLibs_v0.9`, `StartWindow/C/MuchMore`, `StartWindow/StartWindow`, `StartWindow/StartWindowD`, `StartWindow/StartWindowE`, `SuperDuper/SD`
@@ -2241,3 +2694,10 @@ demonstrations, programs that fail the same way on 3.1); the lxa bugs among them
 
 - window open: `c/MuchMore`, `MTool/MI`, `MTool/MTool`, `MTool/Prefs/MTool`
 - other exit code: `MTool/Fonts/DatMon/8`, `MTool/Fonts/Fineline/11`, `MTool/Fonts/Fineline/8`
+
+## Disk 1000
+
+- window open: `c/MuchMore`, `PolyFit/PolyFit`
+- exit 0: `Enforcer/Enforcer`, `Enforcer/LawBreaker`, `Enforcer/Move4K`, `Enforcer/RebootOff`, `Enforcer/SegTracker`
+- running without a window: `BTNtape/btn-handler`, `BTNtape/tapemon`
+- exit 1-20: `Enforcer/FindHit`

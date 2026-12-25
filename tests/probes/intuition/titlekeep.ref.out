@@ -1,0 +1,24 @@
+-- active
+open: 224 0x3bf52914
+text changed, -1 -1: 224 0x3bf52914
+-1 and a screen title: 224 0x3bf52914
+text changed, the same screen title: 224 0x3bf52914
+text changed, screen title NULL: 224 0x3bf52914
+Window->Title changed, -1 -1: 224 0x3bf52914
+NULL: 224 0x3bf52914
+-- inactive
+open: 224 0x2fbd1dde
+text changed, -1 -1: 224 0x2fbd1dde
+-1 and a screen title: 224 0x2fbd1dde
+text changed, the same screen title: 224 0x2fbd1dde
+text changed, screen title NULL: 224 0x2fbd1dde
+Window->Title changed, -1 -1: 224 0x2fbd1dde
+NULL: 224 0x2fbd1dde
+-- no gadgets
+open: 197 0x775607c4
+text changed, -1 -1: 197 0x775607c4
+-1 and a screen title: 197 0x775607c4
+text changed, the same screen title: 197 0x775607c4
+text changed, screen title NULL: 197 0x775607c4
+Window->Title changed, -1 -1: 197 0x775607c4
+NULL: 197 0x775607c4

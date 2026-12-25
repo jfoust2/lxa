@@ -18,6 +18,7 @@ static void pal(const char *name, WORD w, WORD h, ULONG depth, Tag t2, ULONG d2)
  * the cells ("pen@start" relative to the gadget's corner) */
 static Tag g_itag = TAG_IGNORE;
 static ULONG g_idata;
+static ULONG g_color;
 
 static void px(const char *name, struct Screen *scr, WORD w, WORD h, ULONG depth, WORD rx, WORD ry)
 {
@@ -27,7 +28,7 @@ static void px(const char *name, struct Screen *scr, WORD w, WORD h, ULONG depth
     WORD i, last;
 
     tags[0].ti_Tag = GTPA_Depth; tags[0].ti_Data = depth;
-    tags[1].ti_Tag = GTPA_Color; tags[1].ti_Data = 0;
+    tags[1].ti_Tag = GTPA_Color; tags[1].ti_Data = g_color;
     tags[2].ti_Tag = g_itag;     tags[2].ti_Data = g_idata;
     tags[3].ti_Tag = TAG_END;    tags[3].ti_Data = 0;
     g_ng.ng_LeftEdge = 20; g_ng.ng_TopEdge = 4;
@@ -152,6 +153,11 @@ int main(void)
     g_itag = GTPA_IndicatorWidth; g_idata = 50;
     px("pixels 333x39 depth 4 indicator width 50", scr, 333, 39, 4, 100, 12);
     px("pixels 333x39 depth 2 indicator width 50", scr, 333, 39, 2, 100, 12);
+    /* Fish 929 MDPalette: the selected colour is not the background */
+    g_color = 1; g_idata = 25;
+    px("pixels 188x24 depth 2 indicator width 25, colour 1", scr, 188, 24, 2, 70, 12);
+    px("pixels 100x12 depth 2 indicator width 25, colour 1", scr, 100, 12, 2, 40, 6);
+    g_color = 0; g_idata = 50;
     px("pixels 120x120 depth 4 indicator width 50", scr, 120, 120, 4, 80, 30);
     g_itag = GTPA_IndicatorHeight; g_idata = 10;
     px("pixels 333x39 depth 4 indicator height 10", scr, 333, 39, 4, 100, 20);
