@@ -938,6 +938,23 @@ void lxa_trigger_vblank(void)
     g_pending_irq |= (1 << 3);  /* Level 3 = VBlank */
 }
 
+/*
+ * For the wait loops below: a VBlank every 50000 emulated cycles, so that
+ * input, timer.device and Intuition go on although no SIGALRM comes.  The
+ * virtual clock raises its own VBlanks at the end of every frame; extra ones
+ * would run WaitTOF(), IntuiTicks and VBlank servers ten times too fast.
+ */
+static void api_wait_vblank(int *cycles_since_vblank, int cycles)
+{
+    if (vclock_deterministic())
+        return;
+    *cycles_since_vblank += cycles;
+    if (*cycles_since_vblank >= 50000) {
+        lxa_trigger_vblank();
+        *cycles_since_vblank = 0;
+    }
+}
+
 bool lxa_is_idle(void)
 {
     if (!g_api_initialized) return false;
@@ -1090,11 +1107,8 @@ int lxa_run_until_exit(int timeout_ms)
     while (g_running) {
         /* Periodically trigger VBlank to ensure input events and timer
          * callbacks are processed even when SIGALRM doesn't fire fast
-         * enough (common in test/headless mode). */
-        /* 50 x 10000 cycles is one PAL frame of the virtual clock.  On the
-         * NTSC machine (416666 cycles a frame) the clock alone raises the
-         * VBlank: an extra one would double the frame rate programs see. */
-        if (++cycle_count % 50 == 0 && !(g_ntsc && vclock_deterministic())) {
+         * enough.  The virtual clock raises the VBlanks itself. */
+        if (++cycle_count % 50 == 0 && !vclock_deterministic()) {
             lxa_trigger_vblank();
         }
 
@@ -1339,7 +1353,6 @@ bool lxa_wait_window_drawn(int index, int timeout_ms)
 
     api_deadline_t deadline;
     int cycles_since_vblank = 0;
-    const int cycles_per_vblank = 50000;
 
     api_deadline_start(&deadline, timeout_ms);
 
@@ -1349,13 +1362,7 @@ bool lxa_wait_window_drawn(int index, int timeout_ms)
             return true;
 
         lxa_run_cycles(10000);
-        cycles_since_vblank += 10000;
-
-        if (cycles_since_vblank >= cycles_per_vblank)
-        {
-            lxa_trigger_vblank();
-            cycles_since_vblank = 0;
-        }
+        api_wait_vblank(&cycles_since_vblank, 10000);
 
         if (api_deadline_expired(&deadline))
             return false;
@@ -1508,17 +1515,10 @@ bool lxa_wait_idle(int timeout_ms)
     api_deadline_start(&deadline, timeout_ms);
 
     int cycles_since_vblank = 0;
-    const int cycles_per_vblank = 50000;  /* Trigger VBlank every 50k cycles */
 
     while (!display_event_queue_empty()) {
         lxa_run_cycles(1000);
-        cycles_since_vblank += 1000;
-
-        /* Trigger VBlank periodically to process queued events */
-        if (cycles_since_vblank >= cycles_per_vblank) {
-            lxa_trigger_vblank();
-            cycles_since_vblank = 0;
-        }
+        api_wait_vblank(&cycles_since_vblank, 1000);
 
         if (api_deadline_expired(&deadline)) return false;
     }
@@ -1534,17 +1534,10 @@ bool lxa_wait_windows(int count, int timeout_ms)
     api_deadline_start(&deadline, timeout_ms);
 
     int cycles_since_vblank = 0;
-    const int cycles_per_vblank = 50000;  /* Trigger VBlank every 50k cycles */
 
     while (lxa_get_window_count() < count && g_running) {
         lxa_run_cycles(10000);
-        cycles_since_vblank += 10000;
-        
-        /* Trigger VBlank periodically to process events and let Intuition work */
-        if (cycles_since_vblank >= cycles_per_vblank) {
-            lxa_trigger_vblank();
-            cycles_since_vblank = 0;
-        }
+        api_wait_vblank(&cycles_since_vblank, 10000);
 
         if (api_deadline_expired(&deadline)) return false;
     }
@@ -1577,11 +1570,7 @@ bool lxa_wait_program_exit(int timeout_ms)
 
     while (!lxa_program_exited()) {
         lxa_run_cycles(10000);
-        cycles_since_vblank += 10000;
-        if (cycles_since_vblank >= 50000) {
-            lxa_trigger_vblank();
-            cycles_since_vblank = 0;
-        }
+        api_wait_vblank(&cycles_since_vblank, 10000);
         if (api_deadline_expired(&deadline)) return false;
     }
     return true;
@@ -1595,18 +1584,10 @@ bool lxa_wait_exit(int timeout_ms)
     api_deadline_start(&deadline, timeout_ms);
 
     int cycles_since_vblank = 0;
-    const int cycles_per_vblank = 50000;  /* Trigger VBlank every 50k cycles */
 
     while (g_running) {
         lxa_run_cycles(10000);
-        cycles_since_vblank += 10000;
-
-        /* Trigger VBlank periodically - needed for timer.device processing,
-         * Intuition event delivery, and task scheduling during exit */
-        if (cycles_since_vblank >= cycles_per_vblank) {
-            lxa_trigger_vblank();
-            cycles_since_vblank = 0;
-        }
+        api_wait_vblank(&cycles_since_vblank, 10000);
 
         if (api_deadline_expired(&deadline)) return false;
     }

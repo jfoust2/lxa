@@ -5,6 +5,8 @@
  * friend bitmap, InitBitMap() bitmaps laid out by hand, and the bitmaps of
  * screens opened in different ways.  For each: BytesPerRow, the Flags byte,
  * the BMA_* attributes and how the planes lie relative to each other.
+ * bmattr.ref.out is a 3.1 with screenmode prefs, bmattr.classic.ref.out one
+ * without (lxa --classic): the Workbench has plain planes there.
  */
 #include <exec/types.h>
 #include <exec/memory.h>

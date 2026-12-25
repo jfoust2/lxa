@@ -410,6 +410,10 @@ int op_illg(int level)
             m68k_set_reg(M68K_REG_D0, g_ntsc ? 1 : 0);
             break;
 
+        case EMU_CALL_CLASSIC:
+            m68k_set_reg(M68K_REG_D0, g_classic ? 1 : 0);
+            break;
+
         case EMU_CALL_WB_WINDOW:
         {
             uint32_t win = m68k_get_reg(NULL, M68K_REG_D1);

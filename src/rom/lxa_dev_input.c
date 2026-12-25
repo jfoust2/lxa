@@ -268,48 +268,53 @@ void _input_device_inject(struct InputEvent *event)
 }
 
 /*
- * Called every VBlank: input.device sends an IECLASS_TIMER event through
- * the handler chain ten times a second (AmigaOS 3.1, probe
- * commodities/stream; screen blankers count them).
+ * Time for the next timer event?  Like 3.1's input.device, which asks
+ * timer.device for another 0.1 s after each one, so that the event comes with
+ * the first VBlank after more than 0.1 s: every 6th frame on PAL, every 7th
+ * on NTSC (probes intuition/tickrate, intuition/basetime).  Each one is an
+ * IntuiTick and moves Intuition's clock.  System time, not a count of VBlank
+ * interrupts: test harnesses trigger extra ones.
  */
-void _input_device_VBlankHook(void)
+#define INPUT_TIMER_MICROS 102000   /* 0.1 s, and never the VBlank at 0.1 s sharp */
+
+static BOOL input_timer_due(void)
 {
     struct InputBase *inputbase = g_input_base;
-    struct InputEvent timer, *rest, *ie, *head = NULL, *tail = NULL;
     struct timeval now;
 
     if (!inputbase)
-    {
-        return;
-    }
-    /* the VBlank interrupt is not a time base (test harnesses trigger
-     * extra ones): ten events per second of system time */
+        return FALSE;
     U_getSysTime(&now);
-    if (now.tv_secs < inputbase->ib_NextTimer.tv_secs ||
-        (now.tv_secs == inputbase->ib_NextTimer.tv_secs &&
-         now.tv_micro < inputbase->ib_NextTimer.tv_micro))
+    /* a date set back must not stop the ticks */
+    if (now.tv_secs + 2 < inputbase->ib_NextTimer.tv_secs)
+        return TRUE;
+    return now.tv_secs > inputbase->ib_NextTimer.tv_secs ||
+           (now.tv_secs == inputbase->ib_NextTimer.tv_secs &&
+            now.tv_micro >= inputbase->ib_NextTimer.tv_micro);
+}
+
+static void input_timer_next(void)
+{
+    struct timeval *next = &g_input_base->ib_NextTimer;
+
+    U_getSysTime(next);
+    next->tv_micro += INPUT_TIMER_MICROS;
+    if (next->tv_micro >= 1000000)
     {
-        return;
+        next->tv_micro -= 1000000;
+        next->tv_secs++;
     }
-    inputbase->ib_NextTimer.tv_micro += 100000;
-    if (inputbase->ib_NextTimer.tv_micro >= 1000000)
-    {
-        inputbase->ib_NextTimer.tv_micro -= 1000000;
-        inputbase->ib_NextTimer.tv_secs++;
-    }
-    if (inputbase->ib_NextTimer.tv_secs < now.tv_secs ||
-        (inputbase->ib_NextTimer.tv_secs == now.tv_secs &&
-         inputbase->ib_NextTimer.tv_micro <= now.tv_micro))
-    {
-        /* far behind (start-up, a long interrupt): resynchronise */
-        inputbase->ib_NextTimer = now;
-        inputbase->ib_NextTimer.tv_micro += 100000;
-        if (inputbase->ib_NextTimer.tv_micro >= 1000000)
-        {
-            inputbase->ib_NextTimer.tv_micro -= 1000000;
-            inputbase->ib_NextTimer.tv_secs++;
-        }
-    }
+}
+
+/*
+ * The timer event through the handler chain (AmigaOS 3.1, probe
+ * commodities/stream; screen blankers count them).
+ */
+static void input_timer_event(void)
+{
+    struct InputBase *inputbase = g_input_base;
+    struct InputEvent timer, *rest, *ie, *head = NULL, *tail = NULL;
+
     if (!GETHEAD(&inputbase->ib_HandlerList))
     {
         return;
@@ -322,7 +327,7 @@ void _input_device_VBlankHook(void)
     timer.ie_Qualifier = inputbase->ib_ActQualifier;
     timer.ie_X = 0;
     timer.ie_Y = 0;
-    timer.ie_TimeStamp = now;
+    U_getSysTime(&timer.ie_TimeStamp);
 
     rest = input_forward_handlers(inputbase, &timer);
 
@@ -366,22 +371,6 @@ extern VOID _intuition_ProcessInputEvents(struct Screen *screen);
 extern struct IntuitionBase *IntuitionBase;
 
 static struct Task *g_input_task = NULL;
-static UWORD g_input_vblanks;              /* VBlanks since the last IntuiTick */
-static volatile BOOL g_input_tick;         /* an IntuiTick is due */
-
-/* an IECLASS_TIMER event is due (and someone listens) */
-static BOOL input_timer_due(void)
-{
-    struct InputBase *inputbase = g_input_base;
-    struct timeval now;
-
-    if (!inputbase || !GETHEAD(&inputbase->ib_HandlerList))
-        return FALSE;
-    U_getSysTime(&now);
-    return now.tv_secs > inputbase->ib_NextTimer.tv_secs ||
-           (now.tv_secs == inputbase->ib_NextTimer.tv_secs &&
-            now.tv_micro >= inputbase->ib_NextTimer.tv_micro);
-}
 
 void _input_device_task(void)
 {
@@ -417,49 +406,37 @@ void _input_device_task(void)
         }
 
         if (sigs & (1UL << INPUT_SIGB_VBLANK))
-        {
-            Disable();
-            tick = g_input_tick;
-            g_input_tick = FALSE;
-            Enable();
-        }
+            tick = input_timer_due();
+        if (tick)
+            input_timer_next();
         _intuition_InputTaskWork(tick);
-        if (sigs & (1UL << INPUT_SIGB_VBLANK))
-            _input_device_VBlankHook();
+        if (tick)
+            input_timer_event();
     }
 }
 
 /*
  * The level-3 interrupt.  Like the 3.1 input.device task, which sleeps
  * until the keyboard, gameport or its 10 Hz timer request has something,
- * ours is woken only when there is work: input waiting, an IntuiTick (every
- * 10th VBlank) or an IECLASS_TIMER event due.  Before the task exists
- * (early start-up) the work is done here.
+ * ours is woken only when there is work: input waiting or a timer event due.
+ * Before the task exists (early start-up) the work is done here.
  */
 void _input_device_VBlankSignal(void)
 {
-    BOOL work;
+    BOOL tick = input_timer_due();
 
-    if (++g_input_vblanks >= 10)
-    {
-        g_input_vblanks = 0;
-        g_input_tick = TRUE;
-    }
-    work = g_input_tick || emucall0(EMU_CALL_INT_INPUT_PENDING) || input_timer_due();
-    if (!work)
+    if (!tick && !emucall0(EMU_CALL_INT_INPUT_PENDING))
         return;
     if (g_input_task)
     {
         Signal(g_input_task, 1UL << INPUT_SIGB_VBLANK);
         return;
     }
-    {
-        BOOL tick = g_input_tick;
-
-        g_input_tick = FALSE;
-        _intuition_InputTaskWork(tick);
-        _input_device_VBlankHook();
-    }
+    if (tick)
+        input_timer_next();
+    _intuition_InputTaskWork(tick);
+    if (tick)
+        input_timer_event();
 }
 
 /* deliver pending input now: in the input task, which preempts a caller of

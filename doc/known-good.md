@@ -201,7 +201,8 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 | MiserPrint | 928 | *fixed*: slider level text; its Port string still differs (roadmap Phase 256) |
 | Test Maker | 958 | *fixed*: `SetRGB4()` with wide values |
 | Az, Glib, Heart3d, MegaBall, MineClearer, P-Compress, P-Writer, P-Animate Editor, EraseDisk, Luna, Steal, PhoneBill, Minesweeper | 228, 236, 477, 541, 595, 650, 801, 917, 960 | same as 3.1 |
-| CloseMe, DSM, BlitLab, Pz15, CassEti, IFSLab, MemSnap, ABackup, BioRhythm | 167, 191, 346, 696, 759 | same as 3.1 |
+| CassEti | 346 | *fixed*: hung after the first list (Intuition's clock), frame lines; now pixel-identical |
+| CloseMe, DSM, BlitLab, Pz15, IFSLab, MemSnap, ABackup, BioRhythm | 167, 191, 346, 696, 759 | same as 3.1 |
 | MandelMountains, Pcopy, Maths Adventure, HDClick, K4 Editor, Annotate, PriMan | 383, 602, 605, 657, 928 | same as 3.1 |
 | SunClock | 704 | same as 3.1 |
 | LandScape | 521 | same as 3.1 |

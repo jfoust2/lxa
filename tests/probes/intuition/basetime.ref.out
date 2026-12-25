@@ -1,0 +1,6 @@
+-- two seconds of waiting
+the time moved by 10 x 0.2 s
+-- steps in two seconds of polling
+steps of 6/50 s
+more than 0.16 s behind GetSysTime(): 0
+CurrentTime() is IntuitionBase's time: 1

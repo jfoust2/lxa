@@ -366,7 +366,7 @@ to be offset 6 pixels too low.
 
 ### 6.15 IDCMP_INTUITICKS and Qualifier Propagation
 
-INTUITICKS fires every ~200ms (every 10th VBlank at 50 Hz PAL) to all windows
+INTUITICKS come with input.device's timer event (every 6th VBlank on PAL, 7th on NTSC, probe `intuition/tickrate`) to all windows
 that have `IDCMP_INTUITICKS` in their IDCMPFlags. Some apps (Cluster2) toggle
 this flag dynamically via `ModifyIDCMP()`.
 

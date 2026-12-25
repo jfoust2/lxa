@@ -7,6 +7,9 @@
  * as the default monitor, PAL modes without a monitor, the 715909 Hz E
  * clock.  The PAL output of the same probe is wbvideo.ref.out
  * (ref_expected_outputs).
+ *
+ * And the classic machine (lxa --classic, LXA_CLASSIC=1): the bitmap layouts
+ * of an AmigaOS 3.1 without screenmode prefs, probe graphics/bmattr.
  */
 
 #include "lxa_test.h"
@@ -52,6 +55,25 @@ TEST_F(NtscTest, WorkbenchScreenIs640x200) {
     EXPECT_EQ(h, 200);
     lxa_run_until_exit(60000);
 }
+
+class ClassicLayoutTest : public LxaTest {
+protected:
+    ClassicLayoutTest() { setenv("LXA_CLASSIC", "1", 1); }
+    ~ClassicLayoutTest() override { setenv("LXA_CLASSIC", "0", 1); }
+};
+
+/* the Workbench has plain planes of 80 bytes a row (Fish 421 EZAsm window) */
+TEST_F(ClassicLayoutTest, BitMapsMatchReferenceWithoutPrefs) {
+    std::ifstream f(LXA_PROBE_REF_DIR "/graphics/bmattr.classic.ref.out", std::ios::binary);
+    ASSERT_TRUE(f.good()) << "missing bmattr.classic.ref.out";
+    std::stringstream want;
+    want << f.rdbuf();
+
+    ASSERT_EQ(lxa_load_program("SYS:Tests/Probes/graphics/bmattr", ""), 0);
+    EXPECT_EQ(lxa_run_until_exit(60000), 0);
+    EXPECT_EQ(StripCR(GetOutput()), StripCR(want.str()));
+}
+
 int main(int argc, char **argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();

@@ -5913,16 +5913,20 @@ VOID _intuition_CurrentTime ( register struct IntuitionBase * IntuitionBase __as
                                                         register ULONG * seconds __asm("a0"),
                                                         register ULONG * micros __asm("a1"))
 {
-    struct timeval tv;
-    emucall1(EMU_CALL_GETSYSTIME, (ULONG)&tv);
-    
+    ULONG s, m;
+
+    /* the time of the last input event, IECLASS_TIMER included, as
+     * AmigaOS 3.1 (probe intuition/basetime) */
+    Disable();
+    s = IntuitionBase->Seconds;
+    m = IntuitionBase->Micros;
+    Enable();
     if (seconds)
-        *seconds = tv.tv_secs;
+        *seconds = s;
     if (micros)
-        *micros = tv.tv_micro;
-    
-    DPRINTF(LOG_DEBUG, "_intuition: CurrentTime() -> seconds=%lu, micros=%lu\n",
-            tv.tv_secs, tv.tv_micro);
+        *micros = m;
+
+    DPRINTF(LOG_DEBUG, "_intuition: CurrentTime() -> seconds=%lu, micros=%lu\n", s, m);
 }
 
 struct Screen * _intuition_OpenScreenTagList ( register struct IntuitionBase * IntuitionBase __asm("a6"),
@@ -8984,11 +8988,10 @@ static BOOL _post_idcmp_message(struct Window *window, ULONG class, UWORD code,
     imsg->MouseY = mouseY;
     imsg->IDCMPWindow = window;
     
-    /* Get current time via emucall */
-    struct timeval tv;
-    emucall1(EMU_CALL_GETSYSTIME, (ULONG)&tv);
-    imsg->Seconds = tv.tv_secs;
-    imsg->Micros = tv.tv_micro;
+    /* Intuition's time: that of the input event being processed (probe
+     * intuition/tickrate) */
+    imsg->Seconds = IntuitionBase->Seconds;
+    imsg->Micros = IntuitionBase->Micros;
     
     /* Update window's mouse position */
     window->MouseX = mouseX;
@@ -10207,6 +10210,17 @@ VOID _intuition_InputTaskWork(BOOL tick)
         return;
     }
     
+    /* the timer event sets Intuition's clock (probe intuition/basetime;
+     * Fish 346 CassEti waits for it to move) */
+    if (tick)
+    {
+        struct timeval tv;
+
+        U_getSysTime(&tv);
+        IntuitionBase->Seconds = tv.tv_secs;
+        IntuitionBase->Micros = tv.tv_micro;
+    }
+
     /* PIE also runs without a screen: DisplayAlert() takes its mouse
      * button from there (the events are discarded otherwise) */
     DPRINTF(LOG_DEBUG, "_intuition: InputTaskWork calling PIE, g_processing_events=%d g_menu_mode=%d\n",
@@ -10236,8 +10250,8 @@ VOID _intuition_InputTaskWork(BOOL tick)
     }
 
     /*
-     * IDCMP_INTUITICKS: every 10th VBlank (~5 Hz on PAL; input.device
-     * counts the VBlanks and passes tick).  AmigaOS 3.1
+     * IDCMP_INTUITICKS: with every timer event of input.device (6 frames
+     * on PAL, 7 on NTSC, probe intuition/tickrate).  AmigaOS 3.1
      * (tests/probes/intuition/ticks): only the active window gets ticks,
      * and never a second one while WFLG_WINDOWTICKED is set; the flag is
      * cleared when Intuition reaps the tick's reply, which it does for the
@@ -10817,10 +10831,13 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
      * screens opened with SA_Interleaved or SA_LikeWorkbench are
      * interleaved, all others have one plane after the other (AmigaOS 3.1,
      * probe graphics/bmattr); graphics marks interleaved bitmaps with
-     * 0x805c in BitMap.pad. */
+     * 0x805c in BitMap.pad.  Classic mode is the 3.1 without screenmode
+     * prefs, whose Workbench has plain planes: programs of the time write
+     * into them with 80 bytes a row (Fish 421 EZAsm window). */
     {
         ULONG rowbytes = screen->BitMap.BytesPerRow;
-        BOOL interleaved = depth > 1 && (g_opening_workbench_screen || g_screen_interleaved);
+        BOOL interleaved = depth > 1 &&
+            ((g_opening_workbench_screen && !emucall0(EMU_CALL_CLASSIC)) || g_screen_interleaved);
         ULONG size = rowbytes * height * depth;
         PLANEPTR block = (PLANEPTR)AllocMem(size, MEMF_CHIP | MEMF_CLEAR);
 
@@ -14642,8 +14659,8 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
      *    around a pen 0 container, a solid pen 1 knob; PROPBORDERLESS
      *    drops the frame;
      *  - PROPNEWLOOK: a 1 pixel pen 1 frame around a pen 1/0 dither
-     *    (pen 1 where x + y is odd), a pen 2 knob with pen 1 ends along each
-     *    free axis; PROPBORDERLESS drops the frame and the knob gets a pen 1
+     *    (pen 1 where x + y is odd), a pen 2 knob with pen 1 ends along its
+     *    one free axis; PROPBORDERLESS drops the frame and the knob gets a pen 1
      *    right column and bottom row instead.
      *
      * Those are the pens of a Workbench window.  The old look draws with the
@@ -14791,9 +14808,16 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
                 }
                 else
                 {
+                    /* a bordered knob has shadow ends only when it moves
+                     * along exactly one axis; with none (Fish 668 Textra)
+                     * or both it is a raised box like the borderless one
+                     * (probe intuition/propnofree) */
+                    BOOL box = borderless ||
+                               !(pi->Flags & FREEVERT) == !(pi->Flags & FREEHORIZ);
+
                     SetAPen(rp, ground);
                     RectFill(rp, kx0, ky0, kx1, ky1);
-                    if (borderless && nl_border)
+                    if (box && nl_border)
                     {
                         /* the shine edges the knob body no longer shows */
                         SetAPen(rp, pen2);
@@ -14801,7 +14825,7 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
                         RectFill(rp, kx0, ky0, kx0, ky1);
                     }
                     SetAPen(rp, pen1);
-                    if (borderless)
+                    if (box)
                     {
                         RectFill(rp, kx1, ky0, kx1, ky1);
                         RectFill(rp, kx0, ky1, kx1, ky1);
@@ -17475,14 +17499,15 @@ struct Screen * _intuition_OpenScreenTagList ( register struct IntuitionBase * I
                 case SA_LikeWorkbench:
                     /* AmigaOS 3.1 reference (gallery-menus): a screen like
                      * the Workbench shares its pens and has its mode; its
-                     * bitmap is interleaved (probe graphics/bmattr) */
+                     * bitmap is laid out like the Workbench's (probe
+                     * graphics/bmattr) */
                     if (tag->ti_Data)
                     {
                         like_wb = TRUE;
                         share_pens = TRUE;
                         ns.ViewModes |= HIRES;
                         if (interleaved < 0)
-                            interleaved = 1;
+                            interleaved = emucall0(EMU_CALL_CLASSIC) ? 0 : 1;
                     }
                     break;
                 case SA_Interleaved:

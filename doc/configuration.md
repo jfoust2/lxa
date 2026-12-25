@@ -187,7 +187,7 @@ lxa [options] <program>
 - Example: `lxa --no-audio myapp`
 
 **--classic**
-- For programs written for the 68000 (Kickstart 1.x): all memory lies below 16 MB (8 MB fast RAM at `$200000`, no Zorro III RAM) and `MOVE from SR` is allowed in user mode. Also `LXA_CLASSIC=1`.
+- For programs written for the 68000 (Kickstart 1.x): all memory lies below 16 MB (8 MB fast RAM at `$200000`, no Zorro III RAM), `MOVE from SR` is allowed in user mode, and the Workbench screen has plain bitplanes (80 bytes a row, as on a 3.1 without screen mode preferences) instead of interleaved ones. Also `LXA_CLASSIC=1`.
 - Example: `lxa --classic more readme`
 
 **--ntsc / --pal**

@@ -245,6 +245,15 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.11** (2026-12-25) - Timing, and what the Fish rounds had left open. Expected output of all probes comes from AmigaOS 3.1.
+- Intuition and input.device: `IDCMP_INTUITICKS` come every 6 frames on PAL and every 7 on NTSC, as on 3.1, not every 10: programs that repeat or scroll on ticks ran at about 60 % of their speed (probe `intuition/tickrate`).
+- Intuition: the clock in `IntuitionBase`, which `CurrentTime()` and IntuiMessages report, moves with input.device's timer events, also when nobody touches mouse or keyboard (Fish 346 CassEti waited for it forever; probe `intuition/basetime`).
+- dos: `Delay()` ends at the frame in which its time runs out, not one frame later: `Delay(1)` took three frames instead of two (probe `dos/delayticks`).
+- Host: with the virtual clock the waiting functions of the library no longer raise ten times too many vertical blanks; that had hidden the `Delay()` fault from the tests.
+- console.device: text, scrolling and inserting write only the bitplanes of the pens selected since the display was last cleared; erasing writes all of them (CassEti's frame lines; probe `console/planes`).
+- Intuition: a bordered `PROPNEWLOOK` knob has dark ends only when it moves along exactly one axis; with none or both it is a raised box (Fish 668 Textra; probe `intuition/propnofree`).
+- Classic mode (`--classic`, `LXA_CLASSIC=1`): the Workbench screen has plain bitplanes of 80 bytes a row, as a 3.1 without screen mode preferences, for programs that write into it directly (Fish 421 EZAsm's `window`; probe `graphics/bmattr`, `ntsc_gtest`). The default machine keeps the interleaved Workbench.
+
 **Version 0.17.10** (2026-12-24) - Fred Fish rounds 32 to 37 (72 disks, 690 programs; 441 disks and 3,895 programs in all; 168 of them compared with AmigaOS 3.1 side by side). Each fix has a probe whose expected output comes from AmigaOS 3.1.
 - Intuition: `WA_Flags` adds to the NewWindow's flags and the boolean window tags win, in any order (Fish 929 WBvwm had no close and depth gadgets, Fish 875 ReqTools no zoom gadget; probe `intuition/waflags`).
 - Intuition: `WA_CustomScreen` wins over the public screen tags, `WA_PubScreenName` over `WA_PubScreen` (Fish 924 HD_Frequency opened on the Workbench; probe `intuition/wascreen`).

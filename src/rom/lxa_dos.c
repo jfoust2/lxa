@@ -4618,7 +4618,8 @@ void _dos_Delay ( register struct DosLibrary * __libBase __asm("a6"),
      * out: Delay(1) takes up to two ticks (probe dos/delayticks: 100 x
      * Delay(1) = 200 ticks, 4 x Delay(50) = 204).  The system clock's
      * ticks start on whole seconds, so round the end time up to the next
-     * multiple of 20 ms. */
+     * multiple of 20 ms, less 5 ms: the request is queued a moment after
+     * the time was read, and must not miss that vertical blank. */
     {
         ULONG secs, micro, end_micro;
 
@@ -4631,7 +4632,12 @@ void _dos_Delay ( register struct DosLibrary * __libBase __asm("a6"),
         secs = ticks / 50;
         if (end_micro % 20000)
             end_micro += 20000 - end_micro % 20000;
-        end_micro -= micro;              /* time from now, < 2 s */
+        if (end_micro < micro + 5000)    /* whole seconds: borrow one */
+        {
+            end_micro += 1000000;
+            secs--;
+        }
+        end_micro -= micro + 5000;       /* time from now, < 2 s */
         secs += end_micro / 1000000;
         tr->tr_node.io_Command = TR_ADDREQUEST;
         tr->tr_time.tv_secs    = secs;

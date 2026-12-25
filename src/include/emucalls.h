@@ -357,5 +357,7 @@
 #define EMU_CALL_SYSTEM_TASK         5203
 /* () -> d0=1 on the NTSC machine (lxa --ntsc, LXA_NTSC=1), 0 on PAL */
 #define EMU_CALL_VIDEO_NTSC          5204
+/* () -> d0=1 in classic mode (lxa --classic, LXA_CLASSIC=1) */
+#define EMU_CALL_CLASSIC             5205
 
 #endif

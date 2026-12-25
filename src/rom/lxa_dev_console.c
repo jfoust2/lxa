@@ -116,6 +116,9 @@ struct LxaConUnit {
     BOOL   autoscroll_mode;      /* Auto-scroll mode: TRUE = scroll when at bottom */
     BOOL   shift_out;            /* SHIFT OUT active: set MSB on output characters */
     /* SGR (text attributes) state */
+    /* planes that text and scrolling write: those of all pens selected
+     * since the display was last cleared (console_planes_begin()) */
+    UBYTE  pen_planes;
     BOOL   sgr_bold;             /* Bold/bright text */
     BOOL   sgr_faint;            /* Faint/dim text */
     BOOL   sgr_italic;           /* Italic text (usually shown as inverse on Amiga) */
@@ -350,6 +353,7 @@ static struct LxaConUnit *console_create_unit(struct Window *window)
     /* Initialize colors */
     unit->cu.cu_FgPen = 1;  /* Default foreground (usually white/black) */
     unit->cu.cu_BgPen = 0;  /* Default background */
+    unit->pen_planes = 1;
     unit->cu.cu_DrawMode = JAM2;  /* Draw both foreground and background */
     
     /* Initialize CSI parsing state */
@@ -1128,6 +1132,26 @@ static char console_get_display_char(struct LxaConUnit *unit, ULONG line, ULONG 
     }
 
     return src[col];
+}
+
+/*
+ * AmigaOS 3.1's console.device writes and scrolls only the bitplanes that
+ * the pens selected so far need: with pen 1 on 0 text over pen 3 leaves
+ * pen 2 (probe console/planes; Fish 346 CassEti's frame lines). Erasing
+ * writes all planes, clearing the display forgets the pens no longer
+ * selected.
+ */
+static UBYTE console_planes_begin(struct LxaConUnit *unit, struct RastPort *rp)
+{
+    UBYTE old = rp->Mask;
+
+    rp->Mask = old & unit->pen_planes;
+    return old;
+}
+
+static void console_planes_reset(struct LxaConUnit *unit)
+{
+    unit->pen_planes = (UBYTE)(unit->cu.cu_FgPen | unit->cu.cu_BgPen);
 }
 
 static void console_clear_text_area(struct LxaConUnit *unit)
@@ -2178,7 +2202,12 @@ static void console_flush_run(struct LxaConUnit *unit)
     SetSoftStyle(rp, unit->cu.cu_AlgoStyle, FSF_BOLD | FSF_ITALIC | FSF_UNDERLINED);
 
     Move(rp, x, y);
-    Text(rp, (CONST_STRPTR)unit->run_buf, unit->run_len);
+    {
+        UBYTE mask = console_planes_begin(unit, rp);
+
+        Text(rp, (CONST_STRPTR)unit->run_buf, unit->run_len);
+        rp->Mask = mask;
+    }
     unit->run_len = 0;
 }
 
@@ -2210,6 +2239,7 @@ static void console_carriage_return(struct LxaConUnit *unit)
  */
 static void console_scroll_up(struct LxaConUnit *unit)
 {
+    UBYTE mask;
     struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
@@ -2229,7 +2259,9 @@ static void console_scroll_up(struct LxaConUnit *unit)
     /* Use ScrollRaster to scroll content up within the scrolling region */
     /* ScrollRaster(rp, dx, dy, x1, y1, x2, y2) moves content by (dx, dy) pixels */
     /* We want to move up by one character height */
+    mask = console_planes_begin(unit, rp);
     ScrollRaster(rp, 0, unit->cu.cu_YRSize, x1, y1, x2, y2);
+    rp->Mask = mask;
     console_store_scrollback_line(unit, unit->scroll_top);
     console_shift_visible_region_up(unit, unit->scroll_top, unit->scroll_bottom);
     
@@ -2242,6 +2274,7 @@ static void console_scroll_up(struct LxaConUnit *unit)
  */
 static void console_scroll_down(struct LxaConUnit *unit)
 {
+    UBYTE mask;
     struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
@@ -2259,7 +2292,9 @@ static void console_scroll_down(struct LxaConUnit *unit)
     y2 = unit->cu.cu_YROrigin + ((unit->scroll_bottom + 1) * unit->cu.cu_YRSize) - 1;
     
     /* Scroll down by one character height (negative dy) */
+    mask = console_planes_begin(unit, rp);
     ScrollRaster(rp, 0, -unit->cu.cu_YRSize, x1, y1, x2, y2);
+    rp->Mask = mask;
     console_shift_visible_region_down(unit, unit->scroll_top, unit->scroll_bottom);
     
     DPRINTF(LOG_DEBUG, "_console: scroll_down() scrolled region [%d-%d] by %d pixels\n",
@@ -2430,6 +2465,8 @@ static void console_clear_to_eos(struct LxaConUnit *unit)
     
     /* First clear from cursor to end of line */
     console_clear_to_eol(unit);
+    if (unit->cu.cu_XCP == 0 && unit->cu.cu_YCP == 0)
+        console_planes_reset(unit);
     
     /* Then clear rest of display */
     if (unit->cu.cu_YCP < unit->cu.cu_YMax) {
@@ -2502,6 +2539,7 @@ static void console_clear_to_bos(struct LxaConUnit *unit)
  */
 static void console_insert_line(struct LxaConUnit *unit)
 {
+    UBYTE mask;
     struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
@@ -2520,7 +2558,9 @@ static void console_insert_line(struct LxaConUnit *unit)
     /* Scroll down from cursor position to bottom */
     SetAPen(rp, unit->cu.cu_BgPen);
     SetDrMd(rp, JAM2);
+    mask = console_planes_begin(unit, rp);
     ScrollRaster(rp, 0, -unit->cu.cu_YRSize, x1, y1, x2, y2);
+    rp->Mask = mask;
     console_shift_visible_region_down(unit, unit->cu.cu_YCP, unit->cu.cu_YMax);
 }
 
@@ -2529,6 +2569,7 @@ static void console_insert_line(struct LxaConUnit *unit)
  */
 static void console_delete_line(struct LxaConUnit *unit)
 {
+    UBYTE mask;
     struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
@@ -2547,7 +2588,9 @@ static void console_delete_line(struct LxaConUnit *unit)
     /* Scroll up from cursor position to bottom */
     SetAPen(rp, unit->cu.cu_BgPen);
     SetDrMd(rp, JAM2);
+    mask = console_planes_begin(unit, rp);
     ScrollRaster(rp, 0, unit->cu.cu_YRSize, x1, y1, x2, y2);
+    rp->Mask = mask;
     console_shift_visible_region_up(unit, unit->cu.cu_YCP, unit->cu.cu_YMax);
 }
 
@@ -2556,6 +2599,7 @@ static void console_delete_line(struct LxaConUnit *unit)
  */
 static void console_insert_char(struct LxaConUnit *unit, int n)
 {
+    UBYTE mask;
     struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
@@ -2574,7 +2618,9 @@ static void console_insert_char(struct LxaConUnit *unit, int n)
     /* Scroll right by n characters */
     SetAPen(rp, unit->cu.cu_BgPen);
     SetDrMd(rp, JAM2);
+    mask = console_planes_begin(unit, rp);
     ScrollRaster(rp, -(n * unit->cu.cu_XRSize), 0, x1, y1, x2, y2);
+    rp->Mask = mask;
 }
 
 /*
@@ -2582,6 +2628,7 @@ static void console_insert_char(struct LxaConUnit *unit, int n)
  */
 static void console_delete_char(struct LxaConUnit *unit, int n)
 {
+    UBYTE mask;
     struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
@@ -2600,7 +2647,9 @@ static void console_delete_char(struct LxaConUnit *unit, int n)
     /* Scroll left by n characters */
     SetAPen(rp, unit->cu.cu_BgPen);
     SetDrMd(rp, JAM2);
+    mask = console_planes_begin(unit, rp);
     ScrollRaster(rp, n * unit->cu.cu_XRSize, 0, x1, y1, x2, y2);
+    rp->Mask = mask;
 }
 
 /*
@@ -2630,6 +2679,7 @@ static void console_clear_display(struct LxaConUnit *unit)
     SetAPen(rp, unit->cu.cu_BgPen);
     SetDrMd(rp, JAM2);
     RectFill(rp, unit->cu.cu_XROrigin, unit->cu.cu_YROrigin, right, bottom);
+    console_planes_reset(unit);
 
     if (unit->visible_text) {
         console_fill_chars(unit->visible_text,
@@ -3295,6 +3345,7 @@ static void console_process_csi(struct LxaConUnit *unit, char final)
                 }
                 if (nparams == 0) break;  /* Exit after handling reset with no params */
             }
+            unit->pen_planes |= (UBYTE)(unit->cu.cu_FgPen | unit->cu.cu_BgPen);
             break;
         }
         
