@@ -223,6 +223,8 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 | DOSHelper 1.60 | 40 | same as 3.1 |
 | Amiga Monitor 0.21 | 40 | title screen |
 | SpriteEd | 40 | *fixed*: its requesters were too wide for the screen and never appeared |
+| GearCalc 2.0 | 514 | *fixed*: its window border lines were missing |
+| AmigaHost 0.9 | 40 | *fixed*: no cursor; start screen only, nothing on the serial port |
 | Eddie B's Training Log | 514 | *fixed*: its colours were lost |
 | Conquest Combat Simulator | 533 | same as 3.1 |
 | OctaMEDPlayer 1.01 | 533 | window; no module played |

@@ -1,0 +1,55 @@
+-- standard unit, active window
+window open: 0 pixels, pen 0 at -1,-1..-1,-1
+OpenDevice 0
+device open: 64 pixels, pen 3 at 4,11..11,18
+20 ticks later: 64 pixels, pen 3 at 4,11..11,18
+after writing ab: 110 pixels, pen 3 at 5,11..27,18
+cursor off: 46 pixels, pen 1 at 5,11..18,17
+device closed: 46 pixels, pen 1 at 5,11..18,17
+4x4 and three 2x2 of pen 3 drawn first: 28 pixels, pen 3 at 4,11..101,41
+device open: 64 pixels, pen 3 at 4,11..11,18
+device closed: 64 pixels, pen 3 at 4,11..11,18
+-- standard unit, inactive window
+window open: 0 pixels, pen 0 at -1,-1..-1,-1
+OpenDevice 0
+device open: 32 pixels, pen 3 at 4,11..11,18
+20 ticks later: 32 pixels, pen 3 at 4,11..11,18
+after writing ab: 78 pixels, pen 3 at 5,11..27,18
+cursor off: 46 pixels, pen 1 at 5,11..18,17
+device closed: 46 pixels, pen 1 at 5,11..18,17
+4x4 and three 2x2 of pen 3 drawn first: 28 pixels, pen 3 at 4,11..101,41
+device open: 32 pixels, pen 3 at 4,11..11,18
+device closed: 32 pixels, pen 3 at 4,11..11,18
+-- standard unit, borderless
+window open: 0 pixels, pen 0 at -1,-1..-1,-1
+OpenDevice 0
+device open: 64 pixels, pen 3 at 0,0..7,7
+20 ticks later: 64 pixels, pen 3 at 0,0..7,7
+after writing ab: 110 pixels, pen 3 at 1,0..23,7
+cursor off: 46 pixels, pen 1 at 1,0..14,6
+device closed: 46 pixels, pen 1 at 1,0..14,6
+4x4 and three 2x2 of pen 3 drawn first: 28 pixels, pen 3 at 0,0..101,41
+device open: 64 pixels, pen 3 at 0,0..7,7
+device closed: 64 pixels, pen 3 at 0,0..7,7
+-- character map unit
+window open: 0 pixels, pen 0 at -1,-1..-1,-1
+OpenDevice 0
+device open: 64 pixels, pen 3 at 4,11..11,18
+20 ticks later: 64 pixels, pen 3 at 4,11..11,18
+after writing ab: 110 pixels, pen 3 at 5,11..27,18
+cursor off: 46 pixels, pen 1 at 5,11..18,17
+device closed: 46 pixels, pen 1 at 5,11..18,17
+4x4 and three 2x2 of pen 3 drawn first: 28 pixels, pen 3 at 4,11..101,41
+device open: 64 pixels, pen 3 at 4,11..11,18
+device closed: 64 pixels, pen 3 at 4,11..11,18
+-- snip map unit
+window open: 0 pixels, pen 0 at -1,-1..-1,-1
+OpenDevice 0
+device open: 64 pixels, pen 3 at 4,11..11,18
+20 ticks later: 64 pixels, pen 3 at 4,11..11,18
+after writing ab: 110 pixels, pen 3 at 5,11..27,18
+cursor off: 46 pixels, pen 1 at 5,11..18,17
+device closed: 46 pixels, pen 1 at 5,11..18,17
+4x4 and three 2x2 of pen 3 drawn first: 28 pixels, pen 3 at 4,11..101,41
+device open: 64 pixels, pen 3 at 4,11..11,18
+device closed: 64 pixels, pen 3 at 4,11..11,18

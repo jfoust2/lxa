@@ -245,6 +245,11 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.6** (2026-12-24) - The two differences left from Fred Fish rounds 27 to 29. The probes' expected output comes from AmigaOS 3.1.
+- Intuition: when a window is drawn, the lines of its border go over the program's gadgets again (Fish 514 GearCalc has its background picture in a gadget as large as the window; probe `intuition/borderorder`).
+- Intuition: `SetWindowTitles()` repaints the title's text and what is left of the previous title, not the whole title bar and its system gadgets (same probe).
+- console.device: opening the device on a window clears the text area and shows the cursor at once (Fish 40 AmigaHost; probe `console/opencursor`).
+
 **Version 0.17.5** (2026-12-24) - Fred Fish rounds 27 to 29 (36 disks, 274 programs; 345 disks and 3,016 programs in all). Each fix has a probe whose expected output comes from AmigaOS 3.1.
 - graphics: an area pattern is lined up with the window it is drawn in, not with the screen (probe `graphics/patalign`; three places that had worked around it no longer do).
 - Intuition: a system requester wider than its screen is cut off at the screen's edge instead of not opening, requesters on low-resolution screens have 3.1's narrower spacing, and an untitled reference window gives an untitled requester (Fish 40 SpriteEd's two `AutoRequest()` calls were answered "yes" unseen; probe `intuition/reqwide`).

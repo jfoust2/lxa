@@ -1,0 +1,252 @@
+== old look
+-- all system gadgets, ACTIVATE
+OpenWindow returned: row 30: 1x1 2x2 1x1 2x178 1x1 2x16 1x1 | row 5: 1x7 0x1 1x3 0x1 1x6 0x1 1x1 2x133 1x1 0x1 1x4 0x7 1x5 0x1 1x5 0x1 1x3 0x1 1x3 0x11 1x4 | column 100: 1x1 2x9 1x1 2x47 1x2 
+10 ticks later: row 30: 1x1 2x2 1x1 2x178 1x1 2x16 1x1 | row 5: 1x7 0x1 1x3 0x1 1x6 0x1 1x1 2x133 1x1 0x1 1x4 0x7 1x5 0x1 1x5 0x1 1x3 0x1 1x3 0x11 1x4 | column 100: 1x1 2x9 1x1 2x47 1x2 
+  row 0: 1x200 
+  row 1: 1x18 0x1 1x1 2x133 1x1 0x1 1x22 0x1 1x22 
+  row 9: 1x18 0x1 1x1 2x133 1x1 0x1 1x22 0x1 1x22 
+  row 10: 1x200 
+  row 11: 1x1 2x2 1x1 2x178 1x1 2x16 1x1 
+  row 50: 1x1 2x2 1x1 2x178 1x1 0x16 1x1 
+  row 57: 1x1 2x2 1x1 2x178 1x4 0x11 1x3 
+  row 58: 1x1 2x2 1x197 
+  row 59: 1x200 
+  column 0: 1x60 
+  column 1: 1x11 2x48 1x1 
+  column 2: 1x11 2x48 1x1 
+  column 3: 1x60 
+  column 180: 1x11 2x47 1x2 
+  column 181: 1x2 0x5 1x4 2x47 1x2 
+  column 182: 1x2 0x1 1x3 0x1 1x53 
+  column 198: 1x11 2x39 0x1 1x9 
+  column 199: 1x60 
+other window active: row 30: 1x1 0x2 1x1 2x178 1x1 0x16 1x1 | row 5: 1x1 0x6 1x1 0x3 1x1 0x6 1x1 0x135 1x1 0x4 1x7 0x5 1x1 0x5 1x1 0x3 1x1 0x3 1x11 0x3 1x1 | column 100: 1x1 0x9 1x1 2x47 1x2 
+this window active: row 30: 1x4 2x178 1x18 | row 5: 1x7 0x1 1x3 0x1 1x6 0x1 1x135 0x1 1x4 0x7 1x5 0x1 1x5 0x1 1x3 0x1 1x3 0x11 1x4 | column 100: 1x11 2x47 1x2 
+RefreshGadgets: row 30: 2x200 | row 5: 1x7 0x1 1x3 0x1 1x6 0x1 1x1 2x133 1x1 0x1 1x4 0x7 1x5 0x1 1x5 0x1 1x3 0x1 1x3 0x11 1x4 | column 100: 2x60 
+RefreshWindowFrame: row 30: 1x1 2x2 1x1 2x178 1x1 2x16 1x1 | row 5: 1x7 0x1 1x3 0x1 1x6 0x1 1x1 2x133 1x1 0x1 1x4 0x7 1x5 0x1 1x5 0x1 1x3 0x1 1x3 0x11 1x4 | column 100: 1x1 2x9 1x1 2x47 1x2 
+SetWindowTitles: row 30: 2x200 | row 5: 2x30 0x2 1x2 0x3 1x2 0x6 1x1 0x2 1x1 0x1 1x1 0x2 1x1 2x146 | column 100: 2x60 
+-- all system gadgets
+OpenWindow returned: row 30: 1x1 2x2 1x1 2x178 1x1 2x16 1x1 | row 5: 1x1 0x6 1x1 0x3 1x1 0x6 1x1 0x1 2x133 0x1 1x1 0x4 1x7 0x5 1x1 0x5 1x1 0x3 1x1 0x3 1x11 0x3 1x1 | column 100: 1x1 2x9 1x1 2x47 1x2 
+10 ticks later: row 30: 1x1 2x2 1x1 2x178 1x1 2x16 1x1 | row 5: 1x1 0x6 1x1 0x3 1x1 0x6 1x1 0x1 2x133 0x1 1x1 0x4 1x7 0x5 1x1 0x5 1x1 0x3 1x1 0x3 1x11 0x3 1x1 | column 100: 1x1 2x9 1x1 2x47 1x2 
+  row 0: 1x200 
+  row 1: 1x1 0x17 1x1 0x1 2x133 0x1 1x1 0x22 1x1 0x21 1x1 
+  row 9: 1x1 0x17 1x1 0x1 2x133 0x1 1x1 0x22 1x1 0x21 1x1 
+  row 10: 1x200 
+  row 11: 1x1 2x2 1x1 2x178 1x1 2x16 1x1 
+  row 50: 1x1 2x2 1x1 2x178 1x18 
+  row 57: 1x1 2x2 1x1 2x178 1x1 0x3 1x11 0x2 1x1 
+  row 58: 1x1 2x2 1x180 0x16 1x1 
+  row 59: 1x200 
+  column 0: 1x60 
+  column 1: 1x1 0x9 1x1 2x48 1x1 
+  column 2: 1x1 0x9 1x1 2x48 1x1 
+  column 3: 1x1 0x9 1x50 
+  column 180: 1x1 0x9 1x1 2x47 1x2 
+  column 181: 1x1 0x1 1x5 0x3 1x1 2x47 1x2 
+  column 182: 1x1 0x1 1x1 0x3 1x1 0x3 1x50 
+  column 198: 1x1 0x9 1x1 2x39 1x1 0x8 1x1 
+  column 199: 1x60 
+other window active: row 30: 1x1 2x2 1x1 2x178 1x1 2x16 1x1 | row 5: 1x1 0x6 1x1 0x3 1x1 0x6 1x1 0x1 2x133 0x1 1x1 0x4 1x7 0x5 1x1 0x5 1x1 0x3 1x1 0x3 1x11 0x3 1x1 | column 100: 1x1 2x9 1x1 2x47 1x2 
+this window active: row 30: 1x4 2x178 1x18 | row 5: 1x7 0x1 1x3 0x1 1x6 0x1 1x135 0x1 1x4 0x7 1x5 0x1 1x5 0x1 1x3 0x1 1x3 0x11 1x4 | column 100: 1x11 2x47 1x2 
+RefreshGadgets: row 30: 2x200 | row 5: 1x7 0x1 1x3 0x1 1x6 0x1 1x1 2x133 1x1 0x1 1x4 0x7 1x5 0x1 1x5 0x1 1x3 0x1 1x3 0x11 1x4 | column 100: 2x60 
+RefreshWindowFrame: row 30: 1x1 2x2 1x1 2x178 1x1 2x16 1x1 | row 5: 1x7 0x1 1x3 0x1 1x6 0x1 1x1 2x133 1x1 0x1 1x4 0x7 1x5 0x1 1x5 0x1 1x3 0x1 1x3 0x11 1x4 | column 100: 1x1 2x9 1x1 2x47 1x2 
+SetWindowTitles: row 30: 2x200 | row 5: 2x30 0x2 1x2 0x3 1x2 0x6 1x1 0x2 1x1 0x1 1x1 0x2 1x1 2x146 | column 100: 2x60 
+-- no title bar, ACTIVATE
+OpenWindow returned: row 30: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 | row 5: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 | column 100: 1x2 2x56 1x2 
+10 ticks later: row 30: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 | row 5: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 | column 100: 1x2 2x56 1x2 
+  row 0: 1x200 
+  row 1: 1x1 2x2 1x194 2x2 1x1 
+  row 9: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 
+  row 10: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 
+  row 11: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 
+  row 50: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 
+  row 57: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 
+  row 58: 1x1 2x2 1x194 2x2 1x1 
+  row 59: 1x200 
+  column 0: 1x60 
+  column 1: 1x1 2x58 1x1 
+  column 2: 1x1 2x58 1x1 
+  column 3: 1x60 
+  column 180: 1x2 2x56 1x2 
+  column 181: 1x2 2x56 1x2 
+  column 182: 1x2 2x56 1x2 
+  column 198: 1x1 2x58 1x1 
+  column 199: 1x60 
+other window active: row 30: 1x1 0x2 1x1 2x192 1x1 0x2 1x1 | row 5: 1x1 0x2 1x1 2x192 1x1 0x2 1x1 | column 100: 1x2 2x56 1x2 
+this window active: row 30: 1x4 2x192 1x4 | row 5: 1x4 2x192 1x4 | column 100: 1x2 2x56 1x2 
+RefreshGadgets: row 30: 2x200 | row 5: 2x200 | column 100: 2x60 
+RefreshWindowFrame: row 30: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 | row 5: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 | column 100: 1x2 2x56 1x2 
+SetWindowTitles: row 30: 2x200 | row 5: 2x4 0x2 1x2 0x3 1x2 0x6 1x1 0x2 1x1 0x1 1x1 0x2 1x1 2x172 | column 100: 2x60 
+-- gadget marked GACT_TOPBORDER, ACTIVATE
+OpenWindow returned: row 30: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 | row 5: 1x1 2x198 1x1 | column 100: 1x1 2x15 1x1 2x41 1x2 
+10 ticks later: row 30: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 | row 5: 1x1 2x198 1x1 | column 100: 1x1 2x15 1x1 2x41 1x2 
+  row 0: 1x200 
+  row 1: 1x1 2x198 1x1 
+  row 9: 1x1 2x198 1x1 
+  row 10: 1x1 2x198 1x1 
+  row 11: 1x1 2x198 1x1 
+  row 50: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 
+  row 57: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 
+  row 58: 1x1 2x2 1x194 2x2 1x1 
+  row 59: 1x200 
+  column 0: 1x60 
+  column 1: 1x1 2x58 1x1 
+  column 2: 1x1 2x58 1x1 
+  column 3: 1x1 2x15 1x44 
+  column 180: 1x1 2x15 1x1 2x41 1x2 
+  column 181: 1x1 2x15 1x1 2x41 1x2 
+  column 182: 1x1 2x15 1x1 2x41 1x2 
+  column 198: 1x1 2x58 1x1 
+  column 199: 1x60 
+other window active: row 30: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 | row 5: 1x1 2x198 1x1 | column 100: 1x1 2x15 1x1 2x41 1x2 
+this window active: row 30: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 | row 5: 1x1 2x198 1x1 | column 100: 1x1 2x15 1x1 2x41 1x2 
+RefreshGadgets: row 30: 2x200 | row 5: 2x200 | column 100: 2x60 
+RefreshWindowFrame: row 30: 1x1 2x2 1x1 2x192 1x1 2x2 1x1 | row 5: 1x1 2x198 1x1 | column 100: 1x1 2x15 1x1 2x41 1x2 
+SetWindowTitles: row 30: 2x200 | row 5: 2x200 | column 100: 2x60 
+-- SetWindowTitles, all system gadgets, active
+A long window title: row 0: 2x200 | row 1: 2x30 1x2 0x4 1x13 0x2 1x46 0x2 1x16 0x2 1x27 0x2 1x4 2x50 | row 5: 2x30 1x1 0x2 1x2 0x2 1x12 0x2 1x4 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x9 0x2 1x1 0x1 1x1 0x2 1x4 0x2 1x4 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x1 0x2 1x1 0x1 1x1 0x2 1x11 0x2 1x4 2x50 | row 9: 2x200 | row 10: 2x200 
+Short: row 0: 2x200 | row 1: 2x30 1x2 0x4 1x3 0x2 1x23 0x2 1x84 2x50 | row 5: 2x30 1x4 0x3 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x7 0x2 1x84 2x50 | row 9: 2x200 | row 10: 2x200 
+A longer title: row 0: 2x200 | row 1: 2x30 1x2 0x4 1x13 0x2 1x53 0x2 1x7 0x2 1x5 0x2 1x7 0x2 1x11 2x58 | row 5: 2x30 1x1 0x2 1x2 0x2 1x12 0x2 1x4 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x6 1x2 0x2 1x15 0x2 1x7 0x2 1x5 0x2 1x7 0x2 1x4 0x6 1x1 2x58 | row 9: 2x200 | row 10: 2x200 
+NULL: row 0: 2x200 | row 1: 2x30 1x112 2x58 | row 5: 2x30 1x112 2x58 | row 9: 2x200 | row 10: 2x200 
+x: row 0: 2x200 | row 1: 2x30 1x8 2x162 | row 5: 2x30 1x2 0x3 1x3 2x162 | row 9: 2x200 | row 10: 2x200 
+y: row 0: 2x200 | row 1: 2x30 1x8 2x162 | row 5: 2x30 1x1 0x2 1x2 0x2 1x1 2x162 | row 9: 2x200 | row 10: 2x200 
+-- SetWindowTitles, drag bar only, inactive
+A long window title: row 0: 2x200 | row 1: 2x4 0x2 1x4 0x13 1x2 0x46 1x2 0x16 1x2 0x27 1x2 0x7 1x2 0x5 1x2 0x7 1x2 0x11 2x44 | row 5: 2x4 0x1 1x2 0x2 1x2 0x12 1x2 0x4 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x9 1x2 0x1 1x1 0x1 1x2 0x4 1x2 0x4 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x1 1x2 0x1 1x1 0x1 1x2 0x11 1x2 0x7 1x2 0x5 1x2 0x7 1x2 0x4 1x6 0x1 2x44 | row 9: 2x200 | row 10: 2x200 
+Short: row 0: 2x200 | row 1: 2x4 0x2 1x4 0x3 1x2 0x23 1x2 0x116 2x44 | row 5: 2x4 0x4 1x3 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x7 1x2 0x116 2x44 | row 9: 2x200 | row 10: 2x200 
+A longer title: row 0: 2x200 | row 1: 2x4 0x2 1x4 0x13 1x2 0x53 1x2 0x7 1x2 0x5 1x2 0x7 1x2 0x11 2x84 | row 5: 2x4 0x1 1x2 0x2 1x2 0x12 1x2 0x4 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x6 0x2 1x2 0x15 1x2 0x7 1x2 0x5 1x2 0x7 1x2 0x4 1x6 0x1 2x84 | row 9: 2x200 | row 10: 2x200 
+NULL: row 0: 2x200 | row 1: 2x4 0x112 2x84 | row 5: 2x4 0x112 2x84 | row 9: 2x200 | row 10: 2x200 
+x: row 0: 2x200 | row 1: 2x4 0x8 2x188 | row 5: 2x4 0x2 1x3 0x3 2x188 | row 9: 2x200 | row 10: 2x200 
+y: row 0: 2x200 | row 1: 2x4 0x8 2x188 | row 5: 2x4 0x1 1x2 0x2 1x2 0x1 2x188 | row 9: 2x200 | row 10: 2x200 
+-- SetWindowTitles, borderless
+A long window title: row 0: 2x200 | row 1: 2x4 1x2 0x4 1x13 0x2 1x46 0x2 1x16 0x2 1x27 0x2 1x7 0x2 1x5 0x2 1x7 0x2 1x11 2x44 | row 5: 2x4 1x1 0x2 1x2 0x2 1x12 0x2 1x4 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x9 0x2 1x1 0x1 1x1 0x2 1x4 0x2 1x4 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x1 0x2 1x1 0x1 1x1 0x2 1x11 0x2 1x7 0x2 1x5 0x2 1x7 0x2 1x4 0x6 1x1 2x44 | row 9: 2x200 | row 10: 2x200 
+Short: row 0: 2x200 | row 1: 2x4 1x2 0x4 1x3 0x2 1x23 0x2 1x116 2x44 | row 5: 2x4 1x4 0x3 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x7 0x2 1x116 2x44 | row 9: 2x200 | row 10: 2x200 
+A longer title: row 0: 2x200 | row 1: 2x4 1x2 0x4 1x13 0x2 1x53 0x2 1x7 0x2 1x5 0x2 1x7 0x2 1x11 2x84 | row 5: 2x4 1x1 0x2 1x2 0x2 1x12 0x2 1x4 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x6 1x2 0x2 1x15 0x2 1x7 0x2 1x5 0x2 1x7 0x2 1x4 0x6 1x1 2x84 | row 9: 2x200 | row 10: 2x200 
+NULL: row 0: 2x200 | row 1: 2x200 | row 5: 2x200 | row 9: 2x200 | row 10: 2x200 
+x: row 0: 2x200 | row 1: 2x4 1x112 2x84 | row 5: 2x4 1x2 0x3 1x107 2x84 | row 9: 2x200 | row 10: 2x200 
+y: row 0: 2x200 | row 1: 2x4 1x8 2x188 | row 5: 2x4 1x1 0x2 1x2 0x2 1x1 2x188 | row 9: 2x200 | row 10: 2x200 
+== new look
+-- all system gadgets, ACTIVATE
+OpenWindow returned: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x1 3x6 1x1 2x3 1x1 3x6 1x1 2x134 1x1 2x1 3x4 1x7 3x5 1x1 3x4 1x1 2x1 3x3 1x1 0x3 1x1 2x9 1x1 3x3 1x1 | column 100: 2x10 1x1 2x48 1x1 
+10 ticks later: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x1 3x6 1x1 2x3 1x1 3x6 1x1 2x134 1x1 2x1 3x4 1x7 3x5 1x1 3x4 1x1 2x1 3x3 1x1 0x3 1x1 2x9 1x1 3x3 1x1 | column 100: 2x10 1x1 2x48 1x1 
+  row 0: 2x200 
+  row 1: 2x1 3x17 1x1 2x134 1x1 2x1 3x21 1x1 2x1 3x21 1x1 
+  row 9: 2x1 3x17 1x1 2x134 1x1 2x1 3x21 1x1 2x1 3x21 1x1 
+  row 10: 2x1 1x199 
+  row 11: 2x3 1x1 2x195 1x1 
+  row 50: 2x3 1x1 2x195 1x1 
+  row 57: 2x3 1x1 2x179 3x3 1x11 3x2 1x1 
+  row 58: 2x3 1x1 2x179 3x16 1x1 
+  row 59: 2x1 1x199 
+  column 0: 2x60 
+  column 1: 2x1 3x9 1x1 2x48 1x1 
+  column 2: 2x1 3x9 1x1 2x48 1x1 
+  column 3: 2x1 3x9 1x50 
+  column 180: 2x1 3x9 1x1 2x48 1x1 
+  column 181: 2x1 3x1 1x5 3x3 1x1 2x48 1x1 
+  column 182: 2x1 3x1 1x1 0x3 1x1 3x3 1x1 2x48 1x1 
+  column 198: 2x1 3x9 1x1 2x40 3x8 1x1 
+  column 199: 2x1 1x59 
+other window active: row 30: 2x1 0x2 1x1 2x179 0x16 1x1 | row 5: 2x1 0x6 1x1 0x3 1x1 0x6 1x1 2x1 0x133 1x1 2x1 0x4 1x7 0x5 1x1 0x4 1x1 2x1 0x3 1x1 0x3 1x1 0x9 1x1 0x3 1x1 | column 100: 2x1 0x9 1x1 2x48 1x1 
+this window active: row 30: 2x1 3x2 1x1 2x179 3x16 1x1 | row 5: 2x1 3x6 1x1 2x3 1x1 3x6 1x1 2x1 3x133 1x1 2x1 3x4 1x7 3x5 1x1 3x4 1x1 2x1 3x3 1x1 0x3 1x1 2x9 1x1 3x3 1x1 | column 100: 2x1 3x9 1x1 2x48 1x1 
+RefreshGadgets: row 30: 2x200 | row 5: 2x1 3x6 1x1 2x3 1x1 3x6 1x1 2x134 1x1 2x1 3x4 1x7 3x5 1x1 3x4 1x1 2x1 3x3 1x1 0x3 1x1 2x9 1x1 3x3 1x1 | column 100: 2x60 
+RefreshWindowFrame: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x1 3x6 1x1 2x3 1x1 3x6 1x1 2x134 1x1 2x1 3x4 1x7 3x5 1x1 3x4 1x1 2x1 3x3 1x1 0x3 1x1 2x9 1x1 3x3 1x1 | column 100: 2x10 1x1 2x48 1x1 
+SetWindowTitles: row 30: 2x200 | row 5: 2x30 1x2 3x2 1x3 3x2 1x6 3x1 1x2 3x1 1x1 3x1 1x2 3x1 2x146 | column 100: 2x60 
+-- all system gadgets
+OpenWindow returned: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x1 0x6 1x1 0x3 1x1 0x6 1x1 2x134 1x1 2x1 0x4 1x7 0x5 1x1 0x4 1x1 2x1 0x3 1x1 0x3 1x1 0x9 1x1 0x3 1x1 | column 100: 2x10 1x1 2x48 1x1 
+10 ticks later: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x1 0x6 1x1 0x3 1x1 0x6 1x1 2x134 1x1 2x1 0x4 1x7 0x5 1x1 0x4 1x1 2x1 0x3 1x1 0x3 1x1 0x9 1x1 0x3 1x1 | column 100: 2x10 1x1 2x48 1x1 
+  row 0: 2x200 
+  row 1: 2x1 0x17 1x1 2x134 1x1 2x1 0x21 1x1 2x1 0x21 1x1 
+  row 9: 2x1 0x17 1x1 2x134 1x1 2x1 0x21 1x1 2x1 0x21 1x1 
+  row 10: 2x1 1x199 
+  row 11: 2x3 1x1 2x195 1x1 
+  row 50: 2x3 1x1 2x195 1x1 
+  row 57: 2x3 1x1 2x179 0x3 1x11 0x2 1x1 
+  row 58: 2x3 1x1 2x179 0x16 1x1 
+  row 59: 2x1 1x199 
+  column 0: 2x60 
+  column 1: 2x1 0x9 1x1 2x48 1x1 
+  column 2: 2x1 0x9 1x1 2x48 1x1 
+  column 3: 2x1 0x9 1x50 
+  column 180: 2x1 0x9 1x1 2x48 1x1 
+  column 181: 2x1 0x1 1x5 0x3 1x1 2x48 1x1 
+  column 182: 2x1 0x1 1x1 0x3 1x1 0x3 1x1 2x48 1x1 
+  column 198: 2x1 0x9 1x1 2x40 0x8 1x1 
+  column 199: 2x1 1x59 
+other window active: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x1 0x6 1x1 0x3 1x1 0x6 1x1 2x134 1x1 2x1 0x4 1x7 0x5 1x1 0x4 1x1 2x1 0x3 1x1 0x3 1x1 0x9 1x1 0x3 1x1 | column 100: 2x10 1x1 2x48 1x1 
+this window active: row 30: 2x1 3x2 1x1 2x179 3x16 1x1 | row 5: 2x1 3x6 1x1 2x3 1x1 3x6 1x1 2x1 3x133 1x1 2x1 3x4 1x7 3x5 1x1 3x4 1x1 2x1 3x3 1x1 0x3 1x1 2x9 1x1 3x3 1x1 | column 100: 2x1 3x9 1x1 2x48 1x1 
+RefreshGadgets: row 30: 2x200 | row 5: 2x1 3x6 1x1 2x3 1x1 3x6 1x1 2x134 1x1 2x1 3x4 1x7 3x5 1x1 3x4 1x1 2x1 3x3 1x1 0x3 1x1 2x9 1x1 3x3 1x1 | column 100: 2x60 
+RefreshWindowFrame: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x1 3x6 1x1 2x3 1x1 3x6 1x1 2x134 1x1 2x1 3x4 1x7 3x5 1x1 3x4 1x1 2x1 3x3 1x1 0x3 1x1 2x9 1x1 3x3 1x1 | column 100: 2x10 1x1 2x48 1x1 
+SetWindowTitles: row 30: 2x200 | row 5: 2x30 1x2 3x2 1x3 3x2 1x6 3x1 1x2 3x1 1x1 3x1 1x2 3x1 2x146 | column 100: 2x60 
+-- no title bar, ACTIVATE
+OpenWindow returned: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x3 1x1 2x195 1x1 | column 100: 2x1 1x1 2x57 1x1 
+10 ticks later: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x3 1x1 2x195 1x1 | column 100: 2x1 1x1 2x57 1x1 
+  row 0: 2x200 
+  row 1: 2x3 1x194 2x2 1x1 
+  row 9: 2x3 1x1 2x195 1x1 
+  row 10: 2x3 1x1 2x195 1x1 
+  row 11: 2x3 1x1 2x195 1x1 
+  row 50: 2x3 1x1 2x195 1x1 
+  row 57: 2x3 1x1 2x195 1x1 
+  row 58: 2x3 1x1 2x195 1x1 
+  row 59: 2x1 1x199 
+  column 0: 2x60 
+  column 1: 2x59 1x1 
+  column 2: 2x59 1x1 
+  column 3: 2x1 1x59 
+  column 180: 2x1 1x1 2x57 1x1 
+  column 181: 2x1 1x1 2x57 1x1 
+  column 182: 2x1 1x1 2x57 1x1 
+  column 198: 2x59 1x1 
+  column 199: 2x1 1x59 
+other window active: row 30: 2x1 0x2 1x1 2x193 0x2 1x1 | row 5: 2x1 0x2 1x1 2x193 0x2 1x1 | column 100: 2x1 1x1 2x57 1x1 
+this window active: row 30: 2x1 3x2 1x1 2x193 3x2 1x1 | row 5: 2x1 3x2 1x1 2x193 3x2 1x1 | column 100: 2x1 1x1 2x57 1x1 
+RefreshGadgets: row 30: 2x200 | row 5: 2x200 | column 100: 2x60 
+RefreshWindowFrame: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x3 1x1 2x195 1x1 | column 100: 2x1 1x1 2x57 1x1 
+SetWindowTitles: row 30: 2x200 | row 5: 2x4 1x2 3x2 1x3 3x2 1x6 3x1 1x2 3x1 1x1 3x1 1x2 3x1 2x172 | column 100: 2x60 
+-- gadget marked GACT_TOPBORDER, ACTIVATE
+OpenWindow returned: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x199 1x1 | column 100: 2x16 1x1 2x42 1x1 
+10 ticks later: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x199 1x1 | column 100: 2x16 1x1 2x42 1x1 
+  row 0: 2x200 
+  row 1: 2x199 1x1 
+  row 9: 2x199 1x1 
+  row 10: 2x199 1x1 
+  row 11: 2x199 1x1 
+  row 50: 2x3 1x1 2x195 1x1 
+  row 57: 2x3 1x1 2x195 1x1 
+  row 58: 2x3 1x1 2x195 1x1 
+  row 59: 2x1 1x199 
+  column 0: 2x60 
+  column 1: 2x59 1x1 
+  column 2: 2x59 1x1 
+  column 3: 2x16 1x44 
+  column 180: 2x16 1x1 2x42 1x1 
+  column 181: 2x16 1x1 2x42 1x1 
+  column 182: 2x16 1x1 2x42 1x1 
+  column 198: 2x59 1x1 
+  column 199: 2x1 1x59 
+other window active: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x199 1x1 | column 100: 2x16 1x1 2x42 1x1 
+this window active: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x199 1x1 | column 100: 2x16 1x1 2x42 1x1 
+RefreshGadgets: row 30: 2x200 | row 5: 2x200 | column 100: 2x60 
+RefreshWindowFrame: row 30: 2x3 1x1 2x195 1x1 | row 5: 2x199 1x1 | column 100: 2x16 1x1 2x42 1x1 
+SetWindowTitles: row 30: 2x200 | row 5: 2x200 | column 100: 2x60 
+-- SetWindowTitles, all system gadgets, active
+A long window title: row 0: 2x200 | row 1: 2x30 3x2 1x4 3x13 1x2 3x46 1x2 3x16 1x2 3x27 1x2 3x4 2x50 | row 5: 2x30 3x1 1x2 3x2 1x2 3x12 1x2 3x4 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x9 1x2 3x1 1x1 3x1 1x2 3x4 1x2 3x4 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x1 1x2 3x1 1x1 3x1 1x2 3x11 1x2 3x4 2x50 | row 9: 2x200 | row 10: 2x200 
+Short: row 0: 2x200 | row 1: 2x30 3x2 1x4 3x3 1x2 3x23 1x2 3x84 2x50 | row 5: 2x30 3x4 1x3 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x7 1x2 3x84 2x50 | row 9: 2x200 | row 10: 2x200 
+A longer title: row 0: 2x200 | row 1: 2x30 3x2 1x4 3x13 1x2 3x53 1x2 3x7 1x2 3x5 1x2 3x7 1x2 3x11 2x58 | row 5: 2x30 3x1 1x2 3x2 1x2 3x12 1x2 3x4 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x6 3x2 1x2 3x15 1x2 3x7 1x2 3x5 1x2 3x7 1x2 3x4 1x6 3x1 2x58 | row 9: 2x200 | row 10: 2x200 
+NULL: row 0: 2x200 | row 1: 2x30 3x112 2x58 | row 5: 2x30 3x112 2x58 | row 9: 2x200 | row 10: 2x200 
+x: row 0: 2x200 | row 1: 2x30 3x8 2x162 | row 5: 2x30 3x2 1x3 3x3 2x162 | row 9: 2x200 | row 10: 2x200 
+y: row 0: 2x200 | row 1: 2x30 3x8 2x162 | row 5: 2x30 3x1 1x2 3x2 1x2 3x1 2x162 | row 9: 2x200 | row 10: 2x200 
+-- SetWindowTitles, drag bar only, inactive
+A long window title: row 0: 2x200 | row 1: 2x4 0x2 1x4 0x13 1x2 0x46 1x2 0x16 1x2 0x27 1x2 0x7 1x2 0x5 1x2 0x7 1x2 0x11 2x44 | row 5: 2x4 0x1 1x2 0x2 1x2 0x12 1x2 0x4 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x9 1x2 0x1 1x1 0x1 1x2 0x4 1x2 0x4 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x1 1x2 0x1 1x1 0x1 1x2 0x11 1x2 0x7 1x2 0x5 1x2 0x7 1x2 0x4 1x6 0x1 2x44 | row 9: 2x200 | row 10: 2x200 
+Short: row 0: 2x200 | row 1: 2x4 0x2 1x4 0x3 1x2 0x23 1x2 0x116 2x44 | row 5: 2x4 0x4 1x3 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x7 1x2 0x116 2x44 | row 9: 2x200 | row 10: 2x200 
+A longer title: row 0: 2x200 | row 1: 2x4 0x2 1x4 0x13 1x2 0x53 1x2 0x7 1x2 0x5 1x2 0x7 1x2 0x11 2x84 | row 5: 2x4 0x1 1x2 0x2 1x2 0x12 1x2 0x4 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x2 0x2 1x6 0x2 1x2 0x15 1x2 0x7 1x2 0x5 1x2 0x7 1x2 0x4 1x6 0x1 2x84 | row 9: 2x200 | row 10: 2x200 
+NULL: row 0: 2x200 | row 1: 2x4 0x112 2x84 | row 5: 2x4 0x112 2x84 | row 9: 2x200 | row 10: 2x200 
+x: row 0: 2x200 | row 1: 2x4 0x8 2x188 | row 5: 2x4 0x2 1x3 0x3 2x188 | row 9: 2x200 | row 10: 2x200 
+y: row 0: 2x200 | row 1: 2x4 0x8 2x188 | row 5: 2x4 0x1 1x2 0x2 1x2 0x1 2x188 | row 9: 2x200 | row 10: 2x200 
+-- SetWindowTitles, borderless
+A long window title: row 0: 2x200 | row 1: 2x4 3x2 1x4 3x13 1x2 3x46 1x2 3x16 1x2 3x27 1x2 3x7 1x2 3x5 1x2 3x7 1x2 3x11 2x44 | row 5: 2x4 3x1 1x2 3x2 1x2 3x12 1x2 3x4 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x9 1x2 3x1 1x1 3x1 1x2 3x4 1x2 3x4 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x1 1x2 3x1 1x1 3x1 1x2 3x11 1x2 3x7 1x2 3x5 1x2 3x7 1x2 3x4 1x6 3x1 2x44 | row 9: 2x200 | row 10: 2x200 
+Short: row 0: 2x200 | row 1: 2x4 3x2 1x4 3x3 1x2 3x23 1x2 3x116 2x44 | row 5: 2x4 3x4 1x3 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x7 1x2 3x116 2x44 | row 9: 2x200 | row 10: 2x200 
+A longer title: row 0: 2x200 | row 1: 2x4 3x2 1x4 3x13 1x2 3x53 1x2 3x7 1x2 3x5 1x2 3x7 1x2 3x11 2x84 | row 5: 2x4 3x1 1x2 3x2 1x2 3x12 1x2 3x4 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x2 3x2 1x6 3x2 1x2 3x15 1x2 3x7 1x2 3x5 1x2 3x7 1x2 3x4 1x6 3x1 2x84 | row 9: 2x200 | row 10: 2x200 
+NULL: row 0: 2x200 | row 1: 2x200 | row 5: 2x200 | row 9: 2x200 | row 10: 2x200 
+x: row 0: 2x200 | row 1: 2x4 3x112 2x84 | row 5: 2x4 3x2 1x3 3x107 2x84 | row 9: 2x200 | row 10: 2x200 
+y: row 0: 2x200 | row 1: 2x4 3x8 2x188 | row 5: 2x4 3x1 1x2 3x2 1x2 3x1 2x188 | row 9: 2x200 | row 10: 2x200 

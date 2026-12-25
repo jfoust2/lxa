@@ -244,8 +244,8 @@ The order below is provisional. After Phase 231/232 it is re-sorted by how often
 - [ ] (Fish round 25) Fish 958 Test Maker: `SetRGB4(vp, 0, 1, 1, 0x80000001)` gives (17,17,25) on the 3.1 screen although the ColorMap reads back 0x111/0x11111111 (probe `graphics/setrgb4wide`): the copper list's low-nibble word takes bits from above the low byte. lxa shows (17,17,17). Only matters with a copper-level display.
 - [x] (Fish round 24) console.device cursor of an inactive window: done in 0.17.5 (probe `console/inactivecursor`).
 - [ ] (Fish round 24) Fish 346 CassEti: the knobs of its vertical prop gadgets (a thin column between the arrows) are missing on lxa.
-- [ ] (Fish round 29) Fish 514 GearCalc (old 640x200 screen, its imagery covers the whole window): 3.1 shows the window's border lines (outer frame, title bar line, inner left and right edges) on top of that imagery, lxa does not. Probably the order of the border and gadget drawing when the window opens or becomes active; probe it with a gadget image as large as the window.
-- [ ] (Fish round 29) Fish 40 Ahost (AmigaHost 0.9): 3.1 shows a yellow 8x8 cursor at 0,8 of its window, lxa shows none; its only graphics.library call through the library base is `LoadRGB4()`, so trace console.device next.
+- [x] (Fish round 29) Fish 514 GearCalc, border lines over gadgets: done in 0.17.6 (probe `intuition/borderorder`).
+- [x] (Fish round 29) Fish 40 Ahost, cursor when console.device opens: done in 0.17.6 (probe `console/opencursor`).
 ### Phase 257 — Locale catalogs & non-English apps
 - [ ] Real `OpenCatalog` with `LOCALE:` catalogs and language prefs, verified with German-language apps (MaxonBASIC, FinalWriter_D) on a reference with a German locale.
 

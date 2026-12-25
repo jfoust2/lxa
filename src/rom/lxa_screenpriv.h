@@ -25,8 +25,10 @@ struct ZoomData;
 struct LXAWindowPriv
 {
     struct ZoomData *zoom;      /* ZipWindow(): the alternate box, NULL: none */
+    WORD             title_end; /* column after the title text on the screen */
 };
 #define LXA_WINDOW_ALLOC_SIZE (sizeof(struct Window) + sizeof(struct LXAWindowPriv))
 #define LXA_WINDOW_ZOOM(w)    (((struct LXAWindowPriv *)((struct Window *)(w) + 1))->zoom)
+#define LXA_WINDOW_TITLE_END(w) (((struct LXAWindowPriv *)((struct Window *)(w) + 1))->title_end)
 
 #endif

@@ -266,6 +266,7 @@ static void console_carriage_return(struct LxaConUnit *unit);
 static void console_process_char(struct LxaConUnit *unit, char c);
 static void console_flush_run(struct LxaConUnit *unit);
 static void console_draw_cursor(struct LxaConUnit *unit);
+static void console_clear_display(struct LxaConUnit *unit);
 static void console_hide_cursor(struct LxaConUnit *unit);
 static void console_clear_to_bol(struct LxaConUnit *unit);
 static void console_clear_line(struct LxaConUnit *unit);
@@ -3603,6 +3604,12 @@ static void __g_lxa_console_Open ( register struct Library   *dev   __asm("a6"),
         }
 
         
+        /* the text area is cleared and the cursor shown at once, before
+         * anything is written (AmigaOS 3.1, probe console/opencursor; Fish 40
+         * AmigaHost waits with an empty terminal window) */
+        console_clear_display(unit);
+        console_draw_cursor(unit);
+
         /* Register unit in tracking array for VBlank hook (Phase 45: async I/O) */
         for (i = 0; i < MAX_CONSOLE_UNITS; i++) {
             if (cdb->cdb_Units[i] == NULL) {

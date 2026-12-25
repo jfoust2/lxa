@@ -11507,10 +11507,6 @@ static void _render_sys_gadget(struct Window *window, struct Gadget *gad)
 
 #define LXA_FRAME_NO_GADGETS      0
 #define LXA_FRAME_BORDER_GADGETS  1
-/* only the title bar, with the system gadgets: SetWindowTitles() leaves the
- * other three borders and what lies in them alone (probe
- * intuition/titleborder; Scribble!'s scroll bars) */
-#define LXA_FRAME_TITLE_BAR       3
 #define LXA_FRAME_ALL_GADGETS     2
 static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets);
 static void _render_window_user_gadgets_ex(struct Window *window, BOOL border_only);
@@ -11539,6 +11535,125 @@ static void _render_window_frame(struct Window *window)
     _render_window_frame_ex(window, LXA_FRAME_ALL_GADGETS);
 }
 
+/* the lines of a window's border: the outer edge, shine top/left and shadow
+ * right/bottom, and the inner edge around the contents, shadow top/left and
+ * shine right/bottom; no inner edge when the window is too low to have
+ * contents (DiskMaster's 27x10 window with only a close gadget) */
+static void _render_border_lines(struct Window *window, struct RastPort *rp, const UWORD *pens)
+{
+    WORD W = window->Width, H = window->Height;
+    WORD bl = window->BorderLeft, bt = window->BorderTop, br = window->BorderRight, bb = window->BorderBottom;
+
+    SetAPen(rp, pens[SHINEPEN]);
+    RectFill(rp, 0, 0, W - 1, 0);
+    RectFill(rp, 0, 0, 0, H - 1);
+    SetAPen(rp, pens[SHADOWPEN]);
+    RectFill(rp, W - 1, 1, W - 1, H - 1);
+    RectFill(rp, 1, H - 1, W - 1, H - 1);
+    if (bt > 0 && bl > 0 && H - bb >= bt)
+    {
+        RectFill(rp, bl - 1, bt - 1, W - br, bt - 1);
+        RectFill(rp, bl - 1, bt - 1, bl - 1, H - bb);
+        SetAPen(rp, pens[SHINEPEN]);
+        RectFill(rp, W - br, bt, W - br, H - bb);
+        RectFill(rp, bl, H - bb, W - br, H - bb);
+    }
+}
+
+/* extent of the title text area: between the close gadget and the leftmost
+ * gadget on the right */
+static void _window_title_area(struct Window *window, WORD *left, WORD *right)
+{
+    struct Gadget *gad;
+    WORD title_left, title_right, W = window->Width;
+
+    title_left = 1;
+    title_right = W - 2;
+    for (gad = window->FirstGadget; gad; gad = gad->NextGadget)
+    {
+        LONG gx, gy, gw, gh;
+        UWORD st;
+
+        if (!_is_sys_gadget(gad))
+            continue;
+        st = gad->GadgetType & GTYP_SYSTYPEMASK;
+        _calculate_gadget_box(window, NULL, gad, &gx, &gy, &gw, &gh);
+        if (st == GTYP_CLOSE)
+            title_left = gx + gw;
+        else if (st == GTYP_WDEPTH || st == GTYP_WZOOM)
+        {
+            if (gx - 2 < title_right)
+                title_right = gx - 2;
+        }
+    }
+    *left = title_left;
+    *right = title_right;
+}
+
+/*
+ * The title text.  only_text: SetWindowTitles() - the text on the fill, and
+ * the fill where the previous title was longer; nothing else of the title
+ * bar is touched (AmigaOS 3.1, probe intuition/borderorder).
+ */
+static void _render_window_title(struct Window *window, struct RastPort *rp, const UWORD *pens, BOOL only_text)
+{
+    BOOL active = (window->Flags & WFLG_WINDOWACTIVE) != 0;
+    UWORD fill = active ? pens[FILLPEN] : pens[BACKGROUNDPEN];
+    WORD title_left, title_right, tx, end, avail, fit = 0;
+    WORD old_end = LXA_WINDOW_TITLE_END(window);
+    struct TextFont *rpfont = rp->Font;
+
+    if (window->BorderTop <= 0)
+        return;
+    /* an untitled borderless window keeps what is there, and Intuition
+     * remembers how long the last title was */
+    if (!window->Title && (window->Flags & WFLG_BORDERLESS))
+        return;
+    _window_title_area(window, &title_left, &title_right);
+    /* 3.1 reference: the title starts 10 px right of the close gadget
+     * (1 px on lores screens; probe intuition/wintitle) and keeps 2 px
+     * clear of the separator (gallery-chrome) */
+    if (title_left > 1)
+        tx = title_left + (((_screen_sysi_size(window->WScreen) & ~LXA_SYSI_OLDLOOK) == SYSISIZE_LOWRES) ? 1 : 10);
+    else
+        tx = 4;
+    avail = title_right - tx - 1;
+    end = tx;
+    /* the title is in the screen font (window->IFont), which may differ
+     * from the window's own font (Phase 236) */
+    if (window->IFont && window->IFont != rpfont)
+        SetFont(rp, window->IFont);
+    if (window->Title && avail > 0)
+        fit = lxa_text_fit(rp, (STRPTR)window->Title, strlen((const char *)window->Title), avail);
+    if (fit > 0)
+    {
+        SetAPen(rp, active ? pens[FILLTEXTPEN] : pens[TEXTPEN]);
+        /* 3.1 draws the title on the fill: in a borderless window's
+         * thinner strip the text's last row keeps the fill behind it */
+        if (only_text || (window->Flags & WFLG_BORDERLESS))
+        {
+            SetBPen(rp, fill);
+            SetDrMd(rp, JAM2);
+        }
+        else
+            SetDrMd(rp, JAM1);
+        Move(rp, tx, 1 + rp->TxBaseline);
+        Text(rp, (STRPTR)window->Title, fit);
+        end = tx + TextLength(rp, (STRPTR)window->Title, fit);
+    }
+    if (only_text && old_end > title_right)
+        old_end = title_right;
+    if (only_text && end < old_end)
+    {
+        SetAPen(rp, fill);
+        SetDrMd(rp, JAM1);
+        RectFill(rp, end, 1, old_end - 1, rp->TxHeight);
+    }
+    LXA_WINDOW_TITLE_END(window) = end;
+    if (rpfont && rp->Font != rpfont)
+        SetFont(rp, rpfont);
+}
+
 static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
 {
     struct RastPort *rp;
@@ -11565,27 +11680,7 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
     oldpen = rp->FgPen;
     olddm = rp->DrawMode;
 
-    /* extent of the title text area: between the close gadget and the
-     * leftmost gadget on the right */
-    title_left = 1;
-    title_right = W - 2;
-    for (gad = window->FirstGadget; gad; gad = gad->NextGadget)
-    {
-        LONG gx, gy, gw, gh;
-        UWORD st;
-
-        if (!_is_sys_gadget(gad))
-            continue;
-        st = gad->GadgetType & GTYP_SYSTYPEMASK;
-        _calculate_gadget_box(window, NULL, gad, &gx, &gy, &gw, &gh);
-        if (st == GTYP_CLOSE)
-            title_left = gx + gw;
-        else if (st == GTYP_WDEPTH || st == GTYP_WZOOM)
-        {
-            if (gx - 2 < title_right)
-                title_right = gx - 2;
-        }
-    }
+    _window_title_area(window, &title_left, &title_right);
 
     if (window->Flags & WFLG_BORDERLESS)
     {
@@ -11605,42 +11700,14 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
         SetAPen(rp, fill);
         if (bt > 2)
             RectFill(rp, title_left, 1, title_right, bt - 2);
-        if (user_gadgets != LXA_FRAME_TITLE_BAR)
-        {
-            if (bl > 2)
-                RectFill(rp, 1, 1, bl - 2, H - 2);
-            if (br > 2 && (bt > 0 ? bt - 1 : 1) <= H - 2)
-                RectFill(rp, W - br + 1, bt > 0 ? bt - 1 : 1, W - 2, H - 2);
-            if (bb > 2)
-                RectFill(rp, 1, H - bb + 1, W - 2, H - 2);
-        }
+        if (bl > 2)
+            RectFill(rp, 1, 1, bl - 2, H - 2);
+        if (br > 2 && (bt > 0 ? bt - 1 : 1) <= H - 2)
+            RectFill(rp, W - br + 1, bt > 0 ? bt - 1 : 1, W - 2, H - 2);
+        if (bb > 2)
+            RectFill(rp, 1, H - bb + 1, W - 2, H - 2);
 
-        /* outer edge: shine top/left, shadow right/bottom */
-        SetAPen(rp, pens[SHINEPEN]);
-        RectFill(rp, 0, 0, W - 1, 0);
-        if (user_gadgets != LXA_FRAME_TITLE_BAR)
-        {
-            RectFill(rp, 0, 0, 0, H - 1);
-            SetAPen(rp, pens[SHADOWPEN]);
-            RectFill(rp, W - 1, 1, W - 1, H - 1);
-            RectFill(rp, 1, H - 1, W - 1, H - 1);
-        }
-
-        /* inner edge around the contents: shadow top/left, shine right/bottom;
-         * none when the window is too low to have contents (DiskMaster's
-         * 27x10 window with only a close gadget) */
-        if (bt > 0 && bl > 0 && H - bb >= bt)
-        {
-            SetAPen(rp, pens[SHADOWPEN]);
-            RectFill(rp, bl - 1, bt - 1, W - br, bt - 1);
-            if (user_gadgets != LXA_FRAME_TITLE_BAR)
-            {
-                RectFill(rp, bl - 1, bt - 1, bl - 1, H - bb);
-                SetAPen(rp, pens[SHINEPEN]);
-                RectFill(rp, W - br, bt, W - br, H - bb);
-                RectFill(rp, bl, H - bb, W - br, H - bb);
-            }
-        }
+        _render_border_lines(window, rp, pens);
 
         /* separator left of the right title bar gadgets */
         if (title_right < W - 2 && bt > 2)
@@ -11650,42 +11717,7 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
         }
     }
 
-    /* title */
-    if (window->Title && bt > 0)
-    {
-        /* 3.1 reference: the title starts 10 px right of the close
-         * gadget (1 px on lores screens; probe intuition/wintitle) and
-         * keeps 2 px clear of the separator (gallery-chrome) */
-        WORD gap = ((_screen_sysi_size(window->WScreen) & ~LXA_SYSI_OLDLOOK) == SYSISIZE_LOWRES) ? 1 : 10;
-        WORD tx = (title_left > 1) ? title_left + gap : 4;
-        WORD avail = title_right - tx - 1;
-        WORD len = strlen((const char *)window->Title);
-        WORD fit;
-        /* the title is in the screen font (window->IFont), which may
-         * differ from the window's own font (Phase 236) */
-        struct TextFont *rpfont = rp->Font;
-
-        if (window->IFont && window->IFont != rpfont)
-            SetFont(rp, window->IFont);
-        fit = (avail > 0) ? lxa_text_fit(rp, (STRPTR)window->Title, len, avail) : 0;
-        if (fit > 0)
-        {
-            SetAPen(rp, active ? pens[FILLTEXTPEN] : pens[TEXTPEN]);
-            /* 3.1 draws the title on the fill: in a borderless window's
-             * thinner strip the text's last row keeps the fill behind it */
-            if (window->Flags & WFLG_BORDERLESS)
-            {
-                SetBPen(rp, fill);
-                SetDrMd(rp, JAM2);
-            }
-            else
-                SetDrMd(rp, JAM1);
-            Move(rp, tx, 1 + rp->TxBaseline);
-            Text(rp, (STRPTR)window->Title, fit);
-        }
-        if (rpfont && rp->Font != rpfont)
-            SetFont(rp, rpfont);
-    }
+    _render_window_title(window, rp, pens, FALSE);
 
     /* The gadgets, last one first, system gadgets and the program's alike
      * (AmigaOS 3.1, probe intuition/titleover): a program's gadget that
@@ -11694,15 +11726,11 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
      * when the program put it in front (Sculpt-Animate 4D's two arrows).
      * A frame redraw (activation) takes only the gadgets in the border,
      * also those Intuition found there itself (GACT_BORDERSNIFF). */
-    if (user_gadgets == LXA_FRAME_NO_GADGETS || user_gadgets == LXA_FRAME_TITLE_BAR)
+    if (user_gadgets == LXA_FRAME_NO_GADGETS)
     {
         for (gad = window->FirstGadget; gad; gad = gad->NextGadget)
         {
             if (!_is_sys_gadget(gad) || !gad->GadgetRender)
-                continue;
-            /* a title bar redraw leaves the size gadget alone */
-            if (user_gadgets == LXA_FRAME_TITLE_BAR &&
-                (gad->GadgetType & GTYP_SYSTYPEMASK) == GTYP_SIZING)
                 continue;
             _render_sys_gadget(window, gad);
         }
@@ -11710,7 +11738,7 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
     else
     {
         WORD count = 0, i, k;
-        BOOL top_edge_hit = FALSE;
+        BOOL drawn = FALSE;
 
         for (gad = window->FirstGadget; gad; gad = gad->NextGadget)
             count++;
@@ -11733,27 +11761,23 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
                                      GACT_BOTTOMBORDER | GACT_BORDERSNIFF)))
                 continue;
             _render_gadget(window, NULL, gad);
-            {
-                LONG gx, gy, gw, gh;
-                _calculate_gadget_box(window, NULL, gad, &gx, &gy, &gw, &gh);
-                if (gy <= 0 && gy + gh > 0)
-                    top_edge_hit = TRUE;
-            }
+            drawn = TRUE;
         }
         _gadtools_RefreshPass(FALSE);
-        /* the frame's top edge stays whole over a program's gadget */
-        if (top_edge_hit && !(window->Flags & WFLG_BORDERLESS))
+        /* the border's lines - not its fill - go over the program's gadgets
+         * again (AmigaOS 3.1, probe intuition/borderorder; Fish 514 GearCalc
+         * has its background in a gadget image as large as the window) */
+        if (drawn && !(window->Flags & WFLG_BORDERLESS))
         {
-            SetAPen(rp, pens[SHINEPEN]);
             SetDrMd(rp, JAM1);
-            RectFill(rp, 0, 0, W - 1, 0);
+            _render_border_lines(window, rp, pens);
         }
     }
 
     /* old-look screens: the right border's inner edge runs on past the
      * size gadget to the bottom (probe intuition/propborder) */
     if (!(window->Flags & WFLG_BORDERLESS) && (window->Flags & WFLG_SIZEGADGET) &&
-        user_gadgets != LXA_FRAME_TITLE_BAR && br > 4 &&
+        br > 4 &&
         (_screen_sysi_size(window->WScreen) & LXA_SYSI_OLDLOOK))
     {
         for (gad = window->FirstGadget; gad; gad = gad->NextGadget)
@@ -13034,8 +13058,15 @@ VOID _intuition_SetWindowTitles ( register struct IntuitionBase * IntuitionBase 
          * the new title bar (probe intuition/titlegad: Photon Paint's tool
          * box keeps a label and two arrows there) and no other gadget, not
          * even one in another border (tests/probes/intuition/gadinfo).
-         * Only the title bar is repainted (probe intuition/titleborder). */
-        _render_window_frame_ex(window, window->BorderTop > 0 ? LXA_FRAME_TITLE_BAR : LXA_FRAME_NO_GADGETS);
+         * Only the title's text is repainted, not the bar or its system
+         * gadgets (probes intuition/titleborder, intuition/borderorder). */
+        {
+            struct RastPort *rp = window->BorderRPort ? window->BorderRPort : window->RPort;
+            struct RastPort saved = *rp;
+
+            _render_window_title(window, rp, _intuition_screen_pens(window->WScreen), TRUE);
+            *rp = saved;
+        }
         {
             struct Gadget *tg;
             WORD n = 0, i, k;
