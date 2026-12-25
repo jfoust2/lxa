@@ -21,6 +21,9 @@
 #include <graphics/text.h>
 #include <clib/graphics_protos.h>
 #include <inline/graphics.h>
+#include <graphics/regions.h>
+#include <clib/layers_protos.h>
+#include <inline/layers.h>
 #include <clib/keymap_protos.h>
 #include <inline/keymap.h>
 
@@ -68,6 +71,7 @@ char __aligned _g_console_VERSTRING [] = "\0$VER: " EXDEVNAME EXDEVVER;
 
 extern struct ExecBase      *SysBase;
 extern struct GfxBase       *GfxBase;
+extern struct Library       *LayersBase;
 
 /* CSI parsing state */
 #define CSI_BUF_LEN 64
@@ -2146,10 +2150,12 @@ static void console_write_char(struct LxaConUnit *unit, char c)
     console_hide_cursor(unit);
 
     /* the character joins the run of undrawn characters when it follows
-     * the run's last one on the same row */
+     * the run's last one on the same row; an 8-bit character that starts a
+     * run is drawn alone (probe console/styleedge, FloatIcon's bold (c)) */
     if (unit->run_len > 0 &&
         (unit->run_row != unit->cu.cu_YCP ||
          unit->run_col + unit->run_len != unit->cu.cu_XCP ||
+         (unit->run_len == 1 && (unit->run_buf[0] & 0x80)) ||
          unit->run_len >= (WORD)sizeof(unit->run_buf)))
         console_flush_run(unit);
     if (unit->run_len == 0) {
@@ -2204,8 +2210,35 @@ static void console_flush_run(struct LxaConUnit *unit)
     Move(rp, x, y);
     {
         UBYTE mask = console_planes_begin(unit, rp);
+        struct Region *clip = NULL, *old = NULL;
 
+        /* bold and italic characters reach beyond their cells: at the edges
+         * of the text area they are cut off (probe console/styleedge; Fish
+         * 597 FloatIcon's window border) */
+        if ((unit->cu.cu_AlgoStyle & (FSF_BOLD | FSF_ITALIC)) && rp->Layer &&
+            (unit->run_col == 0 || unit->run_col + unit->run_len > unit->cu.cu_XMax) &&
+            (clip = NewRegion()))
+        {
+            struct Rectangle area;
+
+            area.MinX = unit->cu.cu_XROrigin;
+            area.MinY = unit->cu.cu_YROrigin;
+            area.MaxX = unit->cu.cu_XRExtant;
+            area.MaxY = unit->cu.cu_YRExtant;
+            old = InstallClipRegion(rp->Layer, NULL);
+            if (old)
+                OrRegionRegion(old, clip);
+            else
+                OrRectRegion(clip, &area);
+            AndRectRegion(clip, &area);
+            InstallClipRegion(rp->Layer, clip);
+        }
         Text(rp, (CONST_STRPTR)unit->run_buf, unit->run_len);
+        if (clip)
+        {
+            InstallClipRegion(rp->Layer, old);
+            DisposeRegion(clip);
+        }
         rp->Mask = mask;
     }
     unit->run_len = 0;

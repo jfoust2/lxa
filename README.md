@@ -245,6 +245,11 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.12** (2026-12-25) - Drawing with hand-written minterms, console text at its edges. Expected output of all probes comes from AmigaOS 3.1.
+- graphics: `WritePixel()`, `Draw()`, `PolyDraw()`, `BltPattern()`, `Text()` and `RectFill()` with a pattern render through minterms a program wrote into its RastPort, as solid `RectFill()` did already; in COMPLEMENT mode the vertex shared by two lines is toggled back first (probe `graphics/mintermprims`).
+- console.device: bold and italic characters are cut off at the edges of the text area and no longer draw into the window border; an 8-bit character that starts a run is drawn alone (Fish 597 FloatIcon, now pixel-identical; probe `console/styleedge`).
+- New probes that found lxa equal to 3.1: styled `Text()` pixel by pixel (`graphics/stylecells`), the dither of disabled GadTools gadgets in 32 positions (`gadtools/ghostphase`).
+
 **Version 0.17.11** (2026-12-25) - Timing, and what the Fish rounds had left open. Expected output of all probes comes from AmigaOS 3.1.
 - Intuition and input.device: `IDCMP_INTUITICKS` come every 6 frames on PAL and every 7 on NTSC, as on 3.1, not every 10: programs that repeat or scroll on ticks ran at about 60 % of their speed (probe `intuition/tickrate`).
 - Intuition: the clock in `IntuitionBase`, which `CurrentTime()` and IntuiMessages report, moves with input.device's timer events, also when nobody touches mouse or keyboard (Fish 346 CassEti waited for it forever; probe `intuition/basetime`).

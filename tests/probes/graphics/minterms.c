@@ -7,8 +7,7 @@
  * (0x6a = "invert this plane", 0xaa = "leave it") to XOR-highlight a
  * gadget.  Prints the minterms 3.1 computes for each pen/mode, then fills
  * a rectangle over a known pattern with hand-written minterms and prints
- * the resulting pens.  (3.1's Draw(), WritePixel() and pattern RectFill()
- * use written minterms too; lxa does not yet: roadmap Phase 255.)
+ * the resulting pens.  (The other drawing calls: probe mintermprims.)
  */
 #include <exec/types.h>
 #include <exec/memory.h>

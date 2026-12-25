@@ -182,7 +182,7 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 | BrainRun (ZeroVirus) | 242, 287 | *fixed*: `Lock()` on a console name |
 | SoftSpan | 374 | *fixed*: `Open()` on a missing volume, standard assigns |
 | BEAV | 862 | *fixed*: console cursor |
-| FloatIcon | 597 | *fixed*: console line-feed mode |
+| FloatIcon | 597 | *fixed*: console line-feed mode, italic text at the border; pixel-identical |
 | MyCLI | 4 | *fixed*: "No disk present" text |
 | ALook | 769 | *fixed*: screens opened behind |
 | PicBase | 527 | *fixed*: console line feed after a full line |
@@ -198,7 +198,7 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 | MRBackup 2.1 | 129 | *fixed*: colours loaded through a copy of the ViewPort |
 | TextPaint | 346 | *fixed*: bold and underlined IntuiText (needs its own xcolor.library) |
 | The Gallows | 586 | *fixed*: Bobs in a window |
-| MiserPrint | 928 | *fixed*: slider level text; its Port string still differs (roadmap Phase 256) |
+| MiserPrint | 928 | *fixed*: slider level text; pixel-identical |
 | Test Maker | 958 | *fixed*: `SetRGB4()` with wide values |
 | Az, Glib, Heart3d, MegaBall, MineClearer, P-Compress, P-Writer, P-Animate Editor, EraseDisk, Luna, Steal, PhoneBill, Minesweeper | 228, 236, 477, 541, 595, 650, 801, 917, 960 | same as 3.1 |
 | CassEti | 346 | *fixed*: hung after the first list (Intuition's clock), frame lines; now pixel-identical |

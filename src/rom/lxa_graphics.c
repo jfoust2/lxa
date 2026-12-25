@@ -684,15 +684,16 @@ static void gfx_update_minterms(struct RastPort *rp)
  * zero minterms (a RastPort the program never initialised).  Otherwise
  * returns the planes to set, clear and invert.
  */
-static BOOL gfx_custom_minterms(const struct RastPort *rp, UBYTE *set, UBYTE *clr, UBYTE *inv)
+static BOOL gfx_custom_minterms(const struct RastPort *rp, int depth, UBYTE *set, UBYTE *clr, UBYTE *inv)
 {
     /* families: bit 0 JAM2 (also JAM2|INVERSVID), 1 JAM1, 2 JAM1|INVERSVID,
      * 3 COMPLEMENT, 4 COMPLEMENT|INVERSVID */
     UBYTE fam = 0x1f;
     BOOL any = FALSE;
-    int depth = rp->BitMap->Depth > 8 ? 8 : rp->BitMap->Depth;
     int i;
 
+    if (depth > 8)
+        depth = 8;
     *set = *clr = *inv = 0;
     for (i = 0; i < depth; i++)
     {
@@ -721,6 +722,95 @@ static BOOL gfx_custom_minterms(const struct RastPort *rp, UBYTE *set, UBYTE *cl
         }
     }
     return fam == 0 && any;
+}
+
+/*
+ * The other drawing calls render through hand-written minterms as well
+ * (probe graphics/mintermprims).  Such a call is made up of up to four
+ * ordinary ones, each on the planes that need it: set or clear, then
+ * invert, where the pattern is set (passes 0 and 1) and where it is clear
+ * (passes 2 and 3).
+ */
+struct GfxMtState
+{
+    BYTE  fg;
+    UBYTE dm, mask;
+    UBYTE mt[8];
+};
+
+/* minterms that SetAPen() and the like wrote?  The last ones seen are
+ * remembered: this runs for every pixel and line */
+static BOOL gfx_plain_minterms(const struct RastPort *rp)
+{
+    static ULONG last0 = 0, last1 = 0;
+    typedef ULONG __attribute__((may_alias)) mt_long;
+    ULONG m0 = *(const mt_long *)&rp->minterms[0], m1 = *(const mt_long *)&rp->minterms[4];
+    UBYTE set, clr, inv;
+
+    if (m0 == last0 && m1 == last1)
+        return TRUE;
+    if (!gfx_custom_minterms(rp, 8, &set, &clr, &inv))
+    {
+        last0 = m0;
+        last1 = m1;
+        return TRUE;
+    }
+    if (!rp->BitMap || lxa_rtg_is(rp->BitMap) ||
+        !gfx_custom_minterms(rp, rp->BitMap->Depth, &set, &clr, &inv))
+        return TRUE;
+    return FALSE;
+}
+
+static void gfx_mt_save(const struct RastPort *rp, struct GfxMtState *s)
+{
+    WORD i;
+
+    s->fg = rp->FgPen;
+    s->dm = rp->DrawMode;
+    s->mask = rp->Mask;
+    for (i = 0; i < 8; i++)
+        s->mt[i] = rp->minterms[i];
+}
+
+static void gfx_mt_restore(struct RastPort *rp, const struct GfxMtState *s)
+{
+    WORD i;
+
+    rp->FgPen = s->fg;
+    rp->DrawMode = s->dm;
+    rp->Mask = s->mask;
+    for (i = 0; i < 8; i++)
+        rp->minterms[i] = s->mt[i];
+}
+
+/* set the RastPort up for one pass; FALSE: no plane needs it */
+static BOOL gfx_mt_pass(struct RastPort *rp, const struct GfxMtState *s, WORD pass)
+{
+    UBYTE planes = 0, pen = 0;
+    WORD i, sh = (pass & 2) ? 4 : 6;
+
+    for (i = 0; i < 8; i++)
+    {
+        UBYTE op = (UBYTE)((s->mt[i] >> sh) & 3), bit = (UBYTE)(1 << i);
+
+        if (pass & 1)
+        {
+            if (op == 1)
+                planes |= bit;
+        }
+        else if (op == 0 || op == 3)
+        {
+            planes |= bit;
+            if (op == 3)
+                pen |= bit;
+        }
+    }
+    planes &= s->mask;
+    rp->Mask = planes;
+    rp->FgPen = (BYTE)pen;
+    rp->DrawMode = (pass & 1) ? COMPLEMENT : JAM1;
+    gfx_update_minterms(rp);
+    return planes != 0;
 }
 
 /* BitMap flags */
@@ -3035,6 +3125,29 @@ static LONG _graphics_Text ( register struct GfxBase * GfxBase __asm("a6"),
         return 0;
     }
 
+    if (!gfx_plain_minterms(rp))
+    {
+        struct GfxMtState st;
+        WORD pass, cpx = rp->cp_x, cpy = rp->cp_y;
+        LONG res = 0;
+
+        gfx_mt_save(rp, &st);
+        for (pass = 0; pass < 4; pass++)
+        {
+            /* the first pass always: it moves the pen position */
+            if (!gfx_mt_pass(rp, &st, pass) && pass)
+                continue;
+            if (pass & 2)
+                rp->DrawMode |= INVERSVID;
+            gfx_update_minterms(rp);
+            rp->cp_x = cpx;
+            rp->cp_y = cpy;
+            res = _graphics_Text(GfxBase, rp, string, count);
+        }
+        gfx_mt_restore(rp, &st);
+        return res;
+    }
+
     /* Get the font from the RastPort, or use default */
     font = rp->Font;
     if (!font)
@@ -4831,6 +4944,41 @@ static VOID _graphics_Draw ( register struct GfxBase * GfxBase __asm("a6"),
     if (!rp)
         return;
 
+    if (!gfx_plain_minterms(rp))
+    {
+        struct GfxMtState st;
+        WORD pass, cpx = rp->cp_x, cpy = rp->cp_y;
+        UWORD flags = rp->Flags, lp = rp->LinePtrn;
+
+        cnt = rp->linpatcnt;
+        gfx_mt_save(rp, &st);
+        if ((st.dm & COMPLEMENT) && !(flags & FRST_DOT))
+        {
+            /* the vertex shared with the last line is toggled back first,
+             * in all planes */
+            rp->DrawMode = COMPLEMENT;
+            gfx_update_minterms(rp);
+            _graphics_WritePixel(GfxBase, rp, cpx, cpy);
+            rp->DrawMode = st.dm;
+        }
+        flags |= FRST_DOT;
+        for (pass = 0; pass < 4; pass++)
+        {
+            /* the first pass always: it moves the pen position */
+            if (!gfx_mt_pass(rp, &st, pass) && pass)
+                continue;
+            rp->cp_x = cpx;
+            rp->cp_y = cpy;
+            rp->Flags = flags;
+            rp->linpatcnt = cnt;
+            rp->LinePtrn = (pass & 2) ? (UWORD)~lp : lp;
+            _graphics_Draw(GfxBase, rp, x, y);
+        }
+        rp->LinePtrn = lp;
+        gfx_mt_restore(rp, &st);
+        return;
+    }
+
     x0 = rp->cp_x;
     y0 = rp->cp_y;
     dx = x > x0 ? x - x0 : x0 - x;
@@ -5666,6 +5814,15 @@ static __attribute__((used)) VOID _graphics_BltClear ( register struct GfxBase *
         emucall3(EMU_CALL_GFX_BLT_CLEAR, (ULONG)memBlock, totalBytes, pattern);
 }
 
+static VOID _graphics_BltPattern ( register struct GfxBase * GfxBase __asm("a6"),
+                                                        register struct RastPort * rp __asm("a1"),
+                                                        register CONST PLANEPTR mask __asm("a0"),
+                                                        register LONG xMin __asm("d0"),
+                                                        register LONG yMin __asm("d1"),
+                                                        register LONG xMax __asm("d2"),
+                                                        register LONG yMax __asm("d3"),
+                                                        register ULONG maskBPR __asm("d4"));
+
 static VOID _graphics_RectFill ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct RastPort * rp __asm("a1"),
                                                         register WORD xMin __asm("d0"),
@@ -5685,9 +5842,11 @@ static VOID _graphics_RectFill ( register struct GfxBase * GfxBase __asm("a6"),
     {
         UBYTE set, clr, inv;
 
-        if (rp->AreaPtrn)
+        if (rp->AreaPtrn && !gfx_plain_minterms(rp))
+            _graphics_BltPattern(GfxBase, rp, NULL, xMin, yMin, xMax, yMax, 0);
+        else if (rp->AreaPtrn)
             gfx_fill_rect(rp, xMin, yMin, xMax, yMax, rp->FgPen, rp->DrawMode, TRUE);
-        else if (!lxa_rtg_is(rp->BitMap) && gfx_custom_minterms(rp, &set, &clr, &inv))
+        else if (!lxa_rtg_is(rp->BitMap) && gfx_custom_minterms(rp, rp->BitMap->Depth, &set, &clr, &inv))
         {
             UBYTE oldMask = rp->Mask;
 
@@ -5713,18 +5872,18 @@ static VOID _graphics_RectFill ( register struct GfxBase * GfxBase __asm("a6"),
      * do not apply to it.  This also happens for an empty rectangle. */
     if (rp->Flags & AREAOUTLINE)
     {
-        BYTE  oldFg = rp->FgPen;
-        UBYTE oldDm = rp->DrawMode;
+        struct GfxMtState st;
 
+        gfx_mt_save(rp, &st);
         rp->FgPen = rp->AOlPen;
-        rp->DrawMode = (UBYTE)(oldDm & JAM2);
+        rp->DrawMode = (UBYTE)(st.dm & JAM2);
+        gfx_update_minterms(rp);
         _graphics_Move(GfxBase, rp, xMin, yMin);
         _graphics_Draw(GfxBase, rp, xMin, yMax);
         _graphics_Draw(GfxBase, rp, xMax, yMax);
         _graphics_Draw(GfxBase, rp, xMax, yMin);
         _graphics_Draw(GfxBase, rp, xMin, yMin);
-        rp->FgPen = oldFg;
-        rp->DrawMode = oldDm;
+        gfx_mt_restore(rp, &st);
     }
 }
 
@@ -5836,6 +5995,28 @@ static VOID _graphics_BltPattern ( register struct GfxBase * GfxBase __asm("a6")
 
     if (!rp || !rp->BitMap || x0 > x1 || y0 > y1)
         return;
+
+    if (!gfx_plain_minterms(rp) &&
+        (!rp->AreaPtrn || (rp->AreaPtSz >= 0 && rp->AreaPtSz <= 5)))
+    {
+        /* hand-written minterms; without a pattern it counts as set */
+        UWORD *ptrn = rp->AreaPtrn, not[32];
+        WORD i, n = ptrn ? (WORD)(1 << rp->AreaPtSz) : 0;
+        struct GfxMtState st;
+
+        for (i = 0; i < n; i++)
+            not[i] = (UWORD)~ptrn[i];
+        gfx_mt_save(rp, &st);
+        for (i = 0; i < (ptrn ? 4 : 2); i++)
+            if (gfx_mt_pass(rp, &st, i))
+            {
+                rp->AreaPtrn = (i & 2) ? not : ptrn;
+                _graphics_BltPattern(GfxBase, rp, mask, xMin, yMin, xMax, yMax, maskBPR);
+            }
+        rp->AreaPtrn = ptrn;
+        gfx_mt_restore(rp, &st);
+        return;
+    }
 
     pen = rp->FgPen;
     dm = rp->DrawMode;
@@ -5968,6 +6149,21 @@ static LONG _graphics_WritePixel ( register struct GfxBase * GfxBase __asm("a6")
 
     if (!rp || !rp->BitMap)
         return -1;  /* Error */
+
+    if (!gfx_plain_minterms(rp))
+    {
+        /* one dot: the pattern is set (probe graphics/mintermprims) */
+        struct GfxMtState st;
+        LONG res = 0;
+        WORD pass;
+
+        gfx_mt_save(rp, &st);
+        for (pass = 0; pass < 2; pass++)
+            if (gfx_mt_pass(rp, &st, pass) || !pass)
+                res = _graphics_WritePixel(GfxBase, rp, x, y);
+        gfx_mt_restore(rp, &st);
+        return res;
+    }
 
     bm = rp->BitMap;
 

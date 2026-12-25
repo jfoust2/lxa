@@ -1,0 +1,36 @@
+-- checkbox
+window 10,11 gadget 40,20: .1...1.. ...1...1 
+window 10,12 gadget 40,21: ...1...1 .1...1.. 
+window 10,13 gadget 40,20: .1...1.. ...1...1 
+window 10,14 gadget 40,21: ...1...1 .1...1.. 
+window 11,11 gadget 41,21: ..1...1. 1...1... 
+window 11,12 gadget 41,22: 1...1... ..1...1. 
+window 11,13 gadget 41,21: ..1...1. 1...1... 
+window 11,14 gadget 41,22: 1...1... ..1...1. 
+-- button
+window 10,11 gadget 40,20: .1...1.. ...1...1 
+window 10,12 gadget 40,21: ...1...1 .1...1.. 
+window 10,13 gadget 40,20: .1...1.. ...1...1 
+window 10,14 gadget 40,21: ...1...1 .1...1.. 
+window 11,11 gadget 41,21: ..1...1. 1...1... 
+window 11,12 gadget 41,22: 1...1... ..1...1. 
+window 11,13 gadget 41,21: ..1...1. 1...1... 
+window 11,14 gadget 41,22: 1...1... ..1...1. 
+-- string
+window 10,11 gadget 40,20: .....1.. ...1...1 
+window 10,12 gadget 40,21: ...1...1 .....1.. 
+window 10,13 gadget 40,20: .....1.. ...1...1 
+window 10,14 gadget 40,21: ...1...1 .....1.. 
+window 11,11 gadget 41,21: ..1...1. ....1... 
+window 11,12 gadget 41,22: ....1... ..1...1. 
+window 11,13 gadget 41,21: ..1...1. ....1... 
+window 11,14 gadget 41,22: ....1... ..1...1. 
+-- cycle
+window 10,11 gadget 40,20: .111.1.. ..11...1 
+window 10,12 gadget 40,21: ..11...1 .111.1.1 
+window 10,13 gadget 40,20: .111.1.. ..11...1 
+window 10,14 gadget 40,21: ..11...1 .111.1.1 
+window 11,11 gadget 41,21: ..11..1. 1.111..1 
+window 11,12 gadget 41,22: 1.111... ..11..11 
+window 11,13 gadget 41,21: ..11..1. 1.111..1 
+window 11,14 gadget 41,22: 1.111... ..11..11 
