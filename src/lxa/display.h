@@ -175,6 +175,10 @@ bool display_sync_from_amiga(display_t *display);
 /* Address of the screen's ViewPort.Modes: HAM and Extra-Halfbrite are read there */
 void display_set_amiga_modes(display_t *display, uint32_t modes_ptr);
 
+/* Copy the colour changes of ViewPort.UCopIns (NULL: none) for the screen
+ * whose ViewPort this is; they show until the next call. */
+void display_load_ucoplist(uint32_t viewport_ptr);
+
 /*
  * The order and place of the screens (Intuition's screen list): index 0 is
  * the front screen, top/left its TopEdge/LeftEdge.  A front screen that

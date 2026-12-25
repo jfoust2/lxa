@@ -1,0 +1,22 @@
+-- CWait first
+CWait: first set, current first
+  block MaxCount 16 Count 0 CopPtr at 0 :
+CBump: first set, current first
+  block MaxCount 16 Count 1 CopPtr at 1 : 1/0x002d/0x0000
+CMove result 1
+CMove, CBump: first set, current first
+  block MaxCount 16 Count 2 CopPtr at 2 : 1/0x002d/0x0000 0/0xf182/0x0123
+20 moves and CEND: first set, current another
+  block MaxCount 16 Count 16 CopPtr at 15 : 1/0x002d/0x0000 0/0xf182/0x0123 0/0xf184/0x0000 0/0xf184/0x0001 0/0xf184/0x0002 0/0xf184/0x0003 0/0xf184/0x0004 0/0xf184/0x0005
+  block MaxCount 16 Count 8 CopPtr at 8 : 0/0xf184/0x000d 0/0xf184/0x000e 0/0xf184/0x000f 0/0xf184/0x0010 0/0xf184/0x0011 0/0xf184/0x0012 0/0xf184/0x0013 1/0x2710/0x00ff
+-- CMove first
+CMove result 1
+CMove: first set, current first
+  block MaxCount 16 Count 0 CopPtr at 0 :
+CBump: first set, current first
+  block MaxCount 16 Count 1 CopPtr at 1 : 0/0xf182/0x0123
+-- after UCopperListInit(8)
+UCopperListInit(8): first set, current first
+  block MaxCount 8 Count 0 CopPtr at 0 :
+CWAIT: first set, current first
+  block MaxCount 8 Count 1 CopPtr at 1 : 1/0x0001/0x0000

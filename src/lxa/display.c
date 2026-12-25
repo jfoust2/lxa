@@ -84,6 +84,8 @@ struct display_t
     /* HAM and Extra-Halfbrite screens: rgb[] is computed from pixels[] */
     uint32_t      amiga_modes_ptr;   /* &Screen.ViewPort.Modes in emulated RAM */
     bool          rgb_from_pens;     /* rgb[] was computed by display_apply_viewmode() */
+    struct cop_color *cop;           /* colour changes of the user copper list, in beam order */
+    int           cop_count;
     int           aspect_x, aspect_y; /* pixel shape the host window was made for */
 
     /* screen stacking: the screen's TopEdge/LeftEdge (its own pixels), and
@@ -97,6 +99,14 @@ struct display_t
 #if HAS_SDL2
     SDL_Texture  *ctex;
 #endif
+};
+
+/* a user copper list's MOVE to a colour register: from pixel x of row y on */
+struct cop_color
+{
+    int      x, y;      /* y: line of the field */
+    uint8_t  index;
+    uint32_t argb;
 };
 
 #define DISPLAY_STACK_MAX 32
@@ -301,6 +311,8 @@ void display_update_rtg(display_t *display, int x, int y, int width, int height)
  */
 static void display_apply_viewmode(display_t *display)
 {
+    uint32_t pals[2][DISPLAY_MAX_COLORS];
+    int cops[2] = { 0, 0 }, laced;
     rtg_bitmap_t rb;
     uint16_t modes;
     bool ham, ehb;
@@ -312,10 +324,10 @@ static void display_apply_viewmode(display_t *display)
     ham = (modes & VIEWMODE_HAM) && display->depth >= 5;
     ehb = !ham && (modes & VIEWMODE_EXTRA_HALFBRITE) && display->depth == 6;
 
-    if ((ham || ehb) && !display->rgb)
+    if ((ham || ehb || display->cop_count) && !display->rgb)
         display->rgb = calloc((size_t)display->width * (size_t)display->height, sizeof(uint32_t));
 
-    if ((!ham && !ehb) || !display->rgb)
+    if ((!ham && !ehb && !display->cop_count) || !display->rgb)
     {
         if (display->rgb_from_pens)
         {
@@ -332,21 +344,40 @@ static void display_apply_viewmode(display_t *display)
     int data_bits = display->depth > 6 ? 6 : 4;
     uint32_t data_mask = (1u << data_bits) - 1;
 
+    /* every field starts with the ViewPort's colours; the even and the odd
+     * rows of an interlaced screen are fields of their own */
+    memcpy(pals[0], display->palette, sizeof(pals[0]));
+    memcpy(pals[1], display->palette, sizeof(pals[1]));
+    laced = (modes & 0x0004) ? 1 : 0;
+
     for (int y = 0; y < display->height; y++)
     {
         const uint8_t *src = display->pixels + (size_t)y * display->width;
         uint32_t *dst = display->rgb + (size_t)y * display->width;
-        uint32_t c = display_palette_argb(display->palette, 0) & 0xffffff;
+        uint32_t *pal = pals[y & laced];
+        int cop = cops[y & laced], line = y >> laced;
+        uint32_t c = display_palette_argb(pal, 0) & 0xffffff;
 
         for (int x = 0; x < display->width; x++)
         {
             uint8_t pen = src[x];
 
+            while (cop < display->cop_count &&
+                   (display->cop[cop].y < line || (display->cop[cop].y == line && display->cop[cop].x <= x)))
+            {
+                pal[display->cop[cop].index] = display->cop[cop].argb;
+                cop++;
+            }
+
             if (ehb)
             {
-                c = display_palette_argb(display->palette, pen & 31) & 0xffffff;
+                c = display_palette_argb(pal, pen & 31) & 0xffffff;
                 if (pen & 32)
                     c = (c >> 1) & 0x7f7f7f;
+            }
+            else if (!ham)
+            {
+                c = display_palette_argb(pal, pen) & 0xffffff;
             }
             else
             {
@@ -356,7 +387,7 @@ static void display_apply_viewmode(display_t *display)
 
                 if (control == 0)
                 {
-                    c = display_palette_argb(display->palette, (uint8_t)data) & 0xffffff;
+                    c = display_palette_argb(pal, (uint8_t)data) & 0xffffff;
                 }
                 else
                 {
@@ -369,6 +400,7 @@ static void display_apply_viewmode(display_t *display)
             }
             dst[x] = c;
         }
+        cops[y & laced] = cop;
     }
 
     if (!display->rgb_from_pens)
@@ -378,6 +410,117 @@ static void display_apply_viewmode(display_t *display)
     }
     display->rgb_from_pens = true;
     display->rgb_valid = true;
+}
+
+/*
+ * User copper lists (UCopList, CINIT/CWAIT/CMOVE) that change colours on the
+ * way down the screen. The list is copied when the program has it merged
+ * (MrgCop(), RethinkDisplay()), as on the Amiga: writing UCopIns alone shows
+ * nothing. Measured on AmigaOS 3.1: waits count rows from the top of the
+ * ViewPort, in an interlaced one rounded up to an even row; a wait for a place
+ * already passed ends at once, one for a place behind the end of the line
+ * never; the horizontal position counts pairs of lores pixels and the display
+ * starts at 62, each MOVE takes four of them.
+ */
+void display_load_ucoplist(uint32_t vp)
+{
+    display_t *display = NULL;
+    uint32_t ucl, cl;
+    uint16_t modes;
+    int xscale, laced, v = 0, h = 0, room = 0, budget = 8192;
+
+    for (int i = 0; vp && i < g_stack_count; i++)
+        if (g_stack[i]->amiga_modes_ptr == vp + 32)
+            display = g_stack[i];
+    if (!display)
+        return;
+    if (display->cop_count)
+    {
+        display->dirty = true;
+        display->dirty_row_min = 0;
+        display->dirty_row_max = display->height - 1;
+    }
+    display->cop_count = 0;
+    modes = (uint16_t)m68k_read_memory_16(vp + 32);
+    xscale = (modes & 0x0020) ? 4 : (modes & 0x8000) ? 2 : 1;
+    laced = (modes & 0x0004) != 0;
+
+    for (ucl = m68k_read_memory_32(vp + 20); ucl; ucl = m68k_read_memory_32(ucl))
+    {
+        cl = m68k_read_memory_32(ucl + 4);                      /* FirstCopList */
+        while (cl)
+        {
+            uint32_t ins = m68k_read_memory_32(cl + 12), next = 0;
+            int n = (int16_t)m68k_read_memory_16(cl + 28);
+
+            for (; n > 0; n--, ins += 6)
+            {
+                uint16_t op = m68k_read_memory_16(ins) & 3;
+                uint16_t a = m68k_read_memory_16(ins + 2), b = m68k_read_memory_16(ins + 4);
+
+                if (--budget < 0)
+                    goto done;
+                if (op == 1)                                    /* COPPER_WAIT */
+                {
+                    int wv = (int16_t)a, wh = b & 0x1fe;
+
+                    if (laced)
+                        wv = (wv + 1) >> 1;
+                    if (wv > v || (wv == v && wh > h))
+                    {
+                        v = wv;
+                        h = wh;
+                    }
+                    if (h > 0xe2 || v > 1000)
+                        goto done;
+                }
+                else if (op == 0)                               /* COPPER_MOVE */
+                {
+                    a &= 0x1fe;
+                    if (a >= 0x180 && a < 0x1c0)
+                    {
+                        struct cop_color *c;
+
+                        if (display->cop_count == room)
+                        {
+                            void *p = realloc(display->cop, (size_t)(room + 64) * sizeof(*c));
+                            if (!p)
+                                goto done;
+                            display->cop = p;
+                            room += 64;
+                        }
+                        c = &display->cop[display->cop_count++];
+                        c->x = (2 * h - 124) * xscale - (xscale > 1);
+                        c->y = v;
+                        c->index = (uint8_t)((a - 0x180) >> 1);
+                        c->argb = 0xFF000000 | ((uint32_t)((b >> 8) & 15) * 17 << 16) |
+                                  ((uint32_t)((b >> 4) & 15) * 17 << 8) | (uint32_t)(b & 15) * 17;
+                    }
+                    h += 4;
+                    if (h > 0xe2)
+                    {
+                        h -= 0xe3;
+                        if (h < 0)
+                            h = 0;
+                        v++;
+                    }
+                }
+                else                                            /* CPRNXTBUF */
+                {
+                    next = m68k_read_memory_32(ins + 2);
+                    break;
+                }
+            }
+            cl = next;
+        }
+    }
+done:
+    if (display->cop_count)
+    {
+        display->dirty = true;
+        display->dirty_row_min = 0;
+        display->dirty_row_max = display->height - 1;
+    }
 }
 
 #if HAS_SDL2
@@ -1291,6 +1434,7 @@ void display_close(display_t *display)
 
     free(display->pixels);
     free(display->rgb);
+    free(display->cop);
     free(display->cbuf);
     free(display);
 }

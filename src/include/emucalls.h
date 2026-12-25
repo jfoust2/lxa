@@ -359,5 +359,8 @@
 #define EMU_CALL_VIDEO_NTSC          5204
 /* () -> d0=1 in classic mode (lxa --classic, LXA_CLASSIC=1) */
 #define EMU_CALL_CLASSIC             5205
+/* d1=ViewPort: take over its user copper list (UCopIns) for the display, as
+ * MrgCop() does */
+#define EMU_CALL_VP_UCOPLIST         5207
 
 #endif

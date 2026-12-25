@@ -95,7 +95,7 @@ that stopped it.
 | Pixel Pro (PixProXL) | same | |
 | M3D Modeler | same | |
 | DigiPaint (HAM) | same content | Palette strip and tool box equal; the captures differ in scale only. |
-| Photon Paint (HAM) | same | Its tool box frame (title bar label and arrows) is pixel-identical after the fixes of probes `intuition/oldlookpens` and `intuition/titlegad`. Tool box colours changed by user copper lists are roadmap Phase 256. |
+| Photon Paint (HAM) | same | Its tool box frame (title bar label and arrows) is pixel-identical after the fixes of probes `intuition/oldlookpens` and `intuition/titlegad`. With a picture loaded it is pixel-identical too: tool box and picture have palettes of their own (user copper list, 0.17.13). |
 | DiskMaster | same | Scroll bars and frames are pixel-identical after the fix of probe `intuition/oldlookpens`. |
 | Art Department Professional | not comparable | Opens its panel on lxa; the reference stops at "Couldn't open req.library" (lxa ships req.library, the reference has none). ADPro 2.5.1 is level B. |
 | MorphPlus | not comparable | as ADPro; needs `adpro.library` from the ADPro drawer. |

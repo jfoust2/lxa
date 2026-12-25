@@ -245,6 +245,11 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.13** (2026-12-25) - User copper lists. Expected colours and probe output come from AmigaOS 3.1.
+- graphics and display: colour changes in a ViewPort's user copper list (`CINIT`, `CWAIT`, `CMOVE`, `CEND`, `UCopIns`) show on the screen from their place on, also on HAM, half-brite, hires and interlaced screens, after `RethinkDisplay()`, `RemakeDisplay()` or `MrgCop()`. Photon Paint gives its tool box and the picture below it separate palettes this way and is now pixel-identical with a picture loaded (`graphics_gtest` `UserCopperList*`, seven cases read from 3.1's display).
+- graphics: `CWait()` and `CMove()` allocate the first block of a list that never saw `UCopperListInit()` (Photon Paint; probe `graphics/ucopnoinit`).
+- graphics: `FreeVPortCopLists()` frees the user copper list as well (probe `graphics/freeucop`).
+
 **Version 0.17.12** (2026-12-25) - Drawing with hand-written minterms, console text at its edges. Expected output of all probes comes from AmigaOS 3.1.
 - graphics: `WritePixel()`, `Draw()`, `PolyDraw()`, `BltPattern()`, `Text()` and `RectFill()` with a pattern render through minterms a program wrote into its RastPort, as solid `RectFill()` did already; in COMPLEMENT mode the vertex shared by two lines is toggled back first (probe `graphics/mintermprims`).
 - console.device: bold and italic characters are cut off at the edges of the text area and no longer draw into the window border; an 8-bit character that starts a run is drawn alone (Fish 597 FloatIcon, now pixel-identical; probe `console/styleedge`).

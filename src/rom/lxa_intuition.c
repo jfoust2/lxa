@@ -13961,6 +13961,8 @@ LONG _intuition_MakeScreen ( register struct IntuitionBase * IntuitionBase __asm
     return 0;  /* Success */
 }
 
+LONG _intuition_RethinkDisplay ( register struct IntuitionBase * IntuitionBase __asm("a6"));
+
 LONG _intuition_RemakeDisplay ( register struct IntuitionBase * IntuitionBase __asm("a6"))
 {
     DPRINTF (LOG_DEBUG, "_intuition: RemakeDisplay() called\n");
@@ -13970,9 +13972,7 @@ LONG _intuition_RemakeDisplay ( register struct IntuitionBase * IntuitionBase __
      * In lxa, we just wait for the next VBlank which will refresh
      * the display with current screen/viewport bitmaps.
      */
-    WaitTOF();
-    
-    return 0;  /* Success */
+    return _intuition_RethinkDisplay(IntuitionBase);
 }
 
 LONG _intuition_RethinkDisplay ( register struct IntuitionBase * IntuitionBase __asm("a6"))
@@ -13990,7 +13990,11 @@ LONG _intuition_RethinkDisplay ( register struct IntuitionBase * IntuitionBase _
      * Per RKRM: "This call also does a WaitTOF()"
      */
     for (screen = IntuitionBase->FirstScreen; screen; screen = screen->NextScreen)
+    {
         graphics_screen_sync_viewport_bitmap(screen);
+        /* the user copper lists join the display now */
+        emucall1(EMU_CALL_VP_UCOPLIST, (ULONG)&screen->ViewPort);
+    }
 
     WaitTOF();
     

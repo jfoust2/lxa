@@ -4,6 +4,10 @@
 
 #include "lxa_test.h"
 
+#include <cstring>
+#include <string>
+#include <vector>
+
 using namespace lxa::testing;
 
 class GraphicsTest : public LxaTest {
@@ -118,6 +122,108 @@ static void CheckViewModeColors(const char *mode, const uint32_t *expected) {
 TEST_F(GraphicsTest, ViewModeExtraHalfbrite) { CheckViewModeColors("ehb", kEhbColors); }
 TEST_F(GraphicsTest, ViewModeHam) { CheckViewModeColors("ham", kHamColors); }
 TEST_F(GraphicsTest, ViewModeHamSetLater) { CheckViewModeColors("late", kHamColors); }
+
+/* User copper lists (tests/graphics/ucoplist): the colours at x of the rows
+ * from y on, read from AmigaOS 3.1's display (A4000). */
+struct CopRow { int y; const char *runs; };
+
+static void CheckCopperRows(const char *mode, std::vector<CopRow> rows, int height) {
+    ASSERT_EQ(lxa_load_program("SYS:Tests/Graphics/UCopList", mode), 0);
+    for (int i = 0; i < 800 && lxa_is_running(); i += 10) {
+        lxa_run_frames(10);
+        char out[256];
+        lxa_get_output(out, sizeof(out));
+        if (std::string(out).find("READY") != std::string::npos)
+            break;
+    }
+    lxa_run_frames(10);
+    lxa_flush_display();
+    int width = strchr("hi", mode[0]) ? 640 : 320;
+    for (size_t r = 0; r < rows.size(); r++) {
+        int end = r + 1 < rows.size() ? rows[r + 1].y : height;
+        for (int y : { rows[r].y, end - 1 }) {
+            std::string got;
+            uint32_t prev = 0xffffffff;
+            for (int x = 0; x < width; x++) {
+                uint8_t cr = 0, cg = 0, cb = 0;
+                ASSERT_TRUE(lxa_read_pixel_rgb(x, y, &cr, &cg, &cb));
+                uint32_t c = ((uint32_t)(cr >> 4) << 8) | ((cg >> 4) << 4) | (cb >> 4);
+                if (c != prev) {
+                    char b[32];
+                    snprintf(b, sizeof(b), "%s%d:%03x", got.empty() ? "" : " ", x, c);
+                    got += b;
+                    prev = c;
+                }
+            }
+            EXPECT_EQ(got, rows[r].runs) << mode << " row " << y;
+        }
+    }
+}
+
+TEST_F(GraphicsTest, UserCopperListLores) {
+    CheckCopperRows("l", {
+        { 20, "0:444 40:fff 80:f80 120:08f 160:444" },
+        { 30, "0:f00 40:fff 80:f80 120:08f 160:f00" },
+        { 50, "0:0f0 40:123 80:f80 120:08f 160:0f0" },
+        { 80, "0:0f0 40:123 80:f80 120:08f 160:00f" },
+        { 81, "0:00f 40:123 80:f80 120:08f 160:00f 196:ff0" },
+        { 82, "0:ff0 40:123 80:f80 120:08f 160:ff0" },
+    }, 200);
+}
+
+TEST_F(GraphicsTest, UserCopperListHires) {
+    CheckCopperRows("h", {
+        { 20, "0:444 80:fff 160:f80 240:08f 320:444" },
+        { 30, "0:f00 80:fff 160:f80 240:08f 320:f00" },
+        { 50, "0:0f0 80:123 160:f80 240:08f 320:0f0" },
+        { 80, "0:0f0 80:123 160:f80 240:08f 320:00f" },
+        { 81, "0:00f 80:123 160:f80 240:08f 320:00f 391:ff0" },
+        { 82, "0:ff0 80:123 160:f80 240:08f 320:ff0" },
+    }, 200);
+}
+
+TEST_F(GraphicsTest, UserCopperListInterlaced) {
+    CheckCopperRows("i", {
+        { 20, "0:444 80:fff 160:f80 240:08f 320:444" },
+        { 30, "0:f00 80:fff 160:f80 240:08f 320:f00" },
+        { 50, "0:0f0 80:123 160:f80 240:08f 320:0f0" },
+        { 80, "0:0f0 80:123 160:f80 240:08f 320:00f" },
+        { 82, "0:00f 80:123 160:f80 240:08f 320:00f 391:ff0" },
+        { 84, "0:ff0 80:123 160:f80 240:08f 320:ff0" },
+    }, 400);
+}
+
+TEST_F(GraphicsTest, UserCopperListWaitsOutOfOrder) {
+    CheckCopperRows("o", {
+        { 20, "0:444 40:fff 80:f80 120:0f0 160:444" },
+        { 60, "0:0f0 40:fff 80:f80 120:0f0" },
+        { 100, "0:0f0 40:0ff 80:00f 120:0f0" },
+        { 199, "0:ff0 40:0ff 80:00f 120:0f0 160:ff0" },
+    }, 200);
+}
+
+TEST_F(GraphicsTest, UserCopperListBaseColoursChange) {
+    CheckCopperRows("r", {
+        { 20, "0:777 40:fff 80:f80 120:08f 160:777" },
+        { 30, "0:f00 40:fff 80:f80 120:08f 160:f00" },
+        { 50, "0:0f0 40:123 80:f80 120:08f 160:0f0" },
+        { 80, "0:0f0 40:123 80:f80 120:08f 160:00f" },
+        { 81, "0:00f 40:123 80:f80 120:08f 160:00f 196:ff0" },
+        { 82, "0:ff0 40:123 80:f80 120:08f 160:ff0" },
+    }, 200);
+}
+
+TEST_F(GraphicsTest, UserCopperListNotBeforeRethinkDisplay) {
+    CheckCopperRows("n", {
+        { 20, "0:444 40:fff 80:f80 120:08f 160:444" },
+    }, 200);
+}
+
+TEST_F(GraphicsTest, UserCopperListFreed) {
+    CheckCopperRows("f", {
+        { 20, "0:444 40:fff 80:f80 120:08f 160:444" },
+    }, 200);
+}
 
 int main(int argc, char **argv) {
     ::testing::InitGoogleTest(&argc, argv);

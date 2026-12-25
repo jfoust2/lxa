@@ -4605,7 +4605,7 @@ static VOID _graphics_InitVPort ( register struct GfxBase * GfxBase __asm("a6"),
 static ULONG _graphics_MrgCop ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct View * view __asm("a1"))
 {
-    LXA_UNIMPLEMENTED("graphics", "MrgCop", "partial: builds empty placeholder copper lists, UCopLists ignored (Phase 256)");
+    LXA_UNIMPLEMENTED("graphics", "MrgCop", "partial: builds empty placeholder copper lists, of UCopLists only colours are shown (Phase 256)");
 
     struct cprlist *lof_list;
     struct cprlist *shf_list = NULL;
@@ -4634,6 +4634,13 @@ static ULONG _graphics_MrgCop ( register struct GfxBase * GfxBase __asm("a6"),
     view->LOFCprList = lof_list;
     view->SHFCprList = shf_list;
 
+    {
+        struct ViewPort *vp;
+
+        for (vp = view->ViewPort; vp; vp = vp->Next)
+            emucall1(EMU_CALL_VP_UCOPLIST, (ULONG)vp);
+    }
+
     return MVP_OK;
 }
 
@@ -4641,7 +4648,7 @@ static ULONG _graphics_MakeVPort ( register struct GfxBase * GfxBase __asm("a6")
                                                         register struct View * view __asm("a0"),
                                                         register struct ViewPort * vp __asm("a1"))
 {
-    LXA_UNIMPLEMENTED("graphics", "MakeVPort", "partial: builds empty placeholder copper list, UCopIns ignored (Phase 256)");
+    LXA_UNIMPLEMENTED("graphics", "MakeVPort", "partial: builds empty placeholder copper list (Phase 256)");
 
     struct CopList *dsp_list;
 
@@ -6761,6 +6768,19 @@ static VOID _graphics_CBump ( register struct GfxBase * GfxBase __asm("a6"),
     }
 }
 
+static struct CopList * _graphics_UCopperListInit ( register struct GfxBase * GfxBase __asm("a6"),
+                                                        register struct UCopList * uCopList __asm("a0"),
+                                                        register LONG n __asm("d0"));
+
+/* a list that never saw UCopperListInit() gets its first block of 16
+ * instructions here (probe graphics/ucopnoinit; Photon Paint) */
+static BOOL gfx_ucop_ready(struct GfxBase *GfxBase, struct UCopList *copList)
+{
+    if (!copList)
+        return FALSE;
+    return copList->CopList || _graphics_UCopperListInit(GfxBase, copList, 16);
+}
+
 static LONG _graphics_CMove ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct UCopList * copList __asm("a1"),
                                                         register APTR destination __asm("d0"),
@@ -6776,7 +6796,7 @@ static LONG _graphics_CMove ( register struct GfxBase * GfxBase __asm("a6"),
     DPRINTF (LOG_DEBUG, "_graphics: CMove() copList=0x%08lx destination=0x%08lx data=%ld\n",
              (ULONG)copList, (ULONG)destination, data);
 
-    if (!copList || !copList->CopList)
+    if (!gfx_ucop_ready(GfxBase, copList))
         return FALSE;
 
     /* AmigaOS 3.1 writes at CopPtr without checking Count: CBump() is
@@ -6809,7 +6829,7 @@ static VOID _graphics_CWait ( register struct GfxBase * GfxBase __asm("a6"),
     DPRINTF (LOG_DEBUG, "_graphics: CWait() copList=0x%08lx v=%ld h=%ld\n",
              (ULONG)copList, v, h);
 
-    if (!copList || !copList->CopList)
+    if (!gfx_ucop_ready(GfxBase, copList))
         return;
 
     /* no Count check, as CMove() (AmigaOS 3.1, reference) */
@@ -8008,6 +8028,9 @@ static BOOL region_ClearRectRegion_abs ( register struct GfxBase * GfxBase __asm
     return TRUE;
 }
 
+static VOID _graphics_FreeCopList ( register struct GfxBase * GfxBase __asm("a6"),
+                                                        register struct CopList * copList __asm("a0"));
+
 static VOID _graphics_FreeVPortCopLists ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct ViewPort * vp __asm("a0"))
 {
@@ -8021,6 +8044,17 @@ static VOID _graphics_FreeVPortCopLists ( register struct GfxBase * GfxBase __as
         vp->DspIns = NULL;
         vp->SprIns = NULL;
         vp->ClrIns = NULL;
+        /* the user copper list too, with the UCopList the program
+         * allocated (probe graphics/freeucop); it stays on the screen
+         * until the display is remade */
+        while (vp->UCopIns)
+        {
+            struct UCopList *next = vp->UCopIns->Next;
+
+            _graphics_FreeCopList(GfxBase, vp->UCopIns->FirstCopList);
+            FreeMem(vp->UCopIns, sizeof(struct UCopList));
+            vp->UCopIns = next;
+        }
     }
 }
 
