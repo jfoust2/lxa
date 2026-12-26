@@ -86,6 +86,7 @@ struct display_t
     bool          rgb_from_pens;     /* rgb[] was computed by display_apply_viewmode() */
     struct cop_color *cop;           /* colour changes of the user copper list, in beam order */
     int           cop_count;
+    uint32_t      spr_sum;           /* the sprites shown last (display_sprites_load()) */
     int           aspect_x, aspect_y; /* pixel shape the host window was made for */
 
     /* screen stacking: the screen's TopEdge/LeftEdge (its own pixels), and
@@ -301,8 +302,169 @@ void display_update_rtg(display_t *display, int x, int y, int width, int height)
     display->dirty = true;
 }
 
+static int display_floor_div(int a, int b)
+{
+    return a >= 0 ? a / b : -((-a + b - 1) / b);
+}
+
 #define VIEWMODE_EXTRA_HALFBRITE 0x0080
 #define VIEWMODE_HAM             0x0800
+
+/*
+ * Hardware sprites 1-7 (sprite 0 is the pointer, which the host draws).  The
+ * sprite DMA is modelled: the ROM reports which data a sprite shows
+ * (ChangeSprite(), FreeSprite()), and position, control words and image are
+ * read from there for every frame, so programs may also write them directly.
+ * Measured on AmigaOS 3.1: sprites stand at places of the display, whatever
+ * screen is in front, in lores pixels and lines of a field in every mode, and
+ * use colours 16-31 of the screen shown there.
+ */
+#define SPRITE_LEFT  0x80       /* hardware position of the display's left edge, lores pixels */
+#define SPRITE_TOP   0x2c       /* ... and of its first line */
+#define SPRITE_COLS  ((512 + 64) * 4)   /* quarter lores pixels (superhires) */
+#define SPRITE_PARTS 32
+
+struct sprite_part              /* one image; a sprite's data may hold several */
+{
+    int  top, stop, left;
+    bool attached;
+    const uint8_t *image;
+};
+
+static struct { uint32_t data; int width; } g_sprites[8];
+static struct { int count; struct sprite_part part[SPRITE_PARTS]; } g_sprite_parts[8];
+extern uint16_t g_dmacon;
+
+void display_set_sprite(int num, uint32_t data, int width)
+{
+    if (num < 1 || num > 7)
+        return;
+    g_sprites[num].data = data;
+    g_sprites[num].width = width == 2 || width == 4 ? width : 1;
+}
+
+/* Read the sprites' data; returns a checksum of what they show, 0: nothing. */
+static uint32_t display_sprites_load(void)
+{
+    uint32_t sum = 2166136261u;
+    bool any = false;
+
+    for (int n = 1; n < 8; n++)
+    {
+        uint32_t data = g_sprites[n].data;
+        uint32_t row = (uint32_t)g_sprites[n].width * 4;
+        int line = 0;
+
+        g_sprite_parts[n].count = 0;
+        if (!data || (g_dmacon & 0x0220) != 0x0220)     /* OFF_SPRITE */
+            continue;
+        while (g_sprite_parts[n].count < SPRITE_PARTS)
+        {
+            const uint8_t *w = lxa_ram_ptr(data, row), *c;
+            struct sprite_part *p = &g_sprite_parts[n].part[g_sprite_parts[n].count];
+
+            if (!w)
+                break;
+            c = w + row / 2;
+            p->top = w[0] | (c[1] & 4 ? 256 : 0) | (c[1] & 0x40 ? 512 : 0);
+            p->stop = c[0] | (c[1] & 2 ? 256 : 0) | (c[1] & 0x20 ? 512 : 0);
+            p->left = w[1] * 8 + (c[1] & 1 ? 4 : 0) + (c[1] & 0x10 ? 2 : 0) + (c[1] & 8 ? 1 : 0);
+            p->attached = (c[1] & 0x80) != 0;
+            if (p->top < line || (!w[0] && !w[1] && !c[0] && !c[1]))
+                break;
+            if (p->stop == p->top)
+                break;
+            if (p->stop < p->top)               /* passed already: to the last line */
+                p->stop = 1024;
+            if (p->top > 312)                   /* below the last line of a field */
+                break;
+            if (p->stop > 313)
+                p->stop = 313;
+            p->image = lxa_ram_ptr(data + row, row * (uint32_t)(p->stop - p->top));
+            if (!p->image)
+                break;
+            for (uint32_t i = 0; i < 2; i++)
+                sum = (((sum ^ w[i]) * 16777619u) ^ c[i]) * 16777619u;
+            for (uint32_t i = 0; i < row * (uint32_t)(p->stop - p->top); i++)
+                sum = (sum ^ p->image[i]) * 16777619u;
+            sum = (sum ^ (uint32_t)n) * 16777619u;
+            data += row * (uint32_t)(p->stop - p->top + 1);
+            line = p->stop + 1;
+            g_sprite_parts[n].count++;
+            any = true;
+        }
+    }
+    return any ? (sum ? sum : 1) : 0;
+}
+
+/* the part of sprite n that is being shown or comes next at a line */
+static const struct sprite_part *display_sprite_part(int n, int line)
+{
+    for (int i = 0; i < g_sprite_parts[n].count; i++)
+        if (line < g_sprite_parts[n].part[i].stop)
+            return &g_sprite_parts[n].part[i];
+    return NULL;
+}
+
+/* add the two image bits of sprite n at a line to cols[], shifted */
+static bool display_sprite_bits(int n, int line, int shift, uint8_t *cols)
+{
+    const struct sprite_part *p = display_sprite_part(n, line);
+    int bytes = g_sprites[n].width * 2;
+    const uint8_t *a;
+
+    if (!p || line < p->top)
+        return false;
+    a = p->image + (size_t)(line - p->top) * (size_t)bytes * 2;
+    for (int i = 0; i < bytes * 8; i++)
+    {
+        int bit = 7 - (i & 7);
+        int v = ((a[i >> 3] >> bit) & 1) | (((a[bytes + (i >> 3)] >> bit) & 1) << 1);
+
+        for (int k = 0; v && k < 4; k++)
+            cols[p->left + i * 4 + k] |= (uint8_t)(v << shift);
+    }
+    return true;
+}
+
+/* The colour numbers of the sprites at a line, by hardware position; 0 where
+ * there is none.  The sprite with the lower number is in front. */
+static bool display_sprites_line(int line, uint8_t *cols)
+{
+    bool any = false;
+
+    for (int n = 1; n < 8 && !any; n++)
+    {
+        const struct sprite_part *p = display_sprite_part(n, line);
+        any = p && line >= p->top;
+    }
+    if (!any)
+        return false;
+    memset(cols, 0, SPRITE_COLS);
+    for (int pair = 3; pair >= 0; pair--)
+    {
+        const struct sprite_part *odd = display_sprite_part(pair * 2 + 1, line);
+        bool attached = odd && odd->attached && line >= odd->top;
+
+        for (int n = pair * 2 + 1; n >= pair * 2; n--)
+        {
+            uint8_t bits[SPRITE_COLS] = { 0 };
+            bool got = display_sprite_bits(n, line, attached && (n & 1) ? 2 : 0, bits);
+
+            if (attached)
+            {
+                got |= display_sprite_bits(pair * 2, line, 0, bits);
+                n = pair * 2;                   /* both are done */
+            }
+            if (!got)
+                continue;
+            for (int i = 0; i < SPRITE_COLS; i++)
+                if (bits[i])
+                    cols[i] = (uint8_t)(16 + (attached ? 0 : pair * 4) + bits[i]);
+        }
+    }
+    return any;
+}
 
 /*
  * In HAM and Extra-Halfbrite screens a pen is not a palette index: compute the
@@ -316,6 +478,8 @@ static void display_apply_viewmode(display_t *display)
     rtg_bitmap_t rb;
     uint16_t modes;
     bool ham, ehb;
+    uint32_t sprites;
+    int xshift;
 
     if (!display || !display->pixels || display_rtg_bitmap(display, &rb))
         return;
@@ -324,10 +488,19 @@ static void display_apply_viewmode(display_t *display)
     ham = (modes & VIEWMODE_HAM) && display->depth >= 5;
     ehb = !ham && (modes & VIEWMODE_EXTRA_HALFBRITE) && display->depth == 6;
 
-    if ((ham || ehb || display->cop_count) && !display->rgb)
+    sprites = display_sprites_load();
+    if (sprites != display->spr_sum)
+    {
+        display->spr_sum = sprites;
+        display->dirty = true;
+        display->dirty_row_min = 0;
+        display->dirty_row_max = display->height - 1;
+    }
+
+    if ((ham || ehb || display->cop_count || sprites) && !display->rgb)
         display->rgb = calloc((size_t)display->width * (size_t)display->height, sizeof(uint32_t));
 
-    if ((!ham && !ehb && !display->cop_count) || !display->rgb)
+    if ((!ham && !ehb && !display->cop_count && !sprites) || !display->rgb)
     {
         if (display->rgb_from_pens)
         {
@@ -349,6 +522,7 @@ static void display_apply_viewmode(display_t *display)
     memcpy(pals[0], display->palette, sizeof(pals[0]));
     memcpy(pals[1], display->palette, sizeof(pals[1]));
     laced = (modes & 0x0004) ? 1 : 0;
+    xshift = (modes & 0x0020) ? 2 : (modes & 0x8000) ? 1 : 0;
 
     for (int y = 0; y < display->height; y++)
     {
@@ -357,6 +531,8 @@ static void display_apply_viewmode(display_t *display)
         uint32_t *pal = pals[y & laced];
         int cop = cops[y & laced], line = y >> laced;
         uint32_t c = display_palette_argb(pal, 0) & 0xffffff;
+        uint8_t spr[SPRITE_COLS];
+        bool spr_line = sprites && display_sprites_line(display_floor_div(y + display->scr_top, 1 + laced) + SPRITE_TOP, spr);
 
         for (int x = 0; x < display->width; x++)
         {
@@ -399,6 +575,13 @@ static void display_apply_viewmode(display_t *display)
                 }
             }
             dst[x] = c;
+            if (spr_line)
+            {
+                int col = (x + display->scr_left) * (4 >> xshift) + SPRITE_LEFT * 4;
+
+                if (col >= 0 && col < SPRITE_COLS && spr[col])
+                    dst[x] = display_palette_argb(pal, spr[col]) & 0xffffff;
+            }
         }
         cops[y & laced] = cop;
     }
@@ -625,11 +808,6 @@ static void display_stack_scale(display_t *display, int *xmul, int *xdiv, int *y
     else
         *xmul = (modes & 0x8000) ? 1 : 2;   /* HIRES : lores */
     *ymul = (modes & 0x0004) ? 1 : 2;       /* LACE */
-}
-
-static int display_floor_div(int a, int b)
-{
-    return a >= 0 ? a / b : -((-a + b - 1) / b);
 }
 
 /* is display the front screen of a stack whose screens behind show above it? */
@@ -2097,6 +2275,7 @@ void *display_handle_ptr(uint32_t handle)
 void display_handle_reset(void)
 {
     memset(g_handles, 0, sizeof(g_handles));
+    memset(g_sprites, 0, sizeof(g_sprites));
 }
 
 void display_handle_release(void *ptr)

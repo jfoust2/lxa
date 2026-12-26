@@ -245,6 +245,11 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.14** (2026-12-25) - Hardware sprites. Expected pixels and probe output come from AmigaOS 3.1.
+- graphics and display: simple sprites (`GetSprite()`, `ChangeSprite()`, `MoveSprite()`, `FreeSprite()`) and extended ones (`GetExtSpriteA()`, `ChangeExtSpriteA()`, 16, 32 and 64 pixels wide) are shown on the screen, in every screen mode, with attached pairs and several images in one sprite's data, also when a program writes the data itself (Fish 268 SpriteAdjust, now pixel-identical; `graphics_gtest` `Sprites*`). In rootless mode they are not drawn into the windows of the Workbench.
+- graphics: `MoveSprite()` keeps half and quarter pixels on hires and superhires screens and `SPRITE_ATTACHED`, and places extended sprites one pixel further left than simple ones; `AllocSpriteDataA()` accepts a bitmap larger than the sprite and lays wide sprites out as the hardware reads them; `GfxBase->SimpleSprites` lists the sprites shown (probes `graphics/spritepos`, `graphics/spriteslots`).
+- Intuition: screens of fewer than 32 colours have the pointer colours in pens 17 to 19 too, which sprites use (probe `graphics/spritepos`).
+
 **Version 0.17.13** (2026-12-25) - User copper lists. Expected colours and probe output come from AmigaOS 3.1.
 - graphics and display: colour changes in a ViewPort's user copper list (`CINIT`, `CWAIT`, `CMOVE`, `CEND`, `UCopIns`) show on the screen from their place on, also on HAM, half-brite, hires and interlaced screens, after `RethinkDisplay()`, `RemakeDisplay()` or `MrgCop()`. Photon Paint gives its tool box and the picture below it separate palettes this way and is now pixel-identical with a picture loaded (`graphics_gtest` `UserCopperList*`, seven cases read from 3.1's display).
 - graphics: `CWait()` and `CMove()` allocate the first block of a list that never saw `UCopperListInit()` (Photon Paint; probe `graphics/ucopnoinit`).

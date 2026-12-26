@@ -1,0 +1,14 @@
+GetSprite 3 = 3
+GetExtSpriteA 5 = 5
+ChangeExtSpriteA = -1
+start: reserved 01 extended 01 slots - - - - - - -
+GetSprite a: reserved 09 extended 01 slots - - - - - - -
+ChangeSprite a: reserved 09 extended 01 slots - - a - - - -
+MoveSprite a: reserved 09 extended 01 slots - - a - - - -
+ChangeSprite b, same number: reserved 09 extended 01 slots - - b - - - -
+FreeSprite 3: reserved 01 extended 01 slots - - - - - - -
+ChangeSprite b, not allocated: reserved 01 extended 01 slots - - - b - - -
+FreeSprite 4: reserved 01 extended 01 slots - - - - - - -
+GetExtSpriteA e: reserved 21 extended 21 slots - - - - - - -
+ChangeExtSpriteA e, e2: reserved 21 extended 21 slots - - - - e2 - -
+FreeSprite 5: reserved 01 extended 01 slots - - - - - - -

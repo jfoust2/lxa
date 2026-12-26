@@ -26,6 +26,7 @@
 #include <libraries/mathffp.h>
 
 #include <graphics/gfxbase.h>
+#include <graphics/sprite.h>
 #include <graphics/copper.h>
 #include <graphics/monitor.h>
 
@@ -7094,8 +7095,7 @@ void coldstart (void)
      * graphics/copinit): programs walk it for the sprite pointer moves
      * (Fish KCommodity blanks the mouse pointer there).  Sprite 0 points
      * to its own chip data, sprites 1-7 to the empty sprstop.
-     * SimpleSprites and ActiView stay NULL (ActiView is set by
-     * LoadView()).
+     * ActiView stays NULL until LoadView().
      *
      * Programs written for the pre-V39 layout (sprstrtup at byte 20) scan
      * from there in steps of 8 bytes for a SPR0PTH/SPR0PTL pair and find
@@ -7143,6 +7143,16 @@ void coldstart (void)
                 ci->sprstrtup[i * 4 + 3] = (UWORD) p;
             }
             GfxBase->copinit = ci;
+
+            /* the eight hardware sprites: 0 is Intuition's pointer, the others
+             * are entered by ChangeSprite() (probe graphics/spriteslots) */
+            GfxBase->SimpleSprites = (struct SimpleSprite **)
+                AllocMem(8 * sizeof(struct SimpleSprite *) + sizeof(struct SimpleSprite), MEMF_PUBLIC | MEMF_CLEAR);
+            if (GfxBase->SimpleSprites)
+            {
+                GfxBase->SimpleSprites[0] = (struct SimpleSprite *)&GfxBase->SimpleSprites[8];
+                GfxBase->SimpleSprites[0]->posctldata = spr0;
+            }
         }
     }
 

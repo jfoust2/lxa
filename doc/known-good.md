@@ -163,6 +163,7 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 
 | program | Fish disk | notes |
 |---|---|---|
+| SpriteAdjust | 268 | *fixed*: hardware sprites are shown; pixel-identical |
 | EditKeys | 642 | *fixed*: the file requester of 3.1 |
 | Hex, CWToy | 517 | *fixed*: screen title after ShowTitle(FALSE); string gadget clears MaxChars characters |
 | TplEdit | 480 | *fixed*: list with a labelled string gadget |

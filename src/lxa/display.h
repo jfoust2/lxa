@@ -179,6 +179,9 @@ void display_set_amiga_modes(display_t *display, uint32_t modes_ptr);
  * whose ViewPort this is; they show until the next call. */
 void display_load_ucoplist(uint32_t viewport_ptr);
 
+/* The data of hardware sprite num (1-7; data 0: none), width words wide. */
+void display_set_sprite(int num, uint32_t data, int width);
+
 /*
  * The order and place of the screens (Intuition's screen list): index 0 is
  * the front screen, top/left its TopEdge/LeftEdge.  A front screen that

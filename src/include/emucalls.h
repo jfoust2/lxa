@@ -362,5 +362,8 @@
 /* d1=ViewPort: take over its user copper list (UCopIns) for the display, as
  * MrgCop() does */
 #define EMU_CALL_VP_UCOPLIST         5207
+/* d1=hardware sprite (1-7), d2=its data (posctldata; 0: none), d3=width in
+ * words: what the sprite DMA shows from now on */
+#define EMU_CALL_SPRITE_DATA         5208
 
 #endif

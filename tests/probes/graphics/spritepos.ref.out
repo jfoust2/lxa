@@ -1,0 +1,346 @@
+mode 00000: ok
+  MoveSprite first: 5472 5a01 0000 x 100 y 40 num 7
+  ChangeSprite: 5472 5a01 0000 x 100 y 40 num 7
+  MoveSprite: 5472 5a01 0000 x 100 y 40 num 7
+  MoveSprite: 5573 5b00 0000 x 101 y 41 num 7
+  MoveSprite: 5673 5c01 0000 x 102 y 42 num 7
+  MoveSprite: 5774 5d00 0000 x 103 y 43 num 7
+  MoveSprite: 5874 5e01 0000 x 104 y 44 num 7
+  MoveSprite: 293c 2f00 0000 x 65527 y 65533 num 7
+  no ViewPort: 6872 6e01 0000 x 100 y 60 num 7
+  control ffff, MoveSprite: 6872 6e81 0000 x 100 y 60 num 7
+  control ffff, ChangeSprite: 6872 6e81 0000 x 100 y 60 num 7
+  control 0, MoveSprite: 6872 6e01 0000 x 100 y 60 num 7
+  above the display: 1d72 2301 0000 x 100 y 65486 num 7
+  left of the display: 68fa 6e01 0000 x 65396 y 60 num 7
+  far away: 8434 8a61 0000 x 1000 y 600 num 7
+  freed: 684f 6e01 0000 x 30 y 60 num 7
+extended, width 16, height 0: ok ok
+  wordwidth 1 flags 0000 height 6
+  data 0000 0000 7fff 0000 7fff 000f 7fff 000f 7fff 000f 7fff 000f 7fff 0000
+  GetExtSpriteA 3
+  MoveSprite: 6872 6e00 7fff x 100 y 60 num 3
+  MoveSprite: 6872 6e01 7fff x 101 y 60 num 3
+  MoveSprite: 6873 6e00 7fff x 102 y 60 num 3
+  MoveSprite: 6873 6e01 7fff x 103 y 60 num 3
+  ChangeExtSpriteA: 6873 6e01 7fff x 103 y 60 num 3
+  control 6873 6e01
+  MoveSprite new: 4054 4600 7fff x 40 y 20 num 3
+  MoveSprite new: 4054 4601 7fff x 41 y 20 num 3
+  MoveSprite new: 4055 4600 7fff x 42 y 20 num 3
+  MoveSprite new: 4055 4601 7fff x 43 y 20 num 3
+extended, width 32, height 0: ok ok
+  wordwidth 2 flags 0000 height 6
+  data 0000 0000 0000 0000 7fff ffff 0000 0000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 0000 0000
+  GetExtSpriteA 3
+  MoveSprite: 6872 6e00 6e00 x 100 y 60 num 3
+  MoveSprite: 6872 6e01 6e01 x 101 y 60 num 3
+  MoveSprite: 6873 6e00 6e00 x 102 y 60 num 3
+  MoveSprite: 6873 6e01 6e01 x 103 y 60 num 3
+  ChangeExtSpriteA: 6873 6e01 6e01 x 103 y 60 num 3
+  control 6873 6e01 6e01 0000
+  MoveSprite new: 4054 4600 4600 x 40 y 20 num 3
+  MoveSprite new: 4054 4601 4601 x 41 y 20 num 3
+  MoveSprite new: 4055 4600 4600 x 42 y 20 num 3
+  MoveSprite new: 4055 4601 4601 x 43 y 20 num 3
+extended, width 64, height 0: ok ok
+  wordwidth 4 flags 0000 height 6
+  data 0000 0000 0000 0000 0000 0000 0000 0000 7fff ffff ff80 0000 0000 0000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 0000 0000 0000 0000
+  GetExtSpriteA 3
+  MoveSprite: 6872 6e00 0000 x 100 y 60 num 3
+  MoveSprite: 6872 6e01 0000 x 101 y 60 num 3
+  MoveSprite: 6873 6e00 0000 x 102 y 60 num 3
+  MoveSprite: 6873 6e01 0000 x 103 y 60 num 3
+  ChangeExtSpriteA: 6873 6e01 0000 x 103 y 60 num 3
+  control 6873 6e01 0000 0000 6e01 0000 0000 0000
+  MoveSprite new: 4054 4600 0000 x 40 y 20 num 3
+  MoveSprite new: 4054 4601 0000 x 41 y 20 num 3
+  MoveSprite new: 4055 4600 0000 x 42 y 20 num 3
+  MoveSprite new: 4055 4601 0000 x 43 y 20 num 3
+mode 08000: ok
+  MoveSprite first: 5459 5a01 0000 x 100 y 40 num 7
+  ChangeSprite: 5459 5a01 0000 x 100 y 40 num 7
+  MoveSprite: 5459 5a01 0000 x 100 y 40 num 7
+  MoveSprite: 5559 5b11 0000 x 101 y 41 num 7
+  MoveSprite: 565a 5c00 0000 x 102 y 42 num 7
+  MoveSprite: 575a 5d10 0000 x 103 y 43 num 7
+  MoveSprite: 585a 5e01 0000 x 104 y 44 num 7
+  MoveSprite: 293e 2f10 0000 x 65527 y 65533 num 7
+  no ViewPort: 6872 6e01 0000 x 100 y 60 num 7
+  control ffff, MoveSprite: 6859 6e81 0000 x 100 y 60 num 7
+  control ffff, ChangeSprite: 6859 6e81 0000 x 100 y 60 num 7
+  control 0, MoveSprite: 6859 6e01 0000 x 100 y 60 num 7
+  above the display: 1d59 2301 0000 x 100 y 65486 num 7
+  left of the display: 681d 6e01 0000 x 65396 y 60 num 7
+  far away: 843a 8a61 0000 x 1000 y 600 num 7
+  freed: 6848 6e00 0000 x 30 y 60 num 7
+extended, width 16, height 0: ok ok
+  wordwidth 1 flags 0000 height 6
+  data 0000 0000 7fff 0000 7fff 000f 7fff 000f 7fff 000f 7fff 000f 7fff 0000
+  GetExtSpriteA 3
+  MoveSprite: 6859 6e00 7fff x 100 y 60 num 3
+  MoveSprite: 6859 6e10 7fff x 101 y 60 num 3
+  MoveSprite: 6859 6e01 7fff x 102 y 60 num 3
+  MoveSprite: 6859 6e11 7fff x 103 y 60 num 3
+  ChangeExtSpriteA: 6859 6e11 7fff x 103 y 60 num 3
+  control 6859 6e11
+  MoveSprite new: 404a 4600 7fff x 40 y 20 num 3
+  MoveSprite new: 404a 4610 7fff x 41 y 20 num 3
+  MoveSprite new: 404a 4601 7fff x 42 y 20 num 3
+  MoveSprite new: 404a 4611 7fff x 43 y 20 num 3
+extended, width 32, height 0: ok ok
+  wordwidth 2 flags 0000 height 6
+  data 0000 0000 0000 0000 7fff ffff 0000 0000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 0000 0000
+  GetExtSpriteA 3
+  MoveSprite: 6859 6e00 6e00 x 100 y 60 num 3
+  MoveSprite: 6859 6e10 6e10 x 101 y 60 num 3
+  MoveSprite: 6859 6e01 6e01 x 102 y 60 num 3
+  MoveSprite: 6859 6e11 6e11 x 103 y 60 num 3
+  ChangeExtSpriteA: 6859 6e11 6e11 x 103 y 60 num 3
+  control 6859 6e11 6e11 0000
+  MoveSprite new: 404a 4600 4600 x 40 y 20 num 3
+  MoveSprite new: 404a 4610 4610 x 41 y 20 num 3
+  MoveSprite new: 404a 4601 4601 x 42 y 20 num 3
+  MoveSprite new: 404a 4611 4611 x 43 y 20 num 3
+extended, width 64, height 0: ok ok
+  wordwidth 4 flags 0000 height 6
+  data 0000 0000 0000 0000 0000 0000 0000 0000 7fff ffff ff80 0000 0000 0000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 0000 0000 0000 0000
+  GetExtSpriteA 3
+  MoveSprite: 6859 6e00 0000 x 100 y 60 num 3
+  MoveSprite: 6859 6e10 0000 x 101 y 60 num 3
+  MoveSprite: 6859 6e01 0000 x 102 y 60 num 3
+  MoveSprite: 6859 6e11 0000 x 103 y 60 num 3
+  ChangeExtSpriteA: 6859 6e11 0000 x 103 y 60 num 3
+  control 6859 6e11 0000 0000 6e11 0000 0000 0000
+  MoveSprite new: 404a 4600 0000 x 40 y 20 num 3
+  MoveSprite new: 404a 4610 0000 x 41 y 20 num 3
+  MoveSprite new: 404a 4601 0000 x 42 y 20 num 3
+  MoveSprite new: 404a 4611 0000 x 43 y 20 num 3
+mode 08004: ok
+  MoveSprite first: 4059 4601 0000 x 100 y 40 num 7
+  ChangeSprite: 4059 4601 0000 x 100 y 40 num 7
+  MoveSprite: 4059 4601 0000 x 100 y 40 num 7
+  MoveSprite: 4059 4611 0000 x 101 y 41 num 7
+  MoveSprite: 415a 4700 0000 x 102 y 42 num 7
+  MoveSprite: 415a 4710 0000 x 103 y 43 num 7
+  MoveSprite: 425a 4801 0000 x 104 y 44 num 7
+  MoveSprite: 2a3e 3010 0000 x 65527 y 65533 num 7
+  no ViewPort: 6872 6e01 0000 x 100 y 60 num 7
+  control ffff, MoveSprite: 4a59 5081 0000 x 100 y 60 num 7
+  control ffff, ChangeSprite: 4a59 5081 0000 x 100 y 60 num 7
+  control 0, MoveSprite: 4a59 5001 0000 x 100 y 60 num 7
+  above the display: 1d59 2301 0000 x 100 y 65486 num 7
+  left of the display: 4a1d 5001 0000 x 65396 y 60 num 7
+  far away: 583a 5e07 0000 x 1000 y 600 num 7
+  freed: 4a48 5000 0000 x 30 y 60 num 7
+extended, width 16, height 0: ok ok
+  wordwidth 1 flags 0000 height 6
+  data 0000 0000 7fff 0000 7fff 000f 7fff 000f 7fff 000f 7fff 000f 7fff 0000
+  GetExtSpriteA 3
+  MoveSprite: 4a59 5000 7fff x 100 y 60 num 3
+  MoveSprite: 4a59 5010 7fff x 101 y 60 num 3
+  MoveSprite: 4a59 5001 7fff x 102 y 60 num 3
+  MoveSprite: 4a59 5011 7fff x 103 y 60 num 3
+  ChangeExtSpriteA: 4a59 5011 7fff x 103 y 60 num 3
+  control 4a59 5011
+  MoveSprite new: 364a 3c00 7fff x 40 y 20 num 3
+  MoveSprite new: 364a 3c10 7fff x 41 y 20 num 3
+  MoveSprite new: 364a 3c01 7fff x 42 y 20 num 3
+  MoveSprite new: 364a 3c11 7fff x 43 y 20 num 3
+extended, width 32, height 0: ok ok
+  wordwidth 2 flags 0000 height 6
+  data 0000 0000 0000 0000 7fff ffff 0000 0000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 0000 0000
+  GetExtSpriteA 3
+  MoveSprite: 4a59 5000 5000 x 100 y 60 num 3
+  MoveSprite: 4a59 5010 5010 x 101 y 60 num 3
+  MoveSprite: 4a59 5001 5001 x 102 y 60 num 3
+  MoveSprite: 4a59 5011 5011 x 103 y 60 num 3
+  ChangeExtSpriteA: 4a59 5011 5011 x 103 y 60 num 3
+  control 4a59 5011 5011 0000
+  MoveSprite new: 364a 3c00 3c00 x 40 y 20 num 3
+  MoveSprite new: 364a 3c10 3c10 x 41 y 20 num 3
+  MoveSprite new: 364a 3c01 3c01 x 42 y 20 num 3
+  MoveSprite new: 364a 3c11 3c11 x 43 y 20 num 3
+extended, width 64, height 0: ok ok
+  wordwidth 4 flags 0000 height 6
+  data 0000 0000 0000 0000 0000 0000 0000 0000 7fff ffff ff80 0000 0000 0000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 0000 0000 0000 0000
+  GetExtSpriteA 3
+  MoveSprite: 4a59 5000 0000 x 100 y 60 num 3
+  MoveSprite: 4a59 5010 0000 x 101 y 60 num 3
+  MoveSprite: 4a59 5001 0000 x 102 y 60 num 3
+  MoveSprite: 4a59 5011 0000 x 103 y 60 num 3
+  ChangeExtSpriteA: 4a59 5011 0000 x 103 y 60 num 3
+  control 4a59 5011 0000 0000 5011 0000 0000 0000
+  MoveSprite new: 364a 3c00 0000 x 40 y 20 num 3
+  MoveSprite new: 364a 3c10 0000 x 41 y 20 num 3
+  MoveSprite new: 364a 3c01 0000 x 42 y 20 num 3
+  MoveSprite new: 364a 3c11 0000 x 43 y 20 num 3
+mode 00004: ok
+  MoveSprite first: 4f72 5501 0000 x 100 y 40 num 7
+  ChangeSprite: 4f72 5501 0000 x 100 y 40 num 7
+  MoveSprite: 4f72 5501 0000 x 100 y 40 num 7
+  MoveSprite: 4f73 5500 0000 x 101 y 41 num 7
+  MoveSprite: 5073 5601 0000 x 102 y 42 num 7
+  MoveSprite: 5074 5600 0000 x 103 y 43 num 7
+  MoveSprite: 5174 5701 0000 x 104 y 44 num 7
+  MoveSprite: 393c 3f00 0000 x 65527 y 65533 num 7
+  no ViewPort: 6872 6e01 0000 x 100 y 60 num 7
+  control ffff, MoveSprite: 5972 5f81 0000 x 100 y 60 num 7
+  control ffff, ChangeSprite: 5972 5f81 0000 x 100 y 60 num 7
+  control 0, MoveSprite: 5972 5f01 0000 x 100 y 60 num 7
+  above the display: 2272 2801 0000 x 100 y 65486 num 7
+  left of the display: 59fa 5f01 0000 x 65396 y 60 num 7
+  far away: 6734 6d07 0000 x 1000 y 600 num 7
+  freed: 594f 5f01 0000 x 30 y 60 num 7
+extended, width 16, height 0: ok ok
+  wordwidth 1 flags 0000 height 6
+  data 0000 0000 7fff 0000 7fff 000f 7fff 000f 7fff 000f 7fff 000f 7fff 0000
+  GetExtSpriteA 3
+  MoveSprite: 5972 5f00 7fff x 100 y 60 num 3
+  MoveSprite: 5972 5f01 7fff x 101 y 60 num 3
+  MoveSprite: 5973 5f00 7fff x 102 y 60 num 3
+  MoveSprite: 5973 5f01 7fff x 103 y 60 num 3
+  ChangeExtSpriteA: 5973 5f01 7fff x 103 y 60 num 3
+  control 5973 5f01
+  MoveSprite new: 4554 4b00 7fff x 40 y 20 num 3
+  MoveSprite new: 4554 4b01 7fff x 41 y 20 num 3
+  MoveSprite new: 4555 4b00 7fff x 42 y 20 num 3
+  MoveSprite new: 4555 4b01 7fff x 43 y 20 num 3
+extended, width 32, height 0: ok ok
+  wordwidth 2 flags 0000 height 6
+  data 0000 0000 0000 0000 7fff ffff 0000 0000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 0000 0000
+  GetExtSpriteA 3
+  MoveSprite: 5972 5f00 5f00 x 100 y 60 num 3
+  MoveSprite: 5972 5f01 5f01 x 101 y 60 num 3
+  MoveSprite: 5973 5f00 5f00 x 102 y 60 num 3
+  MoveSprite: 5973 5f01 5f01 x 103 y 60 num 3
+  ChangeExtSpriteA: 5973 5f01 5f01 x 103 y 60 num 3
+  control 5973 5f01 5f01 0000
+  MoveSprite new: 4554 4b00 4b00 x 40 y 20 num 3
+  MoveSprite new: 4554 4b01 4b01 x 41 y 20 num 3
+  MoveSprite new: 4555 4b00 4b00 x 42 y 20 num 3
+  MoveSprite new: 4555 4b01 4b01 x 43 y 20 num 3
+extended, width 64, height 0: ok ok
+  wordwidth 4 flags 0000 height 6
+  data 0000 0000 0000 0000 0000 0000 0000 0000 7fff ffff ff80 0000 0000 0000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 0000 0000 0000 0000
+  GetExtSpriteA 3
+  MoveSprite: 5972 5f00 0000 x 100 y 60 num 3
+  MoveSprite: 5972 5f01 0000 x 101 y 60 num 3
+  MoveSprite: 5973 5f00 0000 x 102 y 60 num 3
+  MoveSprite: 5973 5f01 0000 x 103 y 60 num 3
+  ChangeExtSpriteA: 5973 5f01 0000 x 103 y 60 num 3
+  control 5973 5f01 0000 0000 5f01 0000 0000 0000
+  MoveSprite new: 4554 4b00 0000 x 40 y 20 num 3
+  MoveSprite new: 4554 4b01 0000 x 41 y 20 num 3
+  MoveSprite new: 4555 4b00 0000 x 42 y 20 num 3
+  MoveSprite new: 4555 4b01 0000 x 43 y 20 num 3
+mode 08020: ok
+  MoveSprite first: 544d 5a00 0000 x 100 y 40 num 7
+  ChangeSprite: 544d 5a00 0000 x 100 y 40 num 7
+  MoveSprite: 544d 5a00 0000 x 100 y 40 num 7
+  MoveSprite: 554d 5b08 0000 x 101 y 41 num 7
+  MoveSprite: 564d 5c10 0000 x 102 y 42 num 7
+  MoveSprite: 574d 5d18 0000 x 103 y 43 num 7
+  MoveSprite: 584d 5e01 0000 x 104 y 44 num 7
+  MoveSprite: 293f 2f18 0000 x 65527 y 65533 num 7
+  no ViewPort: 6872 6e01 0000 x 100 y 60 num 7
+  control ffff, MoveSprite: 684d 6e80 0000 x 100 y 60 num 7
+  control ffff, ChangeSprite: 684d 6e80 0000 x 100 y 60 num 7
+  control 0, MoveSprite: 684d 6e00 0000 x 100 y 60 num 7
+  above the display: 1d4d 2300 0000 x 100 y 65486 num 7
+  left of the display: 682f 6e00 0000 x 65396 y 60 num 7
+  far away: 84bd 8a61 0000 x 1000 y 600 num 7
+  freed: 6844 6e10 0000 x 30 y 60 num 7
+extended, width 16, height 0: ok ok
+  wordwidth 1 flags 0000 height 6
+  data 0000 0000 7fff 0000 7fff 000f 7fff 000f 7fff 000f 7fff 000f 7fff 0000
+  GetExtSpriteA 3
+  MoveSprite: 684c 6e01 7fff x 100 y 60 num 3
+  MoveSprite: 684c 6e09 7fff x 101 y 60 num 3
+  MoveSprite: 684c 6e11 7fff x 102 y 60 num 3
+  MoveSprite: 684c 6e19 7fff x 103 y 60 num 3
+  ChangeExtSpriteA: 684c 6e19 7fff x 103 y 60 num 3
+  control 684c 6e19
+  MoveSprite new: 4045 4600 7fff x 40 y 20 num 3
+  MoveSprite new: 4045 4608 7fff x 41 y 20 num 3
+  MoveSprite new: 4045 4610 7fff x 42 y 20 num 3
+  MoveSprite new: 4045 4618 7fff x 43 y 20 num 3
+extended, width 32, height 0: ok ok
+  wordwidth 2 flags 0000 height 6
+  data 0000 0000 0000 0000 7fff ffff 0000 0000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 000f f000 7fff ffff 0000 0000
+  GetExtSpriteA 3
+  MoveSprite: 684c 6e01 6e01 x 100 y 60 num 3
+  MoveSprite: 684c 6e09 6e09 x 101 y 60 num 3
+  MoveSprite: 684c 6e11 6e11 x 102 y 60 num 3
+  MoveSprite: 684c 6e19 6e19 x 103 y 60 num 3
+  ChangeExtSpriteA: 684c 6e19 6e19 x 103 y 60 num 3
+  control 684c 6e19 6e19 0000
+  MoveSprite new: 4045 4600 4600 x 40 y 20 num 3
+  MoveSprite new: 4045 4608 4608 x 41 y 20 num 3
+  MoveSprite new: 4045 4610 4610 x 42 y 20 num 3
+  MoveSprite new: 4045 4618 4618 x 43 y 20 num 3
+extended, width 64, height 0: ok ok
+  wordwidth 4 flags 0000 height 6
+  data 0000 0000 0000 0000 0000 0000 0000 0000 7fff ffff ff80 0000 0000 0000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 0000 0000 0000 0000
+  GetExtSpriteA 3
+  MoveSprite: 684c 6e01 0000 x 100 y 60 num 3
+  MoveSprite: 684c 6e09 0000 x 101 y 60 num 3
+  MoveSprite: 684c 6e11 0000 x 102 y 60 num 3
+  MoveSprite: 684c 6e19 0000 x 103 y 60 num 3
+  ChangeExtSpriteA: 684c 6e19 0000 x 103 y 60 num 3
+  control 684c 6e19 0000 0000 6e19 0000 0000 0000
+  MoveSprite new: 4045 4600 0000 x 40 y 20 num 3
+  MoveSprite new: 4045 4608 0000 x 41 y 20 num 3
+  MoveSprite new: 4045 4610 0000 x 42 y 20 num 3
+  MoveSprite new: 4045 4618 0000 x 43 y 20 num 3
+depth 1, colours 32: 000 e44 000 eec 444 555 666 777
+depth 2, colours 32: 000 e44 000 eec 444 555 666 777
+depth 3, colours 32: 000 e44 000 eec 444 555 666 777
+depth 4, colours 32: 000 e44 000 eec 444 555 666 777
+depth 5, colours 32: 000 e44 000 eec 444 555 666 777
+Workbench
+extended, width 16, height 4: ok ok
+  wordwidth 1 flags 0000 height 4
+  data 0000 0000 7fff 0000 7fff 000f 7fff 000f 7fff 000f
+  GetExtSpriteA 3
+  MoveSprite: 6859 6c00 7fff x 100 y 60 num 3
+  MoveSprite: 6859 6c10 7fff x 101 y 60 num 3
+  MoveSprite: 6859 6c01 7fff x 102 y 60 num 3
+  MoveSprite: 6859 6c11 7fff x 103 y 60 num 3
+  ChangeExtSpriteA: 6859 6c11 7fff x 103 y 60 num 3
+  control 6859 6c11
+  MoveSprite new: 404a 4400 7fff x 40 y 20 num 3
+  MoveSprite new: 404a 4410 7fff x 41 y 20 num 3
+  MoveSprite new: 404a 4401 7fff x 42 y 20 num 3
+  MoveSprite new: 404a 4411 7fff x 43 y 20 num 3
+extended, width 40, height 6: ok ok
+  wordwidth 4 flags 0000 height 6
+  data 0000 0000 0000 0000 0000 0000 0000 0000 7fff ffff ff80 0000 0000 0000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 000f f000 0000 0000 7fff ffff ff80 0000 0000 0000 0000 0000
+  GetExtSpriteA 3
+  MoveSprite: 6859 6e00 0000 x 100 y 60 num 3
+  MoveSprite: 6859 6e10 0000 x 101 y 60 num 3
+  MoveSprite: 6859 6e01 0000 x 102 y 60 num 3
+  MoveSprite: 6859 6e11 0000 x 103 y 60 num 3
+  ChangeExtSpriteA: 6859 6e11 0000 x 103 y 60 num 3
+  control 6859 6e11 0000 0000 6e11 0000 0000 0000
+  MoveSprite new: 404a 4600 0000 x 40 y 20 num 3
+  MoveSprite new: 404a 4610 0000 x 41 y 20 num 3
+  MoveSprite new: 404a 4601 0000 x 42 y 20 num 3
+  MoveSprite new: 404a 4611 0000 x 43 y 20 num 3
+ViewPort that is not on the display
+  MoveSprite first: 5472 5a01 0000 x 100 y 40 num 7
+  ChangeSprite: 5472 5a01 0000 x 100 y 40 num 7
+  MoveSprite: 5472 5a01 0000 x 100 y 40 num 7
+  MoveSprite: 5573 5b00 0000 x 101 y 41 num 7
+  MoveSprite: 5673 5c01 0000 x 102 y 42 num 7
+  MoveSprite: 5774 5d00 0000 x 103 y 43 num 7
+  MoveSprite: 5874 5e01 0000 x 104 y 44 num 7
+  MoveSprite: 293c 2f00 0000 x 65527 y 65533 num 7
+  no ViewPort: 6872 6e01 0000 x 100 y 60 num 7
+  control ffff, MoveSprite: 6872 6e81 0000 x 100 y 60 num 7
+  control ffff, ChangeSprite: 6872 6e81 0000 x 100 y 60 num 7
+  control 0, MoveSprite: 6872 6e01 0000 x 100 y 60 num 7
+  above the display: 1d72 2301 0000 x 100 y 65486 num 7
+  left of the display: 68fa 6e01 0000 x 65396 y 60 num 7
+  far away: 8434 8a61 0000 x 1000 y 600 num 7
+  freed: 684f 6e01 0000 x 30 y 60 num 7

@@ -414,6 +414,12 @@ int op_illg(int level)
             display_load_ucoplist(m68k_get_reg(NULL, M68K_REG_D1));
             break;
 
+        case EMU_CALL_SPRITE_DATA:
+            display_set_sprite((int)m68k_get_reg(NULL, M68K_REG_D1),
+                               m68k_get_reg(NULL, M68K_REG_D2),
+                               (int)m68k_get_reg(NULL, M68K_REG_D3));
+            break;
+
         case EMU_CALL_CLASSIC:
             m68k_set_reg(M68K_REG_D0, g_classic ? 1 : 0);
             break;

@@ -523,7 +523,7 @@
   "lib": "graphics",
   "function": "MrgCop",
   "kind": "partial",
-  "detail": "partial: builds empty placeholder copper lists, UCopLists ignored (Phase 256)",
+  "detail": "partial: builds empty placeholder copper lists, of UCopLists only colours are shown (Phase 256)",
   "file": "src/rom/lxa_graphics.c",
   "symbol": "_graphics_MrgCop"
  },
@@ -531,7 +531,7 @@
   "lib": "graphics",
   "function": "MakeVPort",
   "kind": "partial",
-  "detail": "partial: builds empty placeholder copper list, UCopIns ignored (Phase 256)",
+  "detail": "partial: builds empty placeholder copper list (Phase 256)",
   "file": "src/rom/lxa_graphics.c",
   "symbol": "_graphics_MakeVPort"
  },
@@ -542,14 +542,6 @@
   "detail": "partial: only updates GfxBase->ActiView (Phase 256)",
   "file": "src/rom/lxa_graphics.c",
   "symbol": "_graphics_LoadView"
- },
- {
-  "lib": "graphics",
-  "function": "MoveSprite",
-  "kind": "partial",
-  "detail": "partial: position is recorded, simple sprites are not displayed (Phase 256)",
-  "file": "src/rom/lxa_graphics.c",
-  "symbol": "_graphics_MoveSprite"
  },
  {
   "lib": "graphics",

@@ -1068,8 +1068,8 @@ static VOID _intuition_set_screen_color(struct Screen *screen, ULONG index, cons
 }
 
 /* The preferences colours of a screen (AmigaOS 3.1 reference): colours 0-3
- * on every screen, the pointer colours 17-19 on screens of 32 colours or
- * more, and on the Workbench (SA_FullPalette) colours 4-7 as the last four
+ * and the pointer colours 17-19 on every screen (the ColorMap has 32 entries
+ * or more, and sprites use them: probe graphics/spritepos), and on the Workbench (SA_FullPalette) colours 4-7 as the last four
  * colours of a palette of 8 or more. */
 static VOID _intuition_apply_pref_colors(struct Screen *screen, BOOL full_palette)
 {
@@ -1085,9 +1085,8 @@ static VOID _intuition_apply_pref_colors(struct Screen *screen, BOOL full_palett
     if (full_palette && ncolors >= 8)
         for (i = 0; i < 4; i++)
             _intuition_set_screen_color(screen, ncolors - 4 + i, base->PrefColors[4 + i]);
-    if (ncolors >= 32)
-        for (i = 0; i < 3; i++)
-            _intuition_set_screen_color(screen, 17 + i, base->PrefColors[8 + i]);
+    for (i = 0; i < 3; i++)
+        _intuition_set_screen_color(screen, 17 + i, base->PrefColors[8 + i]);
 }
 
 static struct Screen *_intuition_find_workbench_screen(struct IntuitionBase *IntuitionBase);

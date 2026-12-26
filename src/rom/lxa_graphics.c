@@ -888,7 +888,7 @@ static void lxa_memcpy(void *dest, const void *src, ULONG n)
 
 static ULONG graphics_sprite_data_word_count(UWORD wordwidth, UWORD height)
 {
-    return 4UL + ((ULONG)wordwidth * 2UL * (ULONG)height);
+    return (ULONG)wordwidth * 2UL * ((ULONG)height + 2UL);    /* control words first and last */
 }
 
 struct LxaExtSpriteData
@@ -7192,6 +7192,21 @@ static WORD _graphics_GetSprite ( register struct GfxBase * GfxBase __asm("a6"),
     return result;
 }
 
+/*
+ * What hardware sprite num shows from now on (sprite NULL: nothing).  3.1
+ * does this in ChangeSprite(), ChangeExtSpriteA() and FreeSprite(), for a
+ * sprite nobody allocated as well (probe graphics/spriteslots).  Sprite 0 is
+ * Intuition's pointer.
+ */
+static VOID graphics_sprite_show(struct GfxBase *GfxBase, ULONG num, struct SimpleSprite *sprite, ULONG width)
+{
+    if (num < 1 || num > 7)
+        return;
+    if (GfxBase->SimpleSprites)
+        GfxBase->SimpleSprites[num] = sprite;
+    emucall3(EMU_CALL_SPRITE_DATA, num, sprite ? (ULONG)sprite->posctldata : 0, width);
+}
+
 static VOID _graphics_FreeSprite ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register LONG num __asm("d0"))
 {
@@ -7204,44 +7219,62 @@ static VOID _graphics_FreeSprite ( register struct GfxBase * GfxBase __asm("a6")
 
     Disable();
     GfxBase->SpriteReserved &= (UBYTE)~(1U << num);
+    GfxBase->ExtSprites &= (UBYTE)~(1U << num);
     Enable();
+    graphics_sprite_show(GfxBase, num, NULL, 1);
+}
+
+/* is hardware sprite num one of GetExtSpriteA()? */
+static BOOL graphics_sprite_is_ext(struct GfxBase *GfxBase, ULONG num)
+{
+    return num > 0 && num < 8 && (GfxBase->ExtSprites & (1U << num));
 }
 
 /*
- * Write the hardware SPRxPOS/SPRxCTL words of a SimpleSprite.  AmigaOS 3.1
- * (verified on the reference machine) places a sprite at display position
- * x + DxOffset + 0x81, y + DyOffset + 0x2C (lores, non-interlaced
- * ViewPort; a NULL ViewPort means no offset).
+ * Write the hardware SPRxPOS/SPRxCTL words of a sprite, as AmigaOS 3.1 does
+ * (probe graphics/spritepos): x counts pixels of the ViewPort (a NULL
+ * ViewPort: lores), and half and quarter lores pixels are kept in bits 4 and
+ * 3 of the control word.  A simple sprite starts at 0x81, one pixel further
+ * right than an extended one.  32 and 64 pixels wide sprites have the
+ * control word a second time where their DMA fetches it.
  */
-static VOID graphics_sprite_write_posctl(struct ViewPort *vp, struct SimpleSprite *sprite)
+static VOID graphics_sprite_write_posctl(struct GfxBase *GfxBase, struct ViewPort *vp, struct SimpleSprite *sprite)
 {
-    LONG hstart = sprite->x;
-    LONG vstart = sprite->y;
+    BOOL ext = graphics_sprite_is_ext(GfxBase, sprite->num);
+    LONG h = (WORD)sprite->x;                   /* in 1/4 lores pixels */
+    LONG vstart = (WORD)sprite->y;
     LONG vstop;
+    UWORD *d = sprite->posctldata;
 
+    if (!d)
+        return;
     if (vp)
     {
-        hstart += vp->DxOffset;
+        h += vp->DxOffset;
         vstart += vp->DyOffset;
-        if (vp->Modes & SUPERHIRES)
-            hstart >>= 2;
-        else if (vp->Modes & HIRES)
-            hstart >>= 1;
         if (vp->Modes & LACE)
             vstart >>= 1;
     }
-    hstart += 0x81;
+    if (!vp || !(vp->Modes & SUPERHIRES))
+        h <<= (vp && (vp->Modes & HIRES)) ? 1 : 2;
+    h += (ext ? 0x80 : 0x81) * 4;
     vstart += 0x2C;
+    {
+        LONG first = (GfxBase->DisplayFlags & PAL) ? 0x1D : 0x15;   /* no sprite DMA above */
+
+        if (vstart < first)
+            vstart = first;
+    }
     vstop = vstart + sprite->height;
 
-    if (!sprite->posctldata)
-        return;
-
-    sprite->posctldata[0] = (UWORD)(((vstart & 0xFF) << 8) | ((hstart >> 1) & 0xFF));
-    sprite->posctldata[1] = (UWORD)(((vstop & 0xFF) << 8) |
-                                    ((vstart & 0x100) ? 0x04 : 0) |
-                                    ((vstop & 0x100) ? 0x02 : 0) |
-                                    (hstart & 1));
+    d[0] = (UWORD)(((vstart & 0xFF) << 8) | ((h >> 3) & 0xFF));
+    d[1] = (UWORD)(((vstop & 0xFF) << 8) | (d[1] & SPRITE_ATTACHED) |
+                   ((vstart & 0x200) ? 0x40 : 0) | ((vstop & 0x200) ? 0x20 : 0) |
+                   ((vstart & 0x100) ? 0x04 : 0) |
+                   ((vstop & 0x100) ? 0x02 : 0) |
+                   ((h & 4) ? 0x01 : 0) | ((h & 2) ? 0x10 : 0) | ((h & 1) ? 0x08 : 0));
+    if (ext && ((struct ExtSprite *)sprite)->es_wordwidth > 1)
+        d[((struct ExtSprite *)sprite)->es_wordwidth] = d[1];
 }
 
 static VOID _graphics_ChangeSprite ( register struct GfxBase * GfxBase __asm("a6"),
@@ -7256,9 +7289,8 @@ static VOID _graphics_ChangeSprite ( register struct GfxBase * GfxBase __asm("a6
         return;
 
     sprite->posctldata = newData;
-    graphics_sprite_write_posctl(vp, sprite);
-
-    (void)GfxBase;
+    graphics_sprite_write_posctl(GfxBase, vp, sprite);
+    graphics_sprite_show(GfxBase, sprite->num, sprite, 1);
 }
 
 static VOID _graphics_MoveSprite ( register struct GfxBase * GfxBase __asm("a6"),
@@ -7267,8 +7299,6 @@ static VOID _graphics_MoveSprite ( register struct GfxBase * GfxBase __asm("a6")
                                                         register LONG x __asm("d0"),
                                                         register LONG y __asm("d1"))
 {
-    LXA_UNIMPLEMENTED("graphics", "MoveSprite", "partial: position is recorded, simple sprites are not displayed (Phase 256)");
-
     /* GCC m68k inline stubs may use move.w for d-register args, leaving
      * upper 16 bits with garbage.  Sign-extend from WORD to LONG. */
     x = (LONG)(WORD)x;
@@ -7283,7 +7313,7 @@ static VOID _graphics_MoveSprite ( register struct GfxBase * GfxBase __asm("a6")
     /* x/y are stored as given (ViewPort relative) */
     sprite->x = (UWORD)x;
     sprite->y = (UWORD)y;
-    graphics_sprite_write_posctl(vp, sprite);
+    graphics_sprite_write_posctl(GfxBase, vp, sprite);
 
     (void)GfxBase;
 }
@@ -11578,7 +11608,10 @@ static LONG _graphics_GetExtSpriteA ( register struct GfxBase       *GfxBase __a
                                            &secondary_num);
 
     if (result >= 0)
+    {
         ss->es_SimpleSprite.num = primary_num;
+        GfxBase->ExtSprites |= (UBYTE)(1U << primary_num);
+    }
 
     return result;
 }
@@ -12206,15 +12239,16 @@ static struct ExtSprite * _graphics_AllocSpriteDataA ( register struct GfxBase *
                                         (yrep >= 0) ? (16UL << yrep) : (16UL >> (-yrep)),
                                         16);
 
+    /* a source larger than the sprite is cut off (probe graphics/spritepos) */
     if (scaled_width > width)
-        return NULL;
+        scaled_width = width;
 
     if (have_output_height)
     {
         if (output_height == 0)
             return NULL;
         if (scaled_height > output_height)
-            return NULL;
+            scaled_height = output_height;
         dest_height = output_height;
     }
     else
@@ -12328,8 +12362,9 @@ static struct ExtSprite * _graphics_AllocSpriteDataA ( register struct GfxBase *
                     word1 |= (UWORD)(0x8000U >> bit_index);
             }
 
-            sprite_data[2 + (y * (ULONG)sprite->es_wordwidth * 2UL) + (chunk * 2UL)] = word0;
-            sprite_data[2 + (y * (ULONG)sprite->es_wordwidth * 2UL) + (chunk * 2UL) + 1] = word1;
+            /* a line: all words of the first plane, then those of the second */
+            sprite_data[((y + 1) * (ULONG)sprite->es_wordwidth * 2UL) + chunk] = word0;
+            sprite_data[((y + 1) * (ULONG)sprite->es_wordwidth * 2UL) + sprite->es_wordwidth + chunk] = word1;
         }
     }
 
@@ -12370,7 +12405,8 @@ static LONG _graphics_ChangeExtSpriteA ( register struct GfxBase * GfxBase __asm
     newsprite->es_SimpleSprite.num = oldsprite->es_SimpleSprite.num;
     newsprite->es_SimpleSprite.x = oldsprite->es_SimpleSprite.x;
     newsprite->es_SimpleSprite.y = oldsprite->es_SimpleSprite.y;
-    graphics_sprite_write_posctl(vp, &newsprite->es_SimpleSprite);
+    graphics_sprite_write_posctl(GfxBase, vp, &newsprite->es_SimpleSprite);
+    graphics_sprite_show(GfxBase, newsprite->es_SimpleSprite.num, &newsprite->es_SimpleSprite, newsprite->es_wordwidth);
 
     return -1;
 }
