@@ -28,6 +28,10 @@ void lxa_set_classic(bool on);
 /* `lxa --ntsc`: the 60 Hz machine with 200 line screens (default: PAL) */
 extern bool     g_ntsc;
 void lxa_set_ntsc(bool on);
+/* `lxa --fast-disk`: file operations cost a fiftieth of the emulated time
+ * measured on AmigaOS 3.1 (lxa_dispatch.c) */
+extern bool     g_fast_disk;
+void lxa_set_fast_disk(bool on);
 
 #define FASTRAM_START g_fastram_start
 #define FASTRAM_SIZE  (8u * 1024u * 1024u)

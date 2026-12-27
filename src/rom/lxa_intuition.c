@@ -1123,6 +1123,12 @@ static VOID _intuition_set_wb_pens(struct LXAPubScreenNode *entry, struct Screen
     entry->pens[NUMDRIPENS] = (UWORD)~0;
 }
 
+/* 32 bit guns as a colour of struct Preferences ($0RGB) */
+static UWORD _intuition_pref_rgb4(const ULONG *rgb)
+{
+    return (UWORD)(((rgb[0] >> 28) << 8) | ((rgb[1] >> 28) << 4) | (rgb[2] >> 28));
+}
+
 /* SetIPrefs() (-576, private): IPrefs installs the preferences that belong
  * to Intuition (lxa_iprefs.h).  The values apply to screens opened from now
  * on; the Workbench screen, if open, gets the new palette and pens at once,
@@ -1246,6 +1252,17 @@ ULONG _intuition_SetIPrefs ( register struct IntuitionBase * IntuitionBase __asm
                 base->PrefColors[cs->ColorIndex][0] = (ULONG)cs->Red * 0x10001UL;
                 base->PrefColors[cs->ColorIndex][1] = (ULONG)cs->Green * 0x10001UL;
                 base->PrefColors[cs->ColorIndex][2] = (ULONG)cs->Blue * 0x10001UL;
+            }
+            /* struct Preferences follows, so that a program's GetPrefs() +
+             * SetPrefs() of something else keeps this palette */
+            {
+                UWORD *c = &base->ActivePrefs.color0, *sc = &base->ActivePrefs.color17;
+                UWORD i;
+
+                for (i = 0; i < 4; i++)
+                    c[i] = _intuition_pref_rgb4(base->PrefColors[i]);
+                for (i = 0; i < 3; i++)
+                    sc[i] = _intuition_pref_rgb4(base->PrefColors[8 + i]);
             }
             if (wb)
                 _intuition_apply_pref_colors(wb, TRUE);
@@ -13517,6 +13534,14 @@ LONG _intuition_WindowLimits ( register struct IntuitionBase * IntuitionBase __a
     }
 }
 
+/* a colour of struct Preferences ($0RGB) as 32 bit guns */
+static VOID _intuition_pref_color4(ULONG *rgb, UWORD c)
+{
+    rgb[0] = ((c >> 8) & 15) * 0x11111111UL;
+    rgb[1] = ((c >> 4) & 15) * 0x11111111UL;
+    rgb[2] = (c & 15) * 0x11111111UL;
+}
+
 struct Preferences  * _intuition_SetPrefs ( register struct IntuitionBase * IntuitionBase __asm("a6"),
                                                         register const struct Preferences * preferences __asm("a0"),
                                                         register LONG size __asm("d0"),
@@ -13537,6 +13562,30 @@ struct Preferences  * _intuition_SetPrefs ( register struct IntuitionBase * Intu
     CopyMem((APTR)preferences,
             &base->ActivePrefs,
             (ULONG)size > sizeof(struct Preferences) ? sizeof(struct Preferences) : (ULONG)size);
+
+    /* The Workbench takes all seven colours, whatever size and inform say;
+     * other open screens keep theirs, screens opened later start with the
+     * new ones (AmigaOS 3.1, probe intuition/setprefs; Fish 90 PrtDrvGen) */
+    {
+        const UWORD *c = &base->ActivePrefs.color0;
+        const UWORD *sc = &base->ActivePrefs.color17;
+        UWORD i;
+
+        for (i = 0; i < 4; i++)
+            _intuition_pref_color4(base->PrefColors[i], c[i]);
+        for (i = 0; i < 3; i++)
+            _intuition_pref_color4(base->PrefColors[8 + i], sc[i]);
+        screen = _intuition_find_workbench_screen(IntuitionBase);
+        if (screen)
+        {
+            ULONG ncolors = 1UL << screen->BitMap.Depth;
+
+            for (i = 0; i < 4 && i < ncolors; i++)
+                _intuition_set_screen_color(screen, i, base->PrefColors[i]);
+            for (i = 0; i < 3; i++)
+                _intuition_set_screen_color(screen, 17 + i, base->PrefColors[8 + i]);
+        }
+    }
 
     if (inform)
     {

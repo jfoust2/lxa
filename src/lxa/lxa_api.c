@@ -466,6 +466,8 @@ int lxa_init(const lxa_config_t *config)
     {
         const char *ntsc_env = getenv("LXA_NTSC");
         lxa_set_ntsc(ntsc_env && *ntsc_env == '1');
+        const char *fast_env = getenv("LXA_FAST_DISK");
+        lxa_set_fast_disk(fast_env && *fast_env == '1');
     }
     memset(g_ram, 0, RAM_SIZE);
     memset(g_fastram, 0, FASTRAM_SIZE);

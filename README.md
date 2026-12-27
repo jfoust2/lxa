@@ -151,6 +151,7 @@ lxa [options] [program]
 - `-v` - Verbose mode
 - `--audio` / `--no-audio` - Play or mute host sound output
 - `--ntsc` - The NTSC machine (60 Hz, 640x200 Workbench); PAL is the default
+- `--fast-disk` - File operations take almost no emulated time (default: as long as on AmigaOS 3.1)
 - `--classic` - The machine of 68000-era programs: fast RAM below 16 MB, no Zorro III RAM
 - `--screen` / `--rootless` - Show whole Amiga screens, or each Amiga window as a host window
 
@@ -244,6 +245,11 @@ Built-in C: commands with full AmigaDOS template support:
 - **[roadmap.md](roadmap.md)** - Project roadmap and status
 
 ## Current Status
+
+**Version 0.17.16** (2026-12-26) - Fast disk option, and Workbench colours set with `SetPrefs()`.
+- `lxa --fast-disk` (or `LXA_FAST_DISK=1`): file operations cost a fiftieth of the emulated time measured on AmigaOS 3.1, for programs that read files byte by byte. Fish 90 PrtDrvGen has its index after 6.5 seconds instead of 80. Without the option nothing changes (`ntsc_gtest` `FastDiskTest`).
+- Intuition: `SetPrefs()` gives the Workbench its four colours and the pointer colours at once, as the colour tools of the 1.x days expect, and screens opened later start with them (Fish 90 PrtDrvGen; probe `intuition/setprefs`).
+- dos: a program could sleep forever when the time of a file operation was over before it had gone to sleep.
 
 **Version 0.17.15** (2026-12-26) - Fred Fish rounds 38 to 40 (36 disks, 472 programs; 477 disks and 4,367 programs in all; 180 of them compared with AmigaOS 3.1 side by side). Each fix has a test whose expected output comes from AmigaOS 3.1.
 - Double buffering: a screen's RastPort and ViewPort have a bitmap of their own, apart from the header inside `struct Screen`; a program that puts another bitmap into `RasInfo->BitMap` and calls `MakeScreen()` sees it on the display while drawing goes on in the first one, and can swap back (lxa redirected both and never came back). `AllocScreenBuffer()` allocates and copies bitmaps, `ChangeScreenBuffer()` and `ChangeVPBitMap()` send their messages at the next frame (`graphics_gtest` `DoubleBuffer*`, probes `intuition/screenbitmap`, `intuition/screenbuffer`).

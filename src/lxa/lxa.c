@@ -148,6 +148,13 @@ void lxa_set_ntsc(bool on)
     g_ntsc = on;
 }
 
+bool     g_fast_disk = false;
+
+void lxa_set_fast_disk(bool on)
+{
+    g_fast_disk = on;
+}
+
 void lxa_set_classic(bool on)
 {
     g_classic = on;
@@ -1217,6 +1224,8 @@ static void print_usage(char *argv[])
     fprintf(stderr, "                      default is PAL: 50 Hz, 640x256); --pal forces PAL\n");
     fprintf(stderr, "    --classic      for programs of the 68000 era: all memory below 16 MB and\n");
     fprintf(stderr, "                      MOVE from SR allowed (also LXA_CLASSIC=1)\n");
+    fprintf(stderr, "    --fast-disk    file operations take almost no emulated time (default: as\n");
+    fprintf(stderr, "                      long as measured on AmigaOS 3.1; also LXA_FAST_DISK=1)\n");
     fprintf(stderr, "    --rtg          RTG graphics board: Picasso96 modes and chunky screens\n");
     fprintf(stderr, "                      (also LXA_RTG=1)\n");
     fprintf(stderr, "    --profile <path>  write profiling JSON to path on exit\n");
@@ -1321,6 +1330,8 @@ int main(int argc, char **argv, char **envp)
     {
         const char *ntsc_env = getenv("LXA_NTSC");
         lxa_set_ntsc(ntsc_env && *ntsc_env == '1');
+        const char *fast_env = getenv("LXA_FAST_DISK");
+        lxa_set_fast_disk(fast_env && *fast_env == '1');
     }
     int optind=0;
 
@@ -1380,6 +1391,11 @@ int main(int argc, char **argv, char **envp)
         if (strcmp(argv[optind], "--ntsc") == 0 || strcmp(argv[optind], "--pal") == 0)
         {
             lxa_set_ntsc(argv[optind][2] == 'n');
+            continue;
+        }
+        if (strcmp(argv[optind], "--fast-disk") == 0)
+        {
+            lxa_set_fast_disk(true);
             continue;
         }
         if (strcmp(argv[optind], "--classic") == 0)

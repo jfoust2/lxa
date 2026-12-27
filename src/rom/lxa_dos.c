@@ -12648,11 +12648,13 @@ void lxa_dos_io_settle(void)
         ULONG sigwait = me->tc_SigWait;
 
         Disable();
+        /* others whose time has come meanwhile - before this task is in the
+         * list: a wait that is over already would be taken out of it while
+         * the task still runs, and nothing would wake it any more */
+        lxa_io_wake(0);
         if (emucall3(EMU_CALL_DOS_IOSLEEP, (ULONG)me, end[0], end[1]))
         {
             lxa_io_sleeping++;
-            /* others whose time has come meanwhile */
-            lxa_io_wake(0);
             me->tc_SigWait = 0;         /* no Signal() wakes it */
             me->tc_TDNestCnt = SysBase->TDNestCnt;
             SysBase->TDNestCnt = -1;

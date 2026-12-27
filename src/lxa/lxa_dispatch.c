@@ -313,7 +313,8 @@ static void dos_charge_ns(uint64_t ns)
 {
     if (dos_cost_batched)
         return;
-    dos_cost_pending_ns += ns;
+    /* --fast-disk: never free, programs divide by the time that passed */
+    dos_cost_pending_ns += g_fast_disk ? ns / 50u : ns;
 }
 
 static bool dos_fh_is_file(uint32_t fh68k)
