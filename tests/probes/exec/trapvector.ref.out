@@ -1,0 +1,2 @@
+after two trap #0 = 2
+after trap #1 with data behind it = 3

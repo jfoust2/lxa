@@ -496,78 +496,107 @@ _handleVecGeneric:
 _handleIntIgnore:
     rte
 
+/* TRAP #n: the vectors live in fast RAM (VBR), but a program may have put a
+ * handler of its own into the table at $80: Blitz Basic 2 programs run
+ * TRAP #0-#5 between their statements (Fish 937 Knit).  It runs as on a
+ * machine whose VBR is 0, with nothing but the exception frame on the stack
+ * (probe exec/trapvector). */
+.macro TRAP_VECTOR n
+    move.l      0x80 + 4 * \n, -(a7)
+    beq.s       9f
+    cmp.l       #_handleTrap\n, (a7)
+    beq.s       9f
+    rts
+9:  addq.l      #4, a7
+.endm
+
     .globl _handleTrap0
 _handleTrap0:
+    TRAP_VECTOR 0
     move.l      #32, -(a7)
     bra         _dispatchTrap
 
     .globl _handleTrap1
 _handleTrap1:
+    TRAP_VECTOR 1
     move.l      #33, -(a7)
     bra         _dispatchTrap
 
     .globl _handleTrap2
 _handleTrap2:
+    TRAP_VECTOR 2
     move.l      #34, -(a7)
     bra         _dispatchTrap
 
     .globl _handleTrap3
 _handleTrap3:
+    TRAP_VECTOR 3
     move.l      #35, -(a7)
     bra         _dispatchTrap
 
     .globl _handleTrap4
 _handleTrap4:
+    TRAP_VECTOR 4
     move.l      #36, -(a7)
     bra         _dispatchTrap
 
     .globl _handleTrap5
 _handleTrap5:
+    TRAP_VECTOR 5
     move.l      #37, -(a7)
     bra         _dispatchTrap
 
     .globl _handleTrap6
 _handleTrap6:
+    TRAP_VECTOR 6
     move.l      #38, -(a7)
     bra         _dispatchTrap
 
     .globl _handleTrap7
 _handleTrap7:
+    TRAP_VECTOR 7
     move.l      #39, -(a7)
     bra         _dispatchTrap
 
     .globl _handleTrap8
 _handleTrap8:
+    TRAP_VECTOR 8
     move.l      #40, -(a7)
     bra         _dispatchTrap
 
     .globl _handleTrap9
 _handleTrap9:
+    TRAP_VECTOR 9
     move.l      #41, -(a7)
     bra         _dispatchTrap
 
     .globl _handleTrap10
 _handleTrap10:
+    TRAP_VECTOR 10
     move.l      #42, -(a7)
     bra         _dispatchTrap
 
     .globl _handleTrap11
 _handleTrap11:
+    TRAP_VECTOR 11
     move.l      #43, -(a7)
     bra         _dispatchTrap
 
     .globl _handleTrap12
 _handleTrap12:
+    TRAP_VECTOR 12
     move.l      #44, -(a7)
     bra         _dispatchTrap
 
     .globl _handleTrap13
 _handleTrap13:
+    TRAP_VECTOR 13
     move.l      #45, -(a7)
     bra         _dispatchTrap
 
     .globl _handleTrap14
 _handleTrap14:
+    TRAP_VECTOR 14
     move.l      #46, -(a7)
     bra         _dispatchTrap
 

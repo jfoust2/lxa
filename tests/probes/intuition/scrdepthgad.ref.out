@@ -1,0 +1,26 @@
+-- Workbench
+  rp other rasinfo other rp=rasinfo 1 planes equal 1 layerinfo rp other
+-- hires 4 planes topaz
+  rp other rasinfo other rp=rasinfo 1 planes equal 1 layerinfo rp other
+  0x0000110f 640x188 min 640,188 max 640,188: flags 0x00001108 borders 4,11,4,2 gadgets 0x8085
+  0x0000110f 640x188 min 50,50 max 640,188: flags 0x00001108 borders 4,11,4,2 gadgets 0x8085
+  0x0000110f 640x188 min 0,0 max 0,0: flags 0x00001108 borders 4,11,4,2 gadgets 0x8085
+  0x0000100f 620x188 min 640,188 max 640,188: flags 0x0000100f borders 4,11,18,2 gadgets 0x8045 0x8065 0x8015 0x8085 0x8025
+  0x0000100f 640x100 min 640,188 max 640,188: flags 0x0000100f borders 4,11,18,2 gadgets 0x8045 0x8065 0x8015 0x8085 0x8025
+  0x0000100e 640x188 min 640,188 max 640,188: flags 0x0000100e borders 4,11,4,2 gadgets 0x8045 0x8085 0x8025
+-- hires 2 planes
+  rp other rasinfo other rp=rasinfo 1 planes equal 1 layerinfo rp other
+  0x0000110f 640x188 min 640,188 max 640,188: flags 0x00001108 borders 4,11,4,2 gadgets 0x8085
+  0x0000110f 640x188 min 50,50 max 640,188: flags 0x00001108 borders 4,11,4,2 gadgets 0x8085
+  0x0000110f 640x188 min 0,0 max 0,0: flags 0x00001108 borders 4,11,4,2 gadgets 0x8085
+  0x0000100f 620x188 min 640,188 max 640,188: flags 0x0000100f borders 4,11,18,2 gadgets 0x8045 0x8065 0x8015 0x8085 0x8025
+  0x0000100f 640x100 min 640,188 max 640,188: flags 0x0000100f borders 4,11,18,2 gadgets 0x8045 0x8065 0x8015 0x8085 0x8025
+  0x0000100e 640x188 min 640,188 max 640,188: flags 0x0000100e borders 4,11,4,2 gadgets 0x8045 0x8085 0x8025
+-- lores 5 planes topaz
+  rp other rasinfo other rp=rasinfo 1 planes equal 1 layerinfo rp other
+  0x0000110f 320x188 min 320,188 max 320,188: flags 0x00001108 borders 4,11,4,2 gadgets 0x8085
+  0x0000110f 320x188 min 50,50 max 320,188: flags 0x00001108 borders 4,11,4,2 gadgets 0x8085
+  0x0000110f 320x188 min 0,0 max 0,0: flags 0x00001108 borders 4,11,4,2 gadgets 0x8085
+  0x0000100f 300x188 min 320,188 max 320,188: flags 0x0000100f borders 4,11,13,2 gadgets 0x8045 0x8065 0x8015 0x8085 0x8025
+  0x0000100f 320x100 min 320,188 max 320,188: flags 0x0000100f borders 4,11,13,2 gadgets 0x8045 0x8065 0x8015 0x8085 0x8025
+  0x0000100e 320x188 min 320,188 max 320,188: flags 0x0000100e borders 4,11,4,2 gadgets 0x8045 0x8085 0x8025

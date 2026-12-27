@@ -23,13 +23,13 @@ implementing the function, never by deleting the macro.
 | gadtools | 0 | 1 | 6 |
 | graphics | 0 | 6 | 7 |
 | icon | 0 | 2 | 0 |
-| intuition | 3 | 12 | 10 |
+| intuition | 3 | 11 | 10 |
 | p96 | 0 | 0 | 1 |
 | rexxsyslib | 0 | 0 | 1 |
 | translator | 1 | 0 | 0 |
 | utility | 0 | 0 | 7 |
 | workbench | 0 | 0 | 3 |
-| **total** | **45** | **25** | **48** |
+| **total** | **45** | **24** | **48** |
 
 ## 68040
 
@@ -146,7 +146,6 @@ implementing the function, never by deleting the macro.
 
 ## intuition
 
-- `AllocScreenBuffer` — partial: sb_DBufInfo is NULL, no double-buffer sync messages (Phase 256) (`src/rom/lxa_intuition.c`)
 - `DisplayAlert` — partial: the frame lies inside 640 pixels; 3.1 draws it into the overscan area (Phase 256) (`src/rom/lxa_intuition.c`)
 - `LockPubScreenList` — partial: list is returned without locking (Phase 256) (`src/rom/lxa_intuition.c`)
 - `MoveScreen` — partial: screens taller than the display (autoscroll) not checked against 3.1 (Phase 256) (`src/rom/lxa_intuition.c`)

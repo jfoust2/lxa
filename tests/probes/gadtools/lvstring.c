@@ -34,6 +34,33 @@ static void one(const char *name, WORD lh, WORD sx, WORD sy, WORD sw, WORD sh, U
     ng_reset();
 }
 
+/* the string gadget's own text once a listview shows its selection there
+ * (Fish 563 Kpri: "Welcome to the machine ..." never appears on 3.1) */
+static void text(const char *name, Tag tag, ULONG data, BOOL empty)
+{
+    static struct List none;
+    struct Gadget *glist = NULL, *ctx, *sg, *lv;
+
+    none.lh_Head = (struct Node *)&none.lh_Tail;
+    none.lh_Tail = NULL;
+    none.lh_TailPred = (struct Node *)&none.lh_Head;
+    P_SECTION(name);
+    ctx = CreateContext(&glist);
+    g_ng.ng_LeftEdge = 100; g_ng.ng_TopEdge = 100; g_ng.ng_Width = 200; g_ng.ng_Height = 14;
+    g_ng.ng_GadgetText = NULL; g_ng.ng_GadgetID = 8;
+    sg = CreateGadget(STRING_KIND, ctx, &g_ng, GTST_MaxChars, 40, GTST_String, (ULONG)"own", TAG_END);
+    g_ng.ng_TopEdge = 40; g_ng.ng_Height = 50; g_ng.ng_GadgetID = 7;
+    lv = sg ? CreateGadget(LISTVIEW_KIND, sg, &g_ng, GTLV_Labels, (ULONG)(empty ? &none : &lv_list),
+                           GTLV_ShowSelected, (ULONG)sg, tag, data, TAG_END) : NULL;
+    if (lv) {
+        struct StringInfo *si = (struct StringInfo *)sg->SpecialInfo;
+        probe_ch('"'); probe_s((char *)si->Buffer); probe_s("\" num "); probe_dec(si->NumChars);
+        probe_s(" pos "); probe_dec(si->BufferPos); probe_ch('\n');
+    }
+    FreeGadgets(glist);
+    ng_reset();
+}
+
 int main(void)
 {
     static struct TextAttr ta = { (STRPTR)"topaz.font", 8, 0, 0 };
@@ -86,6 +113,11 @@ int main(void)
     one("height 40, string 200x14 at (20,150)", 40, 20, 150, 200, 14, 0);
     one("height 40, string 200x14 at (101,81)", 40, 101, 81, 200, 14, 0);
 
+    text("own text, nothing selected", TAG_IGNORE, 0, FALSE);
+    text("own text, Selected ~0", GTLV_Selected, ~0, FALSE);
+    text("own text, Selected 1", GTLV_Selected, 1, FALSE);
+    text("own text, Selected 9", GTLV_Selected, 9, FALSE);
+    text("own text, empty list", TAG_IGNORE, 0, TRUE);
     FreeVisualInfo(g_vi);
     UnlockPubScreen(NULL, scr);
     probe_flush();

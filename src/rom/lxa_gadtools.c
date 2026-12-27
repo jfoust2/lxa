@@ -363,7 +363,9 @@ BOOL _gadtools_IsGadTools(register struct Gadget *gad __asm("a0"))
 
     if (!g)     /* the palette (a BOOPSI gadget) */
         return gt_get_data(gad) != NULL;
-    return (g->role != GT_ROLE_CONTEXT && g->data) ? TRUE : FALSE;
+    /* a GENERIC_KIND gadget is the program's: Intuition highlights and
+     * selects it like any other (Fish 922 ToggleDemo's buttons) */
+    return (g->role != GT_ROLE_CONTEXT && g->data && g->data->kind != GT_KIND_GENERIC) ? TRUE : FALSE;
 }
 
 /* RefreshGList() brackets a whole list with this, so that a GadTools group
@@ -462,16 +464,17 @@ static void gt_lv_show_selected(struct GTGadgetData *data, struct Window *win)
 
     if (!si || !si->Buffer || si->MaxChars < 1)
         return;
-    if (data->value >= 0 && list && list != (struct List *)~0)
+    if (list == (struct List *)~0)
+        return;
+    /* no selection: empty, whatever text the string gadget had; one behind
+     * the end: the last item (AmigaOS 3.1, probe gadtools/lvstring) */
+    name = (STRPTR)"";
+    if (data->value >= 0 && list)
     {
         struct Node *n;
         LONG k = 0;
-        for (n = list->lh_Head; n->ln_Succ; n = n->ln_Succ, k++)
-            if (k == data->value)
-            {
-                name = (STRPTR)n->ln_Name;
-                break;
-            }
+        for (n = list->lh_Head; n->ln_Succ && k <= data->value; n = n->ln_Succ, k++)
+            name = (STRPTR)n->ln_Name;
     }
     if (!name)
         return;
@@ -2489,84 +2492,34 @@ static void gt_draw_text(struct RastPort *rp, WORD x, WORD y, CONST_STRPTR s, WO
     }
 }
 
-/* arrow glyphs of the GadTools scroller/listview arrow buttons, observed on
- * AmigaOS 3.1 for the default sizes: rows of (first, last) pixel pairs
- * relative to the button, terminated by -1 */
-static const BYTE g_gt_arrow_left_16x11[] = {
-    2, 10, 11, -2, 3, 8, 10, -2, 4, 6, 8, -2, 5, 4, 6, -2, 6, 5, 7, -2,
-    7, 7, 9, -2, 8, 9, 11, -2, -1 };
-
-/* draw a glyph table; dir 0 = as stored, 1 = mirrored horizontally,
- * 2 = mirrored vertically (row r -> h-1-r) */
-static void gt_draw_glyph(struct RastPort *rp, const BYTE *g, WORD x, WORD y, WORD w, WORD h,
-                          UWORD dir)
+/* the arrow of a scroller or listview button: lines drawn twice, one column
+ * apart (AmigaOS 3.1, probe gadtools/tallstrings: 200 button sizes) */
+static void gt_draw_arrow(struct RastPort *rp, WORD x, WORD y, WORD w, WORD h, UWORD which)
 {
-    while (*g >= 0)
+    WORD i, d;
+
+    for (i = 0; i < 2; i++)
     {
-        WORD row = *g++;
-        if (dir == 2)
-            row = h - 1 - row;
-        while (*g != -2)
+        if (which == LEFTIMAGE || which == RIGHTIMAGE)
         {
-            WORD a = *g++, b = *g++;
-            if (dir == 1)
-            {
-                WORD t = w - 1 - b;
-                b = w - 1 - a;
-                a = t;
-            }
-            RectFill(rp, x + a, y + row, x + b, y + row);
+            BOOL left = which == LEFTIMAGE;
+            WORD near = left ? w - 6 : 5, far = left ? 4 : w - 5;
+
+            d = left ? i : -i;
+            Move(rp, x + near + d, y + 2);
+            Draw(rp, x + far + d, y + ((h - 1) >> 1));
+            Move(rp, x + far + d, y + (h >> 1));
+            Draw(rp, x + near + d, y + h - 3);
         }
-        g++;
-    }
-}
-
-/* generic scaled chevron for sizes without an observed table */
-static void gt_draw_chevron(struct RastPort *rp, WORD x, WORD y, WORD w, WORD h, UWORD which)
-{
-    WORD cx = x + w / 2, cy = y + h / 2, i, n;
-
-    if (which == LEFTIMAGE || which == RIGHTIMAGE)
-    {
-        n = (h - 4) / 2;
-        for (i = -n; i <= n; i++)
+        else
         {
-            WORD dx = (i < 0 ? -i : i) * 2;
-            WORD px = (which == LEFTIMAGE) ? cx - 3 + dx : cx + 3 - dx - 2;
-            RectFill(rp, px, cy + i, px + 2, cy + i);
-        }
-    }
-    else
-    {
-        n = (w - 6) / 4;
-        for (i = 0; i <= n && i < h - 4; i++)
-        {
-            WORD py = (which == UPIMAGE) ? y + 2 + i : y + h - 3 - i;
-            RectFill(rp, cx - 1 - i, py, cx - i, py);
-            RectFill(rp, cx + i, py, cx + 1 + i, py);
-        }
-    }
-}
+            WORD tip = which == UPIMAGE ? 2 : h - 3, end = h - 1 - tip;
 
-/* up/down chevron as AmigaOS 3.1 draws it for any button size: two lines
- * from the apex (w/2-1 | w/2, row 2) to (4 | w-5, row h-3), two pixels wide,
- * x rounded half down (left line) / half up (right line) */
-static void gt_draw_vchevron(struct RastPort *rp, WORD x, WORD y, WORD w, WORD h, BOOL down)
-{
-    WORD x0 = w / 2 - 1, x1 = 4, dy = h - 5, dx, i;
-
-    if (dy < 1 || x0 <= x1)
-        return;
-    dx = x0 - x1;
-    for (i = 0; i <= dy; i++)
-    {
-        WORD off = (WORD)((2 * i * dx + dy - 1) / (2 * dy));
-        WORD row = down ? (h - 3 - i) : (2 + i);
-        WORD lx = x0 - off;
-        /* the right line rounds half up */
-        WORD rx = w / 2 + (WORD)((2 * i * dx + dy) / (2 * dy));
-        RectFill(rp, x + lx, y + row, x + lx + 1, y + row);
-        RectFill(rp, x + rx - 1, y + row, x + rx, y + row);
+            Move(rp, x + 4 + i, y + end);
+            Draw(rp, x + (w >> 1) - 1 + i, y + tip);
+            Move(rp, x + ((w + 1) >> 1) - i, y + tip);
+            Draw(rp, x + w - 5 - i, y + end);
+        }
     }
 }
 
@@ -2576,12 +2529,7 @@ static void gt_draw_arrow_button(struct RastPort *rp, WORD x, WORD y, WORD w, WO
     lxa_draw_frame(rp, FRAME_BUTTON, FALSE, x, y, w, h,
                    selected ? IDS_SELECTED : IDS_NORMAL, FALSE, pens);
     SetAPen(rp, pens[TEXTPEN]);
-    if ((which == LEFTIMAGE || which == RIGHTIMAGE) && w == 16 && h == 11)
-        gt_draw_glyph(rp, g_gt_arrow_left_16x11, x, y, w, h, which == RIGHTIMAGE ? 1 : 0);
-    else if (which == UPIMAGE || which == DOWNIMAGE)
-        gt_draw_vchevron(rp, x, y, w, h, which == DOWNIMAGE);
-    else
-        gt_draw_chevron(rp, x, y, w, h, which);
+    gt_draw_arrow(rp, x, y, w, h, which);
 }
 
 /* knob of a GadTools slider/scroller: solid, no border, the size rounded up */
@@ -2853,6 +2801,8 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
         {
             struct StringInfo *si = (struct StringInfo *)mg->SpecialInfo;
             WORD gw = mg->Width, gh2 = mg->Height;
+            /* the text stands in the middle (probe gadtools/tallstrings) */
+            WORD ty = mgt + ((WORD)(gh2 - (WORD)rp->TxHeight) >> 1);
 
             lxa_draw_frame(rp, FRAME_RIDGE, FALSE, L, T, W, H, IDS_NORMAL, TRUE, pens);
             SetAPen(rp, pens[BACKGROUNDPEN]);
@@ -2880,7 +2830,7 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
                 SetAPen(rp, pens[TEXTPEN]);
                 SetBPen(rp, pens[BACKGROUNDPEN]);
                 SetDrMd(rp, JAM2);
-                Move(rp, tx, mgt + rp->TxBaseline);
+                Move(rp, tx, ty + rp->TxBaseline);
                 if (fit > 0)
                     Text(rp, si->Buffer + disp, fit);
                 if (mg->Flags & GFLG_SELECTED)
@@ -2890,7 +2840,7 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
                     WORD cw = (si->BufferPos < len) ? TextLength(rp, si->Buffer + si->BufferPos, 1)
                                                     : TextLength(rp, (STRPTR)" ", 1);
                     SetDrMd(rp, COMPLEMENT);
-                    RectFill(rp, cx, mgt, cx + cw - 1, mgt + gh2 - 1);
+                    RectFill(rp, cx, ty, cx + cw - 1, ty + rp->TxHeight - 1);
                     SetDrMd(rp, JAM1);
                 }
             }

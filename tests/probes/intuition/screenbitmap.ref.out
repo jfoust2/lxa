@@ -1,0 +1,23 @@
+-- plain screen
+  open: embedded=embedded/p-orig rp=orig/p-orig rasinfo=orig/p-orig bar=orig/p-orig window=orig/p-orig wlayer=orig/p-orig
+  RasInfo->BitMap = two: embedded=embedded/p-orig rp=orig/p-orig rasinfo=two/p-two bar=orig/p-orig window=orig/p-orig wlayer=orig/p-orig
+  MakeScreen: embedded=embedded/p-orig rp=orig/p-orig rasinfo=two/p-two bar=orig/p-orig window=orig/p-orig wlayer=orig/p-orig
+  RethinkDisplay: embedded=embedded/p-orig rp=orig/p-orig rasinfo=two/p-two bar=orig/p-orig window=orig/p-orig wlayer=orig/p-orig
+  screen rp draws into orig
+  RemakeDisplay: embedded=embedded/p-orig rp=orig/p-orig rasinfo=two/p-two bar=orig/p-orig window=orig/p-orig wlayer=orig/p-orig
+  back: embedded=embedded/p-orig rp=orig/p-orig rasinfo=orig/p-orig bar=orig/p-orig window=orig/p-orig wlayer=orig/p-orig
+  rp = two: embedded=embedded/p-orig rp=two/p-two rasinfo=orig/p-orig bar=orig/p-orig window=orig/p-orig wlayer=orig/p-orig
+   a=orig/p-orig b=buffer/p-buffer
+  change 1
+  ChangeScreenBuffer b: embedded=embedded/p-buffer rp=buffer/p-buffer rasinfo=buffer/p-buffer bar=buffer/p-buffer window=orig/p-orig wlayer=orig/p-orig
+  ChangeScreenBuffer a: embedded=embedded/p-orig rp=orig/p-orig rasinfo=orig/p-orig bar=orig/p-orig window=orig/p-orig wlayer=orig/p-orig
+-- CUSTOMBITMAP
+  open: embedded=embedded/p-orig rp=embedded/p-orig rasinfo=embedded/p-orig bar=embedded/p-orig window=embedded/p-orig wlayer=embedded/p-orig
+  RasInfo->BitMap = two: embedded=embedded/p-orig rp=embedded/p-orig rasinfo=two/p-two bar=embedded/p-orig window=embedded/p-orig wlayer=embedded/p-orig
+  MakeScreen: embedded=embedded/p-orig rp=embedded/p-orig rasinfo=two/p-two bar=embedded/p-orig window=embedded/p-orig wlayer=embedded/p-orig
+  RethinkDisplay: embedded=embedded/p-orig rp=embedded/p-orig rasinfo=two/p-two bar=embedded/p-orig window=embedded/p-orig wlayer=embedded/p-orig
+  screen rp draws into orig
+  RemakeDisplay: embedded=embedded/p-orig rp=embedded/p-orig rasinfo=two/p-two bar=embedded/p-orig window=embedded/p-orig wlayer=embedded/p-orig
+  back: embedded=embedded/p-orig rp=embedded/p-orig rasinfo=embedded/p-orig bar=embedded/p-orig window=embedded/p-orig wlayer=embedded/p-orig
+  rp = two: embedded=embedded/p-orig rp=two/p-two rasinfo=embedded/p-orig bar=embedded/p-orig window=embedded/p-orig wlayer=embedded/p-orig
+  no buffers

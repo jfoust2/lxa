@@ -17,9 +17,17 @@ struct LXAScreenPriv
     ULONG    planes_size;
     ULONG    display;           /* host display handle, 0: none */
     WORD     min_left, max_left, min_top;   /* MoveScreen()'s limits */
+    /* AmigaOS 3.1 (probe intuition/screenbitmap): RastPort and RasInfo of a
+     * screen use a BitMap of its own; the one inside the Screen is a copy
+     * of its header.  Only a CUSTOMBITMAP screen uses the one inside. */
+    struct BitMap  own;
+    struct BitMap *cur;         /* the one Intuition draws into */
+    struct BitMap  shown;       /* the planes on the display since the last
+                                 * MakeVPort() (the copper list's pointers) */
 };
 #define LXA_SCREEN_ALLOC_SIZE (sizeof(struct Screen) + sizeof(struct LXAScreenPriv))
 #define LXA_SCREEN_PRIV(s)    ((struct LXAScreenPriv *)((struct Screen *)(s) + 1))
+#define LXA_SCREEN_BITMAP(s)  (LXA_SCREEN_PRIV(s)->cur)
 #define LXA_SCREEN_DISPLAY(s) (LXA_SCREEN_PRIV(s)->display)
 
 struct ZoomData;

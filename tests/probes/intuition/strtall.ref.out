@@ -1,0 +1,72 @@
+-- plain
+  height 06: rows 10..16 columns 21..34
+  height 06 active: rows 10..17 columns 20..34
+  height 08: rows 10..16 columns 21..34
+  height 08 active: rows 10..17 columns 20..34
+  removed while active: selected 0 cursor 0 again activated 1 selected 1
+  height 09: rows 10..16 columns 21..34
+  height 09 active: rows 10..17 columns 20..34
+  height 10: rows 10..16 columns 21..34
+  height 10 active: rows 10..17 columns 20..34
+  height 13: rows 10..16 columns 21..34
+  height 13 active: rows 10..17 columns 20..34
+  height 14: rows 10..16 columns 21..34
+  height 14 active: rows 10..17 columns 20..34
+  height 17: rows 10..16 columns 21..34
+  height 17 active: rows 10..17 columns 20..34
+  height 24: rows 10..16 columns 21..34
+  height 24 active: rows 10..17 columns 20..34
+-- StringExtend, no font
+  height 06: rows 9..15 columns 21..34
+  height 06 active: rows 9..16 columns 20..34
+  height 08: rows 10..16 columns 21..34
+  height 08 active: rows 10..17 columns 20..34
+  removed while active: selected 0 cursor 0 again activated 1 selected 1
+  height 09: rows 10..16 columns 21..34
+  height 09 active: rows 10..17 columns 20..34
+  height 10: rows 11..17 columns 21..34
+  height 10 active: rows 11..18 columns 20..34
+  height 13: rows 12..18 columns 21..34
+  height 13 active: rows 12..19 columns 20..34
+  height 14: rows 13..19 columns 21..34
+  height 14 active: rows 13..20 columns 20..34
+  height 17: rows 14..20 columns 21..34
+  height 17 active: rows 14..21 columns 20..34
+  height 24: rows 18..24 columns 21..34
+  height 24 active: rows 18..25 columns 20..34
+-- StringExtend with a font
+  height 06: rows 9..15 columns 21..34
+  height 06 active: rows 9..16 columns 20..34
+  height 08: rows 10..16 columns 21..34
+  height 08 active: rows 10..17 columns 20..34
+  removed while active: selected 0 cursor 0 again activated 1 selected 1
+  height 09: rows 10..16 columns 21..34
+  height 09 active: rows 10..17 columns 20..34
+  height 10: rows 11..17 columns 21..34
+  height 10 active: rows 11..18 columns 20..34
+  height 13: rows 12..18 columns 21..34
+  height 13 active: rows 12..19 columns 20..34
+  height 14: rows 13..19 columns 21..34
+  height 14 active: rows 13..20 columns 20..34
+  height 17: rows 14..20 columns 21..34
+  height 17 active: rows 14..21 columns 20..34
+  height 24: rows 18..24 columns 21..34
+  height 24 active: rows 18..25 columns 20..34
+-- strgclass
+  height 06: rows 9..15 columns 21..34
+  height 06 active: rows 9..16 columns 20..34
+  height 08: rows 10..16 columns 21..34
+  height 08 active: rows 10..17 columns 20..34
+  removed while active: selected 0 cursor 0 again activated 1 selected 1
+  height 09: rows 10..16 columns 21..34
+  height 09 active: rows 10..17 columns 20..34
+  height 10: rows 11..17 columns 21..34
+  height 10 active: rows 11..18 columns 20..34
+  height 13: rows 12..18 columns 21..34
+  height 13 active: rows 12..19 columns 20..34
+  height 14: rows 13..19 columns 21..34
+  height 14 active: rows 13..20 columns 20..34
+  height 17: rows 14..20 columns 21..34
+  height 17 active: rows 14..21 columns 20..34
+  height 24: rows 18..24 columns 21..34
+  height 24 active: rows 18..25 columns 20..34

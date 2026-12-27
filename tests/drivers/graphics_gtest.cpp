@@ -231,6 +231,23 @@ TEST_F(GraphicsTest, UserCopperListFreed) {
     }, 200);
 }
 
+/* Swapped screen bitmaps (tests/graphics/dblbuf), read from AmigaOS 3.1's display */
+TEST_F(GraphicsTest, DoubleBufferShown) {
+    CheckDisplayRows("SYS:Tests/Graphics/DblBuf", "a", { { 20, "0:444" }, { 40, "0:444 120:f80 160:444" }, { 80, "0:444" } }, 200);
+}
+TEST_F(GraphicsTest, DoubleBufferShownAndBack) {
+    CheckDisplayRows("SYS:Tests/Graphics/DblBuf", "b", { { 20, "0:444" }, { 40, "0:444 40:fff 80:444 200:08f 240:444" }, { 80, "0:444" } }, 200);
+}
+TEST_F(GraphicsTest, DoubleBufferNeedsMakeScreen) {
+    CheckDisplayRows("SYS:Tests/Graphics/DblBuf", "n", { { 20, "0:444" }, { 40, "0:444 40:fff 80:444" }, { 80, "0:444" } }, 200);
+}
+TEST_F(GraphicsTest, DoubleBufferScreenBuffer) {
+    CheckDisplayRows("SYS:Tests/Graphics/DblBuf", "s", { { 20, "0:444" }, { 40, "0:444 40:fff 80:444 200:08f 240:444" }, { 80, "0:444" } }, 200);
+}
+TEST_F(GraphicsTest, DoubleBufferRemakeDisplayColorMap) {
+    CheckDisplayRows("SYS:Tests/Graphics/DblBuf", "r", { { 20, "0:123" }, { 40, "0:123 40:ff0 80:123" }, { 80, "0:123" } }, 200);
+}
+
 /* Hardware sprites (tests/graphics/sprites): rows of AmigaOS 3.1's display,
  * below the mouse pointer. */
 TEST_F(GraphicsTest, SpritesLores) {

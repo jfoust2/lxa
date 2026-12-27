@@ -245,6 +245,15 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.15** (2026-12-26) - Fred Fish rounds 38 to 40 (36 disks, 472 programs; 477 disks and 4,367 programs in all; 180 of them compared with AmigaOS 3.1 side by side). Each fix has a test whose expected output comes from AmigaOS 3.1.
+- Double buffering: a screen's RastPort and ViewPort have a bitmap of their own, apart from the header inside `struct Screen`; a program that puts another bitmap into `RasInfo->BitMap` and calls `MakeScreen()` sees it on the display while drawing goes on in the first one, and can swap back (lxa redirected both and never came back). `AllocScreenBuffer()` allocates and copies bitmaps, `ChangeScreenBuffer()` and `ChangeVPBitMap()` send their messages at the next frame (`graphics_gtest` `DoubleBuffer*`, probes `intuition/screenbitmap`, `intuition/screenbuffer`).
+- Intuition: `RemakeDisplay()` rebuilds every screen, so a replaced ColorMap shows (Fish 90 Sizzlers).
+- Intuition: backdrop windows have no size, drag and depth gadgets (Fish 257 ColorTEST; probe `intuition/scrdepthgad`); window frames no longer depend on the Mask and pattern a program left in its RastPort (Fish 776 JEd).
+- Intuition and GadTools: the text of a string gadget with a StringExtend stands in the middle of its height; a string gadget removed from its window while active goes inactive (Fish 922 AllKindsDemo; probes `intuition/strtall`, `gadtools/tallstrings`).
+- GadTools: the arrows of scrollers and lists are drawn as 3.1 draws them at any size; `GENERIC_KIND` gadgets are highlighted like any other (Fish 922 ToggleDemo); a list without a selection empties its string gadget (Fish 563 Kpri; probe `gadtools/lvstring`).
+- exec: TRAP handlers that a program writes into the vector table at $80 run, as Blitz Basic 2 programs need (Fish 937 Knit; probe `exec/trapvector`).
+- graphics: `Text()` takes any address, also 0 (Fish 498 YatZ's high score).
+
 **Version 0.17.14** (2026-12-25) - Hardware sprites. Expected pixels and probe output come from AmigaOS 3.1.
 - graphics and display: simple sprites (`GetSprite()`, `ChangeSprite()`, `MoveSprite()`, `FreeSprite()`) and extended ones (`GetExtSpriteA()`, `ChangeExtSpriteA()`, 16, 32 and 64 pixels wide) are shown on the screen, in every screen mode, with attached pairs and several images in one sprite's data, also when a program writes the data itself (Fish 268 SpriteAdjust, now pixel-identical; `graphics_gtest` `Sprites*`). In rootless mode they are not drawn into the windows of the Workbench.
 - graphics: `MoveSprite()` keeps half and quarter pixels on hires and superhires screens and `SPRITE_ATTACHED`, and places extended sprites one pixel further left than simple ones; `AllocSpriteDataA()` accepts a bitmap larger than the sprite and lays wide sprites out as the hardware reads them; `GfxBase->SimpleSprites` lists the sprites shown (probes `graphics/spritepos`, `graphics/spriteslots`).

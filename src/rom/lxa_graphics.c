@@ -95,8 +95,8 @@ static VOID _graphics_EraseRect(register struct GfxBase *GfxBase __asm("a6"),
                                 register LONG yMin __asm("d1"),
                                 register LONG xMax __asm("d2"),
                                 register LONG yMax __asm("d3"));
-static VOID graphics_screen_adopt_bitmap(struct Screen *screen,
-                                         struct BitMap *bm);
+VOID graphics_screen_show_bitmap(struct Screen *screen);
+static VOID graphics_dbuf_vblank(struct DBufInfo *drop);
 static VOID _graphics_AddVSprite(register struct GfxBase *GfxBase __asm("a6"),
                                  register struct VSprite *vSprite __asm("a0"),
                                  register struct RastPort *rp __asm("a1"));
@@ -1916,65 +1916,21 @@ static ULONG graphics_viewport_display_handle(struct ViewPort *vp)
     return screen ? LXA_SCREEN_DISPLAY(screen) : 0;
 }
 
-VOID graphics_screen_sync_viewport_bitmap(struct Screen *screen)
+/* the ViewPort's bitmap goes to the display, as when its copper list is
+ * built: MakeVPort(), MakeScreen(), ScrollVPort() and ChangeVPBitMap().
+ * Changing RasInfo->BitMap alone shows nothing (AmigaOS 3.1). */
+VOID graphics_screen_show_bitmap(struct Screen *screen)
 {
-    struct BitMap *bitmap;
+    struct LXAScreenPriv *priv;
 
-    if (!screen || !screen->ViewPort.RasInfo)
+    if (!screen || !screen->ViewPort.RasInfo || !screen->ViewPort.RasInfo->BitMap)
         return;
 
-    bitmap = screen->ViewPort.RasInfo->BitMap;
-    if (!bitmap)
-        return;
-
-    if (bitmap != &screen->BitMap)
-    {
-        DPRINTF(LOG_DEBUG,
-                "_graphics: sync viewport bitmap screen=0x%08lx old=0x%08lx new=0x%08lx rows=%u bpr=%u depth=%u\n",
-                (ULONG)screen,
-                (ULONG)&screen->BitMap,
-                (ULONG)bitmap,
-                (unsigned)bitmap->Rows,
-                (unsigned)bitmap->BytesPerRow,
-                (unsigned)bitmap->Depth);
-        graphics_screen_adopt_bitmap(screen, bitmap);
-    }
-}
-
-static VOID graphics_screen_adopt_bitmap(struct Screen *screen,
-                                         struct BitMap *bm)
-{
-    ULONG handle;
-    ULONG bpr_depth;
-
-    if (!screen || !bm)
-        return;
-
-    screen->BitMap = *bm;
-    screen->RastPort.BitMap = &screen->BitMap;
-
-    if (screen->ViewPort.RasInfo)
-        screen->ViewPort.RasInfo->BitMap = &screen->BitMap;
-
-    handle = LXA_SCREEN_DISPLAY(screen);
-    if (handle)
-    {
-        bpr_depth = ((ULONG)screen->BitMap.BytesPerRow << 16) |
-                    (ULONG)screen->BitMap.Depth;
-        DPRINTF(LOG_DEBUG,
-                "_graphics: adopt bitmap screen=0x%08lx bitmap=0x%08lx planes0=0x%08lx rows=%u bpr=%u depth=%u handle=0x%08lx\n",
-                (ULONG)screen,
-                (ULONG)bm,
-                (ULONG)screen->BitMap.Planes[0],
-                (unsigned)screen->BitMap.Rows,
-                (unsigned)screen->BitMap.BytesPerRow,
-                (unsigned)screen->BitMap.Depth,
-                handle);
-        emucall3(EMU_CALL_INT_SET_SCREEN_BITMAP,
-                 handle,
-                 (ULONG)&screen->BitMap.Planes[0],
-                 bpr_depth);
-    }
+    priv = LXA_SCREEN_PRIV(screen);
+    priv->shown = *screen->ViewPort.RasInfo->BitMap;
+    if (priv->display)
+        emucall3(EMU_CALL_INT_SET_SCREEN_BITMAP, priv->display, (ULONG)&priv->shown.Planes[0],
+                 ((ULONG)priv->shown.BytesPerRow << 16) | (ULONG)priv->shown.Depth);
 }
 
 static VOID graphics_viewport_attach_colormap(struct ViewPort *vp)
@@ -2010,18 +1966,10 @@ static VOID graphics_viewport_set_bitmap(struct ViewPort *vp, struct BitMap *bm)
     if (!vp || !vp->RasInfo || !bm)
         return;
 
+    vp->RasInfo->BitMap = bm;
     screen = graphics_viewport_screen(vp);
     if (screen)
-    {
-        /* Keep the embedded Screen bitmap and host-visible bitmap metadata in
-         * sync with viewport swaps so custom-screen applications like SysInfo
-         * do not present an all-black rootless window. */
-        graphics_screen_adopt_bitmap(screen, bm);
-        vp->RasInfo->BitMap = &screen->BitMap;
-        return;
-    }
-
-    vp->RasInfo->BitMap = bm;
+        graphics_screen_show_bitmap(screen);
 }
 
 VOID graphics_viewport_push_colormap(struct GfxBase *GfxBase, struct ViewPort *vp);
@@ -3105,7 +3053,9 @@ static LONG _graphics_Text ( register struct GfxBase * GfxBase __asm("a6"),
              rp ? (int)rp->FgPen : 0, rp ? (int)rp->BgPen : 0,
              rp ? (int)rp->DrawMode : 0);
 
-    if (!rp || !string || count == 0)
+    /* 3.1 takes any address: a program that never set its string pointer
+     * finds there what it wrote there (Fish 498 YatZ's high score) */
+    if (!rp || count == 0)
     {
         return 0;
     }
@@ -3113,7 +3063,8 @@ static LONG _graphics_Text ( register struct GfxBase * GfxBase __asm("a6"),
     /* Phase 130: notify host-side text interception hook (if registered).
      * Pass the raw string pointer, count, and RastPort pen position.
      * D1=string ptr, D2=count, D3=cp_x (raw), D4=cp_y (raw). */
-    emucall4(EMU_CALL_GFX_TEXT_HOOK,
+    if (string)
+        emucall4(EMU_CALL_GFX_TEXT_HOOK,
              (ULONG)string, (ULONG)count,
              (ULONG)(LONG)(WORD)rp->cp_x,
              (ULONG)(LONG)(WORD)rp->cp_y);
@@ -4665,6 +4616,7 @@ static ULONG _graphics_MakeVPort ( register struct GfxBase * GfxBase __asm("a6")
     vp->DspIns = dsp_list;
 
     graphics_viewport_push_colormap(GfxBase, vp);
+    graphics_screen_show_bitmap(graphics_viewport_screen(vp));
 
     return MVP_OK;
 }
@@ -5598,6 +5550,7 @@ VOID _graphics_VBlankHook(void)
     if (!GfxBase || !GfxBase->TOF_WaitQ.lh_Head)
         return;
 
+    graphics_dbuf_vblank(NULL);
     for (node = GfxBase->TOF_WaitQ.lh_Head; node->ln_Succ; node = node->ln_Succ)
         Signal((struct Task *)node->ln_Name, SIGF_SINGLE);
 }
@@ -5625,20 +5578,18 @@ VOID _graphics_RefreshAllScreens(void)
     
     for (screen = IntuitionBase->FirstScreen; screen; screen = screen->NextScreen)
     {
-        graphics_screen_sync_viewport_bitmap(screen);
-
         /* Refresh the screen's display from its planar bitmap */
         ULONG display_handle = LXA_SCREEN_DISPLAY(screen);
         if (display_handle)
         {
-            /* The screen's BitMap.Planes[] array contains the plane addresses.
+            /* The shown bitmap's Planes[] array contains the plane addresses.
              * Pack bpr and depth into single parameter: (bpr << 16) | depth */
-            ULONG bpr = screen->BitMap.BytesPerRow;
-            ULONG depth = screen->BitMap.Depth;
+            ULONG bpr = LXA_SCREEN_PRIV(screen)->shown.BytesPerRow;
+            ULONG depth = LXA_SCREEN_PRIV(screen)->shown.Depth;
             ULONG bpr_depth = (bpr << 16) | (depth & 0xFFFF);
             
             emucall3(EMU_CALL_INT_REFRESH_SCREEN, display_handle, 
-                     (ULONG)&screen->BitMap.Planes[0], bpr_depth);
+                     (ULONG)&LXA_SCREEN_PRIV(screen)->shown.Planes[0], bpr_depth);
         }
     }
 }
@@ -8540,6 +8491,7 @@ static VOID _graphics_ScrollVPort ( register struct GfxBase * GfxBase __asm("a6"
         return;
 
     graphics_viewport_set_origin(vp);
+    graphics_screen_show_bitmap(graphics_viewport_screen(vp));
 }
 
 static struct CopList * _graphics_UCopperListInit ( register struct GfxBase * GfxBase __asm("a6"),
@@ -11638,6 +11590,54 @@ static ULONG _graphics_CoerceMode ( register struct GfxBase * GfxBase __asm("a6"
     return base_monitor | mode;
 }
 
+/* the messages of a bitmap change come back at the next vertical blank,
+ * when the new bitmap is shown: programs pace their animation with them */
+#define LXA_DBUF_PENDING 8
+static struct DBufInfo *g_dbuf_pending[LXA_DBUF_PENDING];
+
+static VOID graphics_dbuf_send(struct DBufInfo *db)
+{
+    if (db->dbi_SafeMessage.mn_ReplyPort)
+        ReplyMsg(&db->dbi_SafeMessage);
+    if (db->dbi_DispMessage.mn_ReplyPort)
+        ReplyMsg(&db->dbi_DispMessage);
+}
+
+/* drop: forget it, the program frees it */
+static VOID graphics_dbuf_vblank(struct DBufInfo *drop)
+{
+    UWORD i;
+
+    Disable();
+    for (i = 0; i < LXA_DBUF_PENDING; i++)
+    {
+        struct DBufInfo *db = g_dbuf_pending[i];
+
+        if (!db || (drop && drop != db))
+            continue;
+        g_dbuf_pending[i] = NULL;
+        if (!drop)
+            graphics_dbuf_send(db);
+    }
+    Enable();
+}
+
+VOID graphics_dbuf_reply(struct DBufInfo *db)
+{
+    UWORD i;
+
+    if (!db || (!db->dbi_SafeMessage.mn_ReplyPort && !db->dbi_DispMessage.mn_ReplyPort))
+        return;
+    Disable();
+    for (i = 0; i < LXA_DBUF_PENDING && g_dbuf_pending[i]; i++)
+        ;
+    if (i < LXA_DBUF_PENDING)
+        g_dbuf_pending[i] = db;
+    else
+        graphics_dbuf_send(db);
+    Enable();
+}
+
 static VOID _graphics_ChangeVPBitMap ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct ViewPort * vp __asm("a0"),
                                                         register struct BitMap * bm __asm("a1"),
@@ -11649,10 +11649,7 @@ static VOID _graphics_ChangeVPBitMap ( register struct GfxBase * GfxBase __asm("
     graphics_viewport_set_bitmap(vp, bm);
 
     if (db)
-    {
-        ReplyMsg(&db->dbi_SafeMessage);
-        ReplyMsg(&db->dbi_DispMessage);
-    }
+        graphics_dbuf_reply(db);
 }
 
 static VOID _graphics_ReleasePen ( register struct GfxBase * GfxBase __asm("a6"),
@@ -11823,7 +11820,10 @@ static VOID _graphics_FreeDBufInfo ( register struct GfxBase * GfxBase __asm("a6
 {
     (void)GfxBase;
     if (dbi)
+    {
+        graphics_dbuf_vblank(dbi);
         FreeMem(dbi, sizeof(struct DBufInfo));
+    }
 }
 
 static ULONG _graphics_SetOutlinePen ( register struct GfxBase * GfxBase __asm("a6"),

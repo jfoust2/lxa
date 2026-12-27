@@ -140,18 +140,18 @@ runs.
 
 ### Fred Fish
 
-Thirty-seven random samples of twelve disks each were run on the Windows build between 2026-12-20 and
-2026-12-24: 441 disks, 3,895 programs, each started without arguments and left alone for about 12
+Forty random samples of twelve disks each were run on the Windows build between 2026-12-20 and
+2026-12-26: 477 disks, 4,367 programs, each started without arguments and left alone for about 12
 emulated seconds.
 
 | status | programs |
 |---|---|
-| window open | 1,546 |
-| exit 0 | 1,255 |
-| running without a window | 239 |
-| exit 1-20 (usage message, missing argument or file) | 492 |
-| other exit code | 257 |
-| CPU exception | 103 |
+| window open | 1,715 |
+| exit 0 | 1,439 |
+| running without a window | 265 |
+| exit 1-20 (usage message, missing argument or file) | 554 |
+| other exit code | 275 |
+| CPU exception | 116 |
 | load error | 3 |
 
 The full list, disk by disk, is in [sweeps/2026-12-23-fish-programs.md](sweeps/2026-12-23-fish-programs.md).
@@ -163,6 +163,13 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 
 | program | Fish disk | notes |
 |---|---|---|
+| Knit | 937 | *fixed*: trap handlers of Blitz Basic 2 programs; pixel-identical |
+| Designer, AllKindsDemo, ToggleDemo, ButtonDemo, MenuDemo | 922 | *fixed*: string gadget text, small arrows, highlighted gadgets; pixel-identical |
+| Sizzlers, YatZ, JEd, ColorTEST, Kpri | 90, 498, 776, 257, 563 | *fixed*: replaced colour map; text at address 0; window frame; backdrop window; list without a selection |
+| TypeSmith demo, HamLab demo, HamLab Plus demo | 920, 466, 726 | opening screen pixel-identical |
+| TurboText and TTXCalc, XDME, Jed, HyperGuide `Hyper` | 445, 776, 180, 739 | editors and reader open pixel-identical |
+| ImageLab, bBase II, GALer, PcRestore, VZBE, KFAST, Hextract, SuperDuper 3 | 452, 563, 882, 920, 902, 683, 726, 590 | same as 3.1 with the same req, reqtools and arp libraries |
+| MandelPAUG, IMandelVroom, CSquared, HP-10C, VoiceFiler, DQua, Deft, EquiLog, TapeCover | 452, 90, 38, 988, 739, 590, 498 | same as 3.1 |
 | SpriteAdjust | 268 | *fixed*: hardware sprites are shown; pixel-identical |
 | EditKeys | 642 | *fixed*: the file requester of 3.1 |
 | Hex, CWToy | 517 | *fixed*: screen title after ShowTitle(FALSE); string gadget clears MaxChars characters |

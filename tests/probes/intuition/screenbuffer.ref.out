@@ -1,0 +1,22 @@
+-- plain screen
+  SB_SCREEN_BITMAP: the rp's dbi depth 2 rows 200 row 100 0xffff
+  SB_COPY_BITMAP: a new one dbi depth 2 rows 200 row 100 0xffff
+  0: a new one dbi depth 2 rows 200 row 100 0x0000
+  own bitmap: NULL
+  own bitmap, copy: NULL
+  change 1 safe second disp second
+  change 1 safe first disp first
+  change 1 safe second disp second
+  change 1 safe first disp first
+  with a window 1
+-- CUSTOMBITMAP
+  SB_SCREEN_BITMAP: NULL
+  SB_COPY_BITMAP: a new one dbi depth 2 rows 200 row 100 0xffff
+  0: a new one dbi depth 2 rows 200 row 100 0x0000
+  own bitmap: mine dbi depth 2 rows 200 row 100 0x0000
+  own bitmap, copy: mine dbi depth 2 rows 200 row 100 0xffff
+  change 1 safe second disp second
+  change 1 safe first disp first
+  change 1 safe second disp second
+  change 1 safe first disp first
+  with a window 1

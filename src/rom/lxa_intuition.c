@@ -68,7 +68,8 @@ extern BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
                                    register struct RastPort *rp __asm("a2"),
                                    register LONG gl __asm("d0"),
                                    register LONG gt __asm("d1"));
-extern VOID graphics_screen_sync_viewport_bitmap(struct Screen *screen);
+extern VOID graphics_screen_show_bitmap(struct Screen *screen);
+extern VOID graphics_dbuf_reply(struct DBufInfo *db);
 extern VOID graphics_viewport_push_colormap(struct GfxBase *GfxBase, struct ViewPort *vp);
 
 /*
@@ -5643,11 +5644,11 @@ LONG _intuition_CloseScreen ( register struct IntuitionBase * IntuitionBase __as
      * program's */
     if (screen->Flags & CUSTOMBITMAP)
         ;
-    else if (lxa_rtg_is(&screen->BitMap))
+    else if (lxa_rtg_is(&LXA_SCREEN_PRIV(screen)->own))
     {
-        if (LXA_RTG_EXTL(&screen->BitMap, LXA_RTG_EXT_CMAP) == (ULONG)screen->ViewPort.ColorMap)
+        if (LXA_RTG_EXTL(&LXA_SCREEN_PRIV(screen)->own, LXA_RTG_EXT_CMAP) == (ULONG)screen->ViewPort.ColorMap)
             graphics_rtg_call(RTG_OP_SET_SCREEN_CM, 0, 0, 0, 0);
-        lxa_rtg_free_bitmap(&screen->BitMap);
+        lxa_rtg_free_bitmap(&LXA_SCREEN_PRIV(screen)->own);
     }
     else if (LXA_SCREEN_PRIV(screen)->planes)
         FreeMem(LXA_SCREEN_PRIV(screen)->planes, LXA_SCREEN_PRIV(screen)->planes_size);
@@ -7694,7 +7695,7 @@ static void _save_menu_dropdown_area(struct Screen *screen, WORD x, WORD y, WORD
     if (!screen)
         return;
 
-    bm = &screen->BitMap;
+    bm = LXA_SCREEN_BITMAP(screen);
     if (!bm->Planes[0])
         return;
 
@@ -7744,7 +7745,7 @@ static void _restore_menu_dropdown_area(struct Screen *screen)
     if (!screen || !g_menu_save_bm)
         return;
 
-    bm = &screen->BitMap;
+    bm = LXA_SCREEN_BITMAP(screen);
     if (!bm->Planes[0])
         return;
 
@@ -10860,7 +10861,11 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
 
     /* Initialize the embedded RastPort */
     InitRastPort(&screen->RastPort);
-    screen->RastPort.BitMap = &screen->BitMap;
+    LXA_SCREEN_PRIV(screen)->own = screen->BitMap;
+    LXA_SCREEN_PRIV(screen)->shown = screen->BitMap;
+    LXA_SCREEN_PRIV(screen)->cur = (screen->Flags & CUSTOMBITMAP) ? &screen->BitMap
+                                                                 : &LXA_SCREEN_PRIV(screen)->own;
+    screen->RastPort.BitMap = LXA_SCREEN_BITMAP(screen);
 
     /* Tell the host where the screen's bitmap lives so it can auto-refresh
      * from planar RAM at VBlank time.
@@ -10868,7 +10873,7 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
      */
     ULONG bpr_depth = ((ULONG)screen->BitMap.BytesPerRow << 16) | (ULONG)depth;
     emucall3(EMU_CALL_INT_SET_SCREEN_BITMAP, display_handle,
-             (ULONG)&screen->BitMap.Planes[0], bpr_depth);
+             (ULONG)&LXA_SCREEN_PRIV(screen)->shown.Planes[0], bpr_depth);
 
     /* Initialize ViewPort (minimal) */
     screen->ViewPort.DWidth = width;
@@ -10905,7 +10910,7 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
     if (rasinfo)
     {
         rasinfo->Next = NULL;
-        rasinfo->BitMap = &screen->BitMap;
+        rasinfo->BitMap = LXA_SCREEN_BITMAP(screen);
         rasinfo->RxOffset = 0;
         rasinfo->RyOffset = 0;
     }
@@ -11110,7 +11115,7 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
     {
         screen->BarLayer = CreateUpfrontHookLayer(
             &screen->LayerInfo,
-            &screen->BitMap,
+            LXA_SCREEN_BITMAP(screen),
             0,                            /* x0 */
             0,                            /* y0 */
             screen->Width - 1,            /* x1 */
@@ -11251,6 +11256,10 @@ static BOOL _window_has_title_bar(ULONG flags, const UBYTE *title)
 /* AmigaOS 3.1: a sizeable window with a depth gadget always gets a zoom gadget */
 static ULONG _window_effective_flags(ULONG flags)
 {
+    /* a backdrop window cannot be moved, sized or put behind the others: it
+     * has no gadgets for it (AmigaOS 3.1, probe intuition/scrdepthgad) */
+    if (flags & WFLG_BACKDROP)
+        flags &= ~(WFLG_SIZEGADGET | WFLG_DRAGBAR | WFLG_DEPTHGADGET);
     if ((flags & WFLG_SIZEGADGET) && (flags & WFLG_DEPTHGADGET))
         flags |= WFLG_HASZOOM;
     return flags;
@@ -11582,6 +11591,14 @@ static void _render_window_frame_ex(struct Window *window, UBYTE user_gadgets)
 
     /* this may interrupt the program between its Move() and Text() */
     saved = *rp;
+    /* the frame does not depend on what the program left in its RastPort
+     * (Fish 776 JEd draws with a Mask) */
+    rp->Mask = 0xFF;
+    rp->AreaPtrn = NULL;
+    rp->AreaPtSz = 0;
+    rp->LinePtrn = 0xFFFF;
+    rp->Flags &= ~AREAOUTLINE;
+    SetDrMd(rp, JAM1);
     _render_window_frame_impl(window, user_gadgets);
     *rp = saved;
 }
@@ -12258,13 +12275,13 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
             LONG inner_x1 = inner_x0 + window->GZZWidth - 1;
             LONG inner_y1 = inner_y0 + window->GZZHeight - 1;
 
-            border_layer = CreateLayerTagList(&screen->LayerInfo, &screen->BitMap,
+            border_layer = CreateLayerTagList(&screen->LayerInfo, LXA_SCREEN_BITMAP(screen),
                                               x0, y0, x1, y1,
                                               LAYERSIMPLE | (layer_flags & LAYERBACKDROP),
                                               NULL);
             if (border_layer)
             {
-                content_layer = CreateLayerTagList(&screen->LayerInfo, &screen->BitMap,
+                content_layer = CreateLayerTagList(&screen->LayerInfo, LXA_SCREEN_BITMAP(screen),
                                                    inner_x0, inner_y0, inner_x1, inner_y1,
                                                    layer_flags,
                                                    content_tags);
@@ -12284,7 +12301,7 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
                 { TAG_DONE, 0 }
             };
 
-            content_layer = CreateLayerTagList(&screen->LayerInfo, &screen->BitMap,
+            content_layer = CreateLayerTagList(&screen->LayerInfo, LXA_SCREEN_BITMAP(screen),
                                                x0, y0, x1, y1,
                                                layer_flags,
                                                content_tags);
@@ -12872,7 +12889,7 @@ LONG _intuition_Request ( register struct IntuitionBase * IntuitionBase __asm("a
         outside = w <= 0 || h <= 0;
         if (w > 0 && h > 0)
             requester->ReqLayer = CreateUpfrontLayer(&window->WScreen->LayerInfo,
-                                                     &window->WScreen->BitMap,
+                                                     LXA_SCREEN_BITMAP(window->WScreen),
                                                      window->LeftEdge + l, window->TopEdge + t,
                                                      window->LeftEdge + l + w - 1,
                                                      window->TopEdge + t + h - 1,
@@ -13951,7 +13968,7 @@ LONG _intuition_MakeScreen ( register struct IntuitionBase * IntuitionBase __asm
      * the subsequent RethinkDisplay() or WaitTOF() call.
      */
     
-    graphics_screen_sync_viewport_bitmap(screen);
+    graphics_screen_show_bitmap(screen);
     /* MakeScreen() is MakeVPort() on 3.1: the ViewPort's ColorMap is
      * loaded (a program may have replaced it) */
     if (screen)
@@ -13967,10 +13984,15 @@ LONG _intuition_RemakeDisplay ( register struct IntuitionBase * IntuitionBase __
     DPRINTF (LOG_DEBUG, "_intuition: RemakeDisplay() called\n");
     
     /*
-     * RemakeDisplay() rebuilds the entire display from all screens.
-     * In lxa, we just wait for the next VBlank which will refresh
-     * the display with current screen/viewport bitmaps.
+     * RemakeDisplay() is MakeScreen() for every screen, then
+     * RethinkDisplay() (Fish 90 Sizzlers replaces its screen's ColorMap
+     * and calls only this).
      */
+    struct Screen *screen;
+
+    for (screen = IntuitionBase->FirstScreen; screen; screen = screen->NextScreen)
+        _intuition_MakeScreen(IntuitionBase, screen);
+
     return _intuition_RethinkDisplay(IntuitionBase);
 }
 
@@ -13990,7 +14012,6 @@ LONG _intuition_RethinkDisplay ( register struct IntuitionBase * IntuitionBase _
      */
     for (screen = IntuitionBase->FirstScreen; screen; screen = screen->NextScreen)
     {
-        graphics_screen_sync_viewport_bitmap(screen);
         /* the user copper lists join the display now */
         emucall1(EMU_CALL_VP_UCOPLIST, (ULONG)&screen->ViewPort);
     }
@@ -14397,7 +14418,7 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
     }
 
     /* GadTools draws its own gadgets (frames, labels, images) */
-    if (_gadtools_IsGadTools(gad) && _gadtools_RenderGadget(window, gad, rp, left, top))
+    if (_gadtools_RenderGadget(window, gad, rp, left, top))
         return;
     
     /* Add window border offset if not using a layer that handles it?
@@ -14924,12 +14945,16 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
              * GadgetRender drew (AmigaOS 3.1, probe intuition/strclear:
              * 7 x 8 pixels of a 62x20 gadget in topaz 8; Professional
              * Draw's number box keeps its Border's bottom line) */
-            WORD aw = (WORD)width, ah = (WORD)height;
+            WORD aw = (WORD)width, ah = rp->TxHeight > 0 ? rp->TxHeight : (WORD)height;
+            WORD ty = top;
+
+            /* with a StringExtend the text stands in the middle of the
+             * gadget's height (AmigaOS 3.1, probe intuition/strtall) */
+            if (gad->Activation & GACT_STRINGEXTEND)
+                ty += ((WORD)height - ah) >> 1;
 
             if (rp->TxWidth > 0 && aw >= rp->TxWidth)
                 aw = (aw / rp->TxWidth) * rp->TxWidth;
-            if (rp->TxHeight > 0 && ah > rp->TxHeight)
-                ah = rp->TxHeight;
             /* left justified text never needs more than MaxChars cells
              * (AmigaOS 3.1, probe intuition/strmax; Fish 517 CWToy) */
             WORD cw = aw;
@@ -14938,7 +14963,7 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
                 cw = si->MaxChars * rp->TxWidth;
             SetAPen(rp, 0);
             SetDrMd(rp, JAM2);
-            RectFill(rp, left, top, left + cw - 1, top + ah - 1);
+            RectFill(rp, left, ty, left + cw - 1, ty + ah - 1);
 
             fit = lxa_string_layout(rp, si, aw);
             len = si->NumChars;
@@ -14957,7 +14982,7 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
 
             SetAPen(rp, 1);  /* Text pen */
             SetBPen(rp, 0);  /* Background pen */
-            Move(rp, textX, top + rp->TxBaseline);
+            Move(rp, textX, ty + rp->TxBaseline);
             if (fit > 0)
                 Text(rp, si->Buffer + disp, fit);
 
@@ -14968,13 +14993,9 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
                 WORD cx = textX + (pos > 0 ? TextLength(rp, si->Buffer + disp, pos) : 0);
                 WORD cw = (si->BufferPos < len) ? TextLength(rp, si->Buffer + si->BufferPos, 1)
                                                 : TextLength(rp, (STRPTR)" ", 1);
-                WORD ch = rp->TxHeight ? rp->TxHeight : 8;
-
-                if (ch > height)
-                    ch = height;
                 SetAPen(rp, 1);
                 SetDrMd(rp, COMPLEMENT);
-                RectFill(rp, cx, top, cx + cw - 1, top + ch - 1);
+                RectFill(rp, cx, ty, cx + cw - 1, ty + ah - 1);
                 SetDrMd(rp, JAM2);
             }
         }
@@ -15139,6 +15160,14 @@ UWORD _intuition_RemoveGList ( register struct IntuitionBase * IntuitionBase __a
         for (g = gadget; g; g = g->NextGadget)
         {
             _cg_abort_gadget(g);
+            /* the active string gadget goes inactive and loses its cursor
+             * (AmigaOS 3.1, probe intuition/strtall) */
+            if (g == g_active_gadget && (g->GadgetType & GTYP_GTYPEMASK) == GTYP_STRGADGET)
+            {
+                g_active_gadget = NULL;
+                g_active_window = NULL;
+                _string_gadget_leave(remPtr, g);
+            }
             if (g == last)
                 break;
         }
@@ -18592,33 +18621,51 @@ VOID _intuition_private10 ( register struct IntuitionBase * IntuitionBase __asm(
     PRIVATE_FUNCTION_ERROR("_intuition", "private10");
 }
 
+VOID _intuition_FreeScreenBuffer ( register struct IntuitionBase * IntuitionBase __asm("a6"),
+                                                        register struct Screen * sc __asm("a0"),
+                                                        register struct ScreenBuffer * sb __asm("a1"));
+
 struct ScreenBuffer * _intuition_AllocScreenBuffer ( register struct IntuitionBase * IntuitionBase __asm("a6"),
                                                         register struct Screen * sc __asm("a0"),
                                                         register struct BitMap * bm __asm("a1"),
                                                         register ULONG flags __asm("d0"))
 {
-    LXA_UNIMPLEMENTED("intuition", "AllocScreenBuffer", "partial: sb_DBufInfo is NULL, no double-buffer sync messages (Phase 256)");
-
+    /* AmigaOS 3.1 (probe intuition/screenbuffer): the caller's bitmap is
+     * for CUSTOMBITMAP screens only, the screen's for the others; without
+     * either the buffer gets a bitmap of its own */
     struct ScreenBuffer *sb;
+    BOOL custom;
 
-    DPRINTF (LOG_DEBUG, "_intuition: AllocScreenBuffer() sc=0x%08lx bm=0x%08lx flags=0x%08lx\n", 
+    DPRINTF (LOG_DEBUG, "_intuition: AllocScreenBuffer() sc=0x%08lx bm=0x%08lx flags=0x%08lx\n",
              (ULONG)sc, (ULONG)bm, flags);
-    
-    if (!sc) return NULL;
-    
-    sb = AllocMem(sizeof(struct ScreenBuffer), MEMF_PUBLIC | MEMF_CLEAR);
-    if (!sb) return NULL;
-    
-    if (flags & SB_SCREEN_BITMAP) {
-        /* Use the screen's embedded bitmap (address of it) */
-        sb->sb_BitMap = &sc->BitMap;
-    } else {
-        sb->sb_BitMap = bm;
+
+    if (!sc)
+        return NULL;
+    custom = (sc->Flags & CUSTOMBITMAP) != 0;
+    if (custom ? (flags & SB_SCREEN_BITMAP) != 0 : bm != NULL)
+        return NULL;
+
+    /* the word behind the ScreenBuffer: the bitmap is ours to free */
+    sb = AllocMem(sizeof(struct ScreenBuffer) + sizeof(ULONG), MEMF_PUBLIC | MEMF_CLEAR);
+    if (!sb)
+        return NULL;
+    if (flags & SB_SCREEN_BITMAP)
+        bm = LXA_SCREEN_BITMAP(sc);
+    else if (!bm)
+    {
+        bm = AllocBitMap(sc->Width, sc->Height, sc->BitMap.Depth, BMF_CLEAR | BMF_DISPLAYABLE, LXA_SCREEN_BITMAP(sc));
+        *(ULONG *)(sb + 1) = (ULONG)bm;
     }
-    
-    /* Initialize DBufInfo to NULL for now */
-    sb->sb_DBufInfo = NULL;
-    
+    sb->sb_BitMap = bm;
+    sb->sb_DBufInfo = AllocDBufInfo(&sc->ViewPort);
+    if (!bm || !sb->sb_DBufInfo)
+    {
+        _intuition_FreeScreenBuffer(IntuitionBase, sc, sb);
+        return NULL;
+    }
+    if ((flags & SB_COPY_BITMAP) && !(flags & SB_SCREEN_BITMAP))
+        BltBitMap(LXA_SCREEN_BITMAP(sc), 0, 0, bm, 0, 0, sc->Width, sc->Height, 0xc0, 0xff, NULL);
+
     return sb;
 }
 
@@ -18626,56 +18673,45 @@ VOID _intuition_FreeScreenBuffer ( register struct IntuitionBase * IntuitionBase
                                                         register struct Screen * sc __asm("a0"),
                                                         register struct ScreenBuffer * sb __asm("a1"))
 {
-    DPRINTF (LOG_DEBUG, "_intuition: FreeScreenBuffer() sc=0x%08lx sb=0x%08lx\n", 
+    DPRINTF (LOG_DEBUG, "_intuition: FreeScreenBuffer() sc=0x%08lx sb=0x%08lx\n",
              (ULONG)sc, (ULONG)sb);
-             
-    if (sb) {
-        /* We don't free the bitmap, as we didn't allocate it (unless we add logic for that later) */
-        /* Also Free DBufInfo if present? */
-        FreeMem(sb, sizeof(struct ScreenBuffer));
-    }
+
+    if (!sb)
+        return;
+    if (sb->sb_DBufInfo)
+        FreeDBufInfo(sb->sb_DBufInfo);
+    if (*(ULONG *)(sb + 1))
+        FreeBitMap((struct BitMap *)*(ULONG *)(sb + 1));
+    FreeMem(sb, sizeof(struct ScreenBuffer) + sizeof(ULONG));
 }
 
 ULONG _intuition_ChangeScreenBuffer ( register struct IntuitionBase * IntuitionBase __asm("a6"),
                                                         register struct Screen * sc __asm("a0"),
                                                         register struct ScreenBuffer * sb __asm("a1"))
 {
-    DPRINTF (LOG_DEBUG, "_intuition: ChangeScreenBuffer() sc=0x%08lx sb=0x%08lx\n", 
+    struct BitMap *bm;
+
+    DPRINTF (LOG_DEBUG, "_intuition: ChangeScreenBuffer() sc=0x%08lx sb=0x%08lx\n",
              (ULONG)sc, (ULONG)sb);
-             
-    if (!sc || !sb || !sb->sb_BitMap) return 0;
-    
-    /* Update the Screen's embedded BitMap planes to point to the new buffer.
-     * AmigaOS does this to switch the display.
-     */
-    struct BitMap *newBm = sb->sb_BitMap;
-    int i;
-    
-    /* Copy planes */
-    for (i = 0; i < 8; i++) {
-        if (i < newBm->Depth)
-            sc->BitMap.Planes[i] = newBm->Planes[i];
-        else
-            sc->BitMap.Planes[i] = NULL;
-    }
-    
-    /* Copy depth and layout (an interleaved buffer for a plain screen
-     * or the other way round) and tell the display where the rows are */
-    sc->BitMap.Depth = newBm->Depth;
-    sc->BitMap.BytesPerRow = newBm->BytesPerRow;
-    sc->BitMap.pad = newBm->pad;
-    if (LXA_SCREEN_DISPLAY(sc))
-        emucall3(EMU_CALL_INT_SET_SCREEN_BITMAP, LXA_SCREEN_DISPLAY(sc),
-                 (ULONG)&sc->BitMap.Planes[0],
-                 ((ULONG)sc->BitMap.BytesPerRow << 16) | (ULONG)sc->BitMap.Depth);
-    
-    /* Update Host Display? 
-     * The host display loop reads sc->BitMap.Planes directly.
-     * So this change should be visible on next frame.
-     * We might need to ensure memory visibility/barriers if MP, but for now this is fine.
-     */
-     
-    return 1; /* Success */
+
+    if (!sc || !sb || !(bm = sb->sb_BitMap))
+        return 0;
+
+    /* AmigaOS 3.1 (probe intuition/screenbitmap): the screen's RastPort,
+     * RasInfo and title bar go over to the buffer's bitmap and the header
+     * inside the Screen is copied from it; windows keep the bitmap they
+     * were opened on */
+    sc->BitMap = *bm;
+    LXA_SCREEN_PRIV(sc)->cur = bm;
+    sc->RastPort.BitMap = bm;
+    if (sc->BarLayer)
+        sc->BarLayer->rp->BitMap = bm;
+    if (sc->ViewPort.RasInfo)
+        sc->ViewPort.RasInfo->BitMap = bm;
+    graphics_screen_show_bitmap(sc);
+    graphics_dbuf_reply(sb->sb_DBufInfo);
+
+    return 1;
 }
 
 VOID _intuition_ScreenDepth ( register struct IntuitionBase * IntuitionBase __asm("a6"),

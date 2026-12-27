@@ -500,3 +500,13 @@ image0 box=0,0,16x10 depth=-1
 gad7 id=7 type=0x0100 flags=0x8007 act=0x0000 box=100,40,200x20 render noselect notext nospecial mx=0
 ext more=0x00000003 box=100,40,200x34
 image0 box=0,0,184x20 depth=-1
+-- own text, nothing selected
+"" num 0 pos 0
+-- own text, Selected ~0
+"" num 0 pos 0
+-- own text, Selected 1
+"Two" num 0 pos 0
+-- own text, Selected 9
+"Five" num 0 pos 0
+-- own text, empty list
+"" num 0 pos 0

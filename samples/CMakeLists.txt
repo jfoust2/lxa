@@ -254,6 +254,7 @@ set(TESTS_LIST
     "../tests/graphics/viewmodes|main|Tests/Graphics/ViewModes"
     "../tests/graphics/ucoplist|main|Tests/Graphics/UCopList"
     "../tests/graphics/sprites|main|Tests/Graphics/Sprites"
+    "../tests/graphics/dblbuf|main|Tests/Graphics/DblBuf"
     "../tests/gadtools/context_refresh|main|Tests/GadTools/ContextRefresh"
     "../tests/gadtools/drawbevelbox|main|Tests/GadTools/DrawBevelBox"
     "../tests/gadtools/gadget_attrs|main|Tests/GadTools/GadgetAttrs"
