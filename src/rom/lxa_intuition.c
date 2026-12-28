@@ -11707,7 +11707,8 @@ static void _render_window_title(struct Window *window, struct RastPort *rp, con
         tx = title_left + (((_screen_sysi_size(window->WScreen) & ~LXA_SYSI_OLDLOOK) == SYSISIZE_LOWRES) ? 1 : 10);
     else
         tx = 4;
-    avail = title_right - tx - 1;
+    /* room is kept to the right (probe intuition/titlefit; Fish 417 Alert) */
+    avail = title_right - tx - (title_right == window->Width - 2 ? 3 : 2);
     end = tx;
     /* the title is in the screen font (window->IFont), which may differ
      * from the window's own font (Phase 236) */
@@ -16529,27 +16530,30 @@ struct Window * _intuition_BuildEasyRequestArgs ( register struct IntuitionBase 
     WORD border_top = scr->WBorTop + char_h + 1;
     WORD border_bottom = scr->WBorBottom;
 
-    /* a lores screen has narrower horizontal gaps (probe intuition/reqwide) */
-    BOOL lores = !(scr->Flags & SCREENHIRES);
-    WORD side = lores ? 2 : 4;
+    /* a lores screen has narrower horizontal gaps, a superhires screen
+     * wider ones; an interlaced one has higher gaps (probes
+     * intuition/reqwide, intuition/reqscreens) */
+    WORD xs = (scr->ViewPort.Modes & SUPERHIRES) ? 4 : (scr->Flags & SCREENHIRES) ? 2 : 1;
+    WORD vgap = (scr->ViewPort.Modes & LACE) ? 2 : 0;
+    WORD side = 2 * xs;
 
-    WORD box_w = body_pixel_w + (lores ? 30 : 50);
+    WORD box_w = body_pixel_w + 20 * xs + 10;
     WORD box_h = body_pixel_h + 2 * char_h;
     /* AutoRequest(): the body texts' own extent (BuildSysRequest) */
     if (g_sysreq_layout)
     {
-        box_w = g_sysreq_w + (lores ? 24 : 44);
+        box_w = g_sysreq_w + 20 * xs + 4;
         box_h = g_sysreq_h + 4;
     }
     /* AmigaOS 3.1 reference: at least 12 pixels (lores: 6) between buttons */
-    if (box_w < total_gad_width + (num_gadgets - 1) * (lores ? 6 : 12))
-        box_w = total_gad_width + (num_gadgets - 1) * (lores ? 6 : 12);
+    if (box_w < total_gad_width + (num_gadgets - 1) * 6 * xs)
+        box_w = total_gad_width + (num_gadgets - 1) * 6 * xs;
     WORD box_x = border_left + side;
-    WORD box_y = border_top + 2;
-    WORD gad_row_y = box_y + box_h + 1;
+    WORD box_y = border_top + 2 + vgap;
+    WORD gad_row_y = box_y + box_h + 1 + vgap;
 
     WORD win_w = border_left + side + box_w + side + border_right;
-    WORD win_h = gad_row_y + gad_height + 2 + border_bottom;
+    WORD win_h = gad_row_y + gad_height + 2 + vgap + border_bottom;
 
     /* ---- Step 5: Position: AmigaOS 3.1 opens requesters at the top left
      * corner of the screen, wherever the pointer is
@@ -16566,7 +16570,7 @@ struct Window * _intuition_BuildEasyRequestArgs ( register struct IntuitionBase 
     }
     /* the title (plus the bar's gadgets) fits into the window */
     {
-        WORD tw = title ? (WORD)TextLength(srp, (STRPTR)title, (UWORD)strlen(title)) + (lores ? 30 : 40) : 0;
+        WORD tw = title ? (WORD)TextLength(srp, (STRPTR)title, (UWORD)strlen(title)) + 10 * xs + 20 : 0;
         if (win_w < tw)
         {
             box_w += tw - win_w;
@@ -17846,6 +17850,13 @@ struct Screen * _intuition_OpenScreenTagList ( register struct IntuitionBase * I
                  * it separately, but we can point away from it.
                  */
                 lxa_pub->pub.psn_Node.ln_Name = new_name;
+                /* the title of an untitled public screen is its name
+                 * (AmigaOS 3.1, probe intuition/pubtitle) */
+                if (!screen->DefaultTitle)
+                {
+                    screen->Title = screen->DefaultTitle = (UBYTE *)new_name;
+                    _render_screen_title_bar(screen);
+                }
 
                 DPRINTF(LOG_DEBUG, "_intuition: OpenScreenTagList() registered pub screen name='%s'\n",
                         sa_pub_name);
@@ -18805,8 +18816,6 @@ VOID _intuition_ScreenPosition ( register struct IntuitionBase * IntuitionBase _
                                                         register LONG x2 __asm("d3"),
                                                         register LONG y2 __asm("d4"))
 {
-    LXA_UNIMPLEMENTED("intuition", "ScreenPosition", "partial: SPOS_MAKEVISIBLE ignored (Phase 256)");
-
     /* GCC m68k move.w fix: sign-extend d-register LONG coordinate params */
     x1 = (LONG)(WORD)x1;
     y1 = (LONG)(WORD)y1;
@@ -18818,6 +18827,38 @@ VOID _intuition_ScreenPosition ( register struct IntuitionBase * IntuitionBase _
              
     if (!screen) return;
     
+    if (flags & SPOS_MAKEVISIBLE)
+    {
+        /* The box (x1,y1)-(x2,y2) on the screen has to be on the display:
+         * up or left when it ends below or to the right of it, down or
+         * right when it starts above or to the left.  The display is as
+         * large as the screen, when that is the larger one (AmigaOS 3.1,
+         * probe intuition/scrvisible; Fish 964 Angie). */
+        WORD rows = GfxBase->NormalDisplayRows, cols = GfxBase->NormalDisplayColumns;
+        LONG left = screen->LeftEdge, top = screen->TopEdge;
+
+        if (screen->ViewPort.Modes & LACE)
+            rows *= 2;
+        if (screen->ViewPort.Modes & SUPERHIRES)
+            cols *= 2;
+        else if (!(screen->Flags & SCREENHIRES))
+            cols /= 2;
+        if (rows < screen->Height)
+            rows = screen->Height;
+        if (cols < screen->Width)
+            cols = screen->Width;
+        if (left + x2 > cols - 1)
+            left = cols - 1 - x2;
+        if (left + x1 < 0)
+            left = -x1;
+        if (top + y2 > rows - 1)
+            top = rows - 1 - y2;
+        if (top + y1 < 0)
+            top = -y1;
+        _intuition_MoveScreen(IntuitionBase, screen, (WORD)(left - screen->LeftEdge), (WORD)(top - screen->TopEdge));
+        return;
+    }
+
     /* AmigaOS 3.1 reference: only the vertical position changes (see
      * MoveScreen()). */
     if (flags & SPOS_ABSOLUTE)
@@ -18833,8 +18874,6 @@ VOID _intuition_ScreenPosition ( register struct IntuitionBase * IntuitionBase _
     /* never above the top of the display (probe intuition/movescreen) */
     screen->ViewPort.DyOffset = screen->TopEdge;
 
-
-    /* TODO: SPOS_MAKEVISIBLE logic */
     _intuition_host_show_front(IntuitionBase, FALSE);
 }
 

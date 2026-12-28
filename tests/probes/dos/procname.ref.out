@@ -1,0 +1,8 @@
+CreateProc: first name
+CreateNewProc: second name
+CreateNewProc, NP_CopyVars: third name
+no name: New Process
+a CLI: New Process
+System, asynchronous: Background CLI
+System: Background CLI
+Run: Background CLI

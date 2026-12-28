@@ -1,0 +1,9 @@
+*: the window, interactive, write 5, char waiting 0
+CONSOLE:: the window, interactive, write 5, char waiting 0
+console:: the window, interactive, write 5, char waiting 0
+windows 1
+* closed 1
+CON: closed 1
+CONSOLE: again: the window, interactive, write 5, char waiting 0
+all closed 0
+* afterwards the old console

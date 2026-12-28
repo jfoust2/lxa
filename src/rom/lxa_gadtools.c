@@ -143,6 +143,7 @@ struct GTGadgetData
     WORD pal_cols, pal_rows;
     BOOL pal_indicator;         /* GTPA_IndicatorWidth/Height: the selected colour is framed */
     BOOL border;            /* GTTX_Border / GTNM_Border */
+    BOOL clipped;           /* GTTX_Clipped / GTNM_Clipped (V39) */
     WORD text_x, text_w;    /* TEXT/NUMBER: extent of the text last drawn */
     /* the group */
     struct Gadget *main;
@@ -358,18 +359,6 @@ static struct Gadget *gt_main(struct Gadget *gad)
 
 static WORD gt_font_ysize(struct TextFont *font);
 
-/* TRUE for the gadgets GadTools draws itself (Intuition asks before rendering) */
-BOOL _gadtools_IsGadTools(register struct Gadget *gad __asm("a0"))
-{
-    struct GTGad *g = gt_gad(gad);
-
-    if (!g)     /* the palette (a BOOPSI gadget) */
-        return gt_get_data(gad) != NULL;
-    /* a GENERIC_KIND gadget is the program's: Intuition highlights and
-     * selects it like any other (Fish 922 ToggleDemo's buttons) */
-    return (g->role != GT_ROLE_CONTEXT && g->data && g->data->kind != GT_KIND_GENERIC) ? TRUE : FALSE;
-}
-
 /* RefreshGList() brackets a whole list with this, so that a GadTools group
  * (several Intuition gadgets) is drawn once per pass. */
 static ULONG g_gt_pass;
@@ -393,6 +382,20 @@ static BOOL g_gt_in_pass;
  * over a grid of empty buttons and then calls GT_RefreshWindow()). */
 #define GT_TEXT_GTOWN 3
 static UBYTE g_gt_text_mode = GT_TEXT_FRAME;
+
+/* TRUE for the gadgets GadTools draws itself (Intuition asks before rendering) */
+BOOL _gadtools_IsGadTools(register struct Gadget *gad __asm("a0"))
+{
+    struct GTGad *g = gt_gad(gad);
+
+    if (!g)     /* the palette (a BOOPSI gadget) */
+        return gt_get_data(gad) != NULL;
+    /* a GENERIC_KIND gadget is the program's: Intuition highlights and
+     * selects it like any other (Fish 922 ToggleDemo's buttons) */
+    if (g_gt_text_mode == GT_TEXT_GTOWN)
+        return TRUE;        /* GT_RefreshWindow() leaves it alone */
+    return (g->role != GT_ROLE_CONTEXT && g->data && g->data->kind != GT_KIND_GENERIC) ? TRUE : FALSE;
+}
 
 VOID _gadtools_RefreshPass(register LONG begin __asm("d0"))
 {
@@ -2266,7 +2269,9 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
         case NUMBER_KIND:
             mg = gt_member(&b, GT_ROLE_MAIN, 0, GFLG_EXTENDED | GFLG_GADGHNONE | GFLG_GADGIMAGE, 0,
                              L, T, W, H);
-            /* GTTX_Justification == GTNM_Justification (V39) */
+            /* GTTX_Justification == GTNM_Justification (V39), GTTX_Clipped ==
+             * GTNM_Clipped (V39) */
+            data->clipped = GetTagData(GTTX_Clipped, FALSE, taglist) ? TRUE : FALSE;
             data->justification = (UBYTE)GetTagData(GTTX_Justification, GTJ_LEFT, taglist);
             if (kind == TEXT_KIND)
             {
@@ -2746,10 +2751,10 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
     if (data->kind == GT_KIND_GENERIC &&
         (data->label_gad != mg || mg->GadgetRender || !gt_gad(mg) ||
          mg->GadgetText != gt_gad(mg)->own_text))
-        return FALSE;
+        return g_gt_text_mode == GT_TEXT_GTOWN;     /* (probe gadtools/textclip) */
     if (data->kind == GT_KIND_BUTTON && gt_gad(mg) &&
         (mg->GadgetRender != gt_gad(mg)->render_img || mg->GadgetText != gt_gad(mg)->own_text))
-        return FALSE;
+        return g_gt_text_mode == GT_TEXT_GTOWN;
     if (g_gt_text_mode == GT_TEXT_GTOWN && data->kind != GT_KIND_TEXT &&
         data->kind != GT_KIND_NUMBER && data->kind != GT_KIND_LISTVIEW &&
         !(data->kind == GT_KIND_SLIDER && data->level_text))
@@ -3142,10 +3147,29 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
             {
                 WORD len = gt_strlen(s);
                 WORD inner = data->border ? W - 8 : W;
-                WORD fit = lxa_text_fit(rp, s, len, inner);
+                WORD fit = len;
                 WORD x = L + (data->border ? 4 : 0);
-                WORD tw = TextLength(rp, (STRPTR)s, fit);
+                WORD tw;
 
+                /* Text that is too long runs on past a gadget without a
+                 * border, unless it is GTTX_Clipped; what is cut off is the
+                 * end, the start (right) or both (centred)  (AmigaOS 3.1,
+                 * probe gadtools/textclip; Fish 716 BCount) */
+                if (data->border || data->clipped || data->justification != GTJ_LEFT)
+                {
+                    fit = lxa_text_fit(rp, s, len, inner);
+                    if (fit < len && data->justification != GTJ_LEFT)
+                    {
+                        s += data->justification == GTJ_RIGHT ? len - fit : (len - fit) / 2;
+                        while (fit > 0 && TextLength(rp, (STRPTR)s, fit) > inner)
+                        {
+                            fit--;
+                            if (data->justification == GTJ_RIGHT)
+                                s++;
+                        }
+                    }
+                }
+                tw = TextLength(rp, (STRPTR)s, fit);
                 if (data->justification == GTJ_RIGHT)
                     x += inner - tw;
                 else if (data->justification == GTJ_CENTER)

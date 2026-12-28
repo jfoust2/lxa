@@ -1446,10 +1446,14 @@ struct ConHandle {
     WORD              ch_Zoom[4];     /* WA_Zoom box (Intuition keeps the pointer) */
     LONG              ch_LineLen;     /* cooked mode: typed input not read yet */
     char              ch_Line[256];
+    struct ConHandle *ch_Next;        /* all of them: g_con_handles */
+    LONG              ch_Opens;       /* file handles on it */
     struct MsgPort    ch_Port;        /* the window's handler port (fh_Type):
                                          packets are answered in
                                          lxa_dos_try_handle_special_port() */
 };
+
+static struct ConHandle *g_con_handles = NULL;
 
 /* ln_Name of every console handler port: identifies them in PutMsg() */
 static const char lxa_con_port_name[] = "CON";
@@ -1693,6 +1697,7 @@ static struct ConHandle *open_con_window(const char *path)
     if (!ch)
         return NULL;
     ch->ch_RawMode = cs.is_raw;
+    ch->ch_Opens = 1;
     /* a borderless window gets an empty title (AmigaOS 3.1) */
     strcpy(ch->ch_Title, cs.noborder ? "" : cs.title);
 
@@ -1910,6 +1915,78 @@ static void close_con_window(struct ConHandle *ch)
     }
 }
 
+/* the CON:/RAW: window that is the process's console (pr_ConsoleTask) */
+static struct ConHandle *con_of_process(void)
+{
+    struct Process *me = U_getCurrentProcess();
+    struct ConHandle *ch = NULL;
+
+    if (IS_PROCESS(me) && me->pr_ConsoleTask)
+    {
+        Forbid();
+        for (ch = g_con_handles; ch; ch = ch->ch_Next)
+            if (&ch->ch_Port == (struct MsgPort *)me->pr_ConsoleTask)
+            {
+                ch->ch_Opens++;
+                break;
+            }
+        Permit();
+    }
+    return ch;
+}
+
+/* the last handle closes the window */
+static void con_release(struct ConHandle *ch)
+{
+    struct ConHandle **link;
+    LONG left;
+
+    Forbid();
+    left = --ch->ch_Opens;
+    if (left <= 0)
+        for (link = &g_con_handles; *link; link = &(*link)->ch_Next)
+            if (*link == ch)
+            {
+                *link = ch->ch_Next;
+                break;
+            }
+    Permit();
+    if (left > 0)
+        return;
+    /* the port belongs to the process that opened the window */
+    if (ch->ch_MsgPort && ch->ch_MsgPort->mp_SigTask != (APTR)FindTask(NULL))
+    {
+        ch->ch_MsgPort->mp_Flags = PA_IGNORE;
+        ch->ch_MsgPort->mp_SigBit = (UBYTE)-1;
+    }
+    close_con_window(ch);
+}
+
+/* one console.device request in the calling process: a request and a port of
+ * its own, as several processes use the window (one waits for input while
+ * another writes) */
+static LONG con_do_io(struct ConHandle *ch, UWORD command, APTR data, LONG length)
+{
+    struct IOStdReq io = *ch->ch_IORequest;
+    struct MsgPort port;
+
+    port.mp_Node.ln_Type = NT_MSGPORT;
+    port.mp_Node.ln_Pri = 0;
+    port.mp_Node.ln_Name = NULL;
+    port.mp_Flags = PA_SIGNAL;
+    port.mp_SigBit = SIGB_SINGLE;
+    port.mp_SigTask = (APTR)FindTask(NULL);
+    NEWLIST(&port.mp_MsgList);
+    SetSignal(0, SIGF_SINGLE);
+    io.io_Message.mn_ReplyPort = &port;
+    io.io_Command = command;
+    io.io_Flags = 0;
+    io.io_Data = data;
+    io.io_Length = length;
+    DoIO((struct IORequest *)&io);
+    return io.io_Actual;
+}
+
 /*
  * Read from a CON: window using console.device
  */
@@ -1921,11 +1998,7 @@ static LONG con_read(struct ConHandle *ch, APTR buffer, LONG length)
     if (!con_ensure_window(ch)) return -1;
 
     if (ch->ch_RawMode) {
-        ch->ch_IORequest->io_Command = CMD_READ;
-        ch->ch_IORequest->io_Data = buffer;
-        ch->ch_IORequest->io_Length = length;
-        DoIO((struct IORequest *)ch->ch_IORequest);
-        return ch->ch_IORequest->io_Actual;
+        return con_do_io(ch, CMD_READ, buffer, length);
     }
 
     /* cooked (CON:): a read returns only once a whole line was typed, as
@@ -1935,11 +2008,7 @@ static LONG con_read(struct ConHandle *ch, APTR buffer, LONG length)
         if (ch->ch_Line[i] == '\n')
             line = TRUE;
     while (!line && ch->ch_LineLen < (LONG)sizeof(ch->ch_Line)) {
-        ch->ch_IORequest->io_Command = CMD_READ;
-        ch->ch_IORequest->io_Data = ch->ch_Line + ch->ch_LineLen;
-        ch->ch_IORequest->io_Length = sizeof(ch->ch_Line) - ch->ch_LineLen;
-        DoIO((struct IORequest *)ch->ch_IORequest);
-        n = ch->ch_IORequest->io_Actual;
+        n = con_do_io(ch, CMD_READ, ch->ch_Line + ch->ch_LineLen, sizeof(ch->ch_Line) - ch->ch_LineLen);
         if (n <= 0)
             break;
         for (i = ch->ch_LineLen; i < ch->ch_LineLen + n; i++) {
@@ -2001,14 +2070,8 @@ static BOOL con_wait_char(struct ConHandle *ch, LONG timeout)
 static LONG con_write(struct ConHandle *ch, CONST APTR buffer, LONG length)
 {
     if (!con_ensure_window(ch)) return -1;
-    
-    ch->ch_IORequest->io_Command = CMD_WRITE;
-    ch->ch_IORequest->io_Data = (APTR)buffer;
-    ch->ch_IORequest->io_Length = length;
-    
-    DoIO((struct IORequest *)ch->ch_IORequest);
 
-    return ch->ch_IORequest->io_Actual;
+    return con_do_io(ch, CMD_WRITE, (APTR)buffer, length);
 }
 
 static struct lxa_dos_buffer_state *lxa_dos_buffer_state_from_fh(struct FileHandle *fh)
@@ -2880,15 +2943,28 @@ BPTR _dos_Open ( register struct DosLibrary * __dos_a6        __asm("a6"),
     LONG error = ERROR_NO_FREE_STORE;
     if (fh)
     {
+        /* "*" and CONSOLE: are the process's console, which may be a CON:
+         * window (AmigaOS 3.1, probe dos/constar; Fish 747 AUSH) */
+        struct ConHandle *console = NULL;
+        int err = 0;
 
-        int err = emucall3 (EMU_CALL_DOS_OPEN, (ULONG) path_to_use, ___accessMode, (ULONG) fh);
+        if ((___name[0] == '*' && ___name[1] == '\0') || !_strnicmp_prefix((const char *)___name, "CONSOLE:", 8))
+            console = con_of_process();
+        if (console)
+        {
+            fh->fh_Func3 = FILE_KIND_CON;
+            fh->fh_Arg1 = (LONG)console;
+            fh->fh_Type = &console->ch_Port;
+        }
+        else
+            err = emucall3 (EMU_CALL_DOS_OPEN, (ULONG) path_to_use, ___accessMode, (ULONG) fh);
 
         DPRINTF (LOG_DEBUG, "_dos: Open() result from emucall3: err=%d, fh->Args=%d\n", err, fh->fh_Args);
 
         if (!err)
         {
             /* Check if this is a CON:/RAW: window that needs m68k-side setup */
-            if (fh->fh_Func3 == FILE_KIND_CON)
+            if (fh->fh_Func3 == FILE_KIND_CON && !console)
             {
                 DPRINTF (LOG_DEBUG, "_dos: Open() FILE_KIND_CON detected, opening window for '%s'\n", ___name);
                 struct ConHandle *ch = open_con_window((const char *)___name);
@@ -2909,6 +2985,10 @@ BPTR _dos_Open ( register struct DosLibrary * __dos_a6        __asm("a6"),
                 ch->ch_Port.mp_Flags = PA_IGNORE;
                 NEWLIST(&ch->ch_Port.mp_MsgList);
                 fh->fh_Type = &ch->ch_Port;
+                Forbid();
+                ch->ch_Next = g_con_handles;
+                g_con_handles = ch;
+                Permit();
                 DPRINTF (LOG_DEBUG, "_dos: Open() CON: window opened, ch=0x%08lx\n", ch);
             }
 
@@ -2928,7 +3008,7 @@ BPTR _dos_Open ( register struct DosLibrary * __dos_a6        __asm("a6"),
                 {
                     struct ConHandle *ch = (struct ConHandle *)fh->fh_Arg1;
                     if (ch)
-                        close_con_window(ch);
+                        con_release(ch);
                 }
                 FreeDosObject(DOS_FILEHANDLE, fh);
                 return 0;
@@ -2983,7 +3063,7 @@ LONG _dos_Close ( register struct DosLibrary * __libBase __asm("a6"),
         struct ConHandle *ch = (struct ConHandle *)fh->fh_Arg1;
         if (ch)
         {
-            close_con_window(ch);
+            con_release(ch);
             fh->fh_Arg1 = 0;
         }
         /* Still call emucall to let host know the handle is closed */
@@ -6918,7 +6998,7 @@ struct Process * _dos_CreateNewProc ( register struct DosLibrary * __dos_a6 __as
 
            stackSize =          GetTagData(NP_StackSize, stackSize            , tags);
     LONG   pri       =          GetTagData(NP_Priority , 0                    , tags);
-    STRPTR name      = (STRPTR) GetTagData(NP_Name     , (ULONG) "new process", tags);
+    STRPTR name      = (STRPTR) GetTagData(NP_Name     , (ULONG) "New Process", tags);
     APTR   initpc    = (APTR)   GetTagData(NP_Entry    , 0                    , tags);
     BPTR   seglist   =          GetTagData(NP_Seglist  , 0                    , tags);
     BOOL   do_cli    =          GetTagData(NP_Cli      , 0                    , tags);
@@ -7841,7 +7921,7 @@ static LONG lxa_dos_system(struct DosLibrary *DOSBase, CONST_STRPTR command,
 
     struct TagItem procTags[] = {
         { NP_Seglist, (ULONG)seglist },
-        { NP_Name, (ULONG)bin_name },
+        { NP_Name, GetTagData(NP_Name, (ULONG)"Background CLI", tags) },   /* (probe dos/procname) */
         { hasConsoleTask ? NP_ConsoleTask : TAG_IGNORE, (ULONG)consoleTask },
         { NP_StackSize, stackSize },
         { NP_Cli, TRUE },

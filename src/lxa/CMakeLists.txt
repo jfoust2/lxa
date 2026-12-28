@@ -90,6 +90,7 @@ set(LXA_CORE_SOURCES
     lxa_unimpl.c
     lxa_missing.c
     lxa_rtg.c
+    lxa_gfxhost.c
 )
 
 # Common compile options

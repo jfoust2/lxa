@@ -3416,6 +3416,94 @@ static inline __attribute__((always_inline)) BOOL gfx_text_row_direct(
     return TRUE;
 }
 
+/* flags of the host's pixel loops (src/lxa/lxa_gfxhost.h) */
+#define GFXHOST_JAM2        1
+#define GFXHOST_COMPLEMENT  2
+#define GFXHOST_INVERS      4
+
+/* Is the box (absolute coordinates) inside the bitmap and one visible
+ * ClipRect of the layer?  Then it can be drawn without clipping. */
+static BOOL gfx_box_unclipped(struct RastPort *rp, WORD x0, WORD y0, WORD x1, WORD y1)
+{
+    struct BitMap *bm = rp->BitMap;
+
+    if (x0 < 0 || y0 < 0 || x1 >= (WORD)gfx_bm_width(bm) || y1 >= (WORD)bm->Rows)
+        return FALSE;
+    if (rp->Layer)
+    {
+        struct ClipRect *cr;
+
+        for (cr = rp->Layer->ClipRect; cr; cr = cr->Next)
+            if (y0 >= cr->bounds.MinY && y1 <= cr->bounds.MaxY &&
+                x0 >= cr->bounds.MinX && x1 <= cr->bounds.MaxX)
+                return !cr->obscured;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+/*
+ * A one-bit template (row 0 starts at bit srcbit of src) drawn by the host;
+ * FALSE, with nothing drawn, when it has to be clipped or the bitmap is not
+ * planar.  RastPort coordinates.
+ */
+static BOOL gfx_template_direct(struct RastPort *rp, const UBYTE *src, WORD srcbit, LONG srcmod,
+                                WORD x0, WORD y0, WORD w, WORD h, UBYTE fg, UBYTE bg,
+                                BOOL jam2, BOOL complement, BOOL inv)
+{
+    struct BitMap *bm = rp->BitMap;
+    ULONG args[12];
+
+    if (rp->Layer)
+    {
+        x0 += LAYER_ORIGIN_X(rp->Layer);
+        y0 += LAYER_ORIGIN_Y(rp->Layer);
+    }
+    if (lxa_rtg_is(bm) || !gfx_box_unclipped(rp, x0, y0, (WORD)(x0 + w - 1), (WORD)(y0 + h - 1)))
+        return FALSE;
+    args[0] = (ULONG)bm;
+    args[1] = (ULONG)src;
+    args[2] = (ULONG)(LONG)srcbit;
+    args[3] = (ULONG)srcmod;
+    args[4] = (ULONG)(LONG)x0;
+    args[5] = (ULONG)(LONG)y0;
+    args[6] = (ULONG)(LONG)w;
+    args[7] = (ULONG)(LONG)h;
+    args[8] = fg;
+    args[9] = bg;
+    args[10] = rp->Mask;
+    args[11] = (jam2 ? GFXHOST_JAM2 : 0) | (complement ? GFXHOST_COMPLEMENT : 0) | (inv ? GFXHOST_INVERS : 0);
+    emucall1(EMU_CALL_GFX_TEMPLATE, (ULONG)args);
+    return TRUE;
+}
+
+/* a solid line that needs no clipping, drawn by the host; FALSE: not drawn */
+static BOOL gfx_line_direct(struct RastPort *rp, WORD x0, WORD y0, WORD x1, WORD y1, UBYTE pen, BOOL complement)
+{
+    ULONG args[8];
+
+    if (rp->Layer)
+    {
+        x0 += LAYER_ORIGIN_X(rp->Layer);
+        y0 += LAYER_ORIGIN_Y(rp->Layer);
+        x1 += LAYER_ORIGIN_X(rp->Layer);
+        y1 += LAYER_ORIGIN_Y(rp->Layer);
+    }
+    if (lxa_rtg_is(rp->BitMap) ||
+        !gfx_box_unclipped(rp, x0 < x1 ? x0 : x1, y0 < y1 ? y0 : y1, x0 > x1 ? x0 : x1, y0 > y1 ? y0 : y1))
+        return FALSE;
+    args[0] = (ULONG)rp->BitMap;
+    args[1] = (ULONG)(LONG)x0;
+    args[2] = (ULONG)(LONG)y0;
+    args[3] = (ULONG)(LONG)x1;
+    args[4] = (ULONG)(LONG)y1;
+    args[5] = pen;
+    args[6] = rp->Mask;
+    args[7] = complement ? GFXHOST_COMPLEMENT : 0;
+    emucall1(EMU_CALL_GFX_LINE, (ULONG)args);
+    return TRUE;
+}
+
 /* line/template pixel writer (defined with Draw()) */
 struct gfx_line_ctx
 {
@@ -3525,9 +3613,8 @@ static LONG _graphics_Text ( register struct GfxBase * GfxBase __asm("a6"),
     if (!colorfont)
     {
         WORD minx, maxx, left, right, adv, ox, tw, bpr, r;
-        BOOL prop = (font->tf_Flags & FPF_PROPORTIONAL) || font->tf_CharKern || font->tf_CharSpace;
         UBYTE stackbuf[192];
-        UBYTE *row, *orig, *mem = NULL;
+        UBYTE *row, *rows, *orig, *mem = NULL;
         ULONG memsize = 0;
         UBYTE dm = rp->DrawMode;
         BOOL complement = (dm & COMPLEMENT) != 0;
@@ -3544,82 +3631,66 @@ static LONG _graphics_Text ( register struct GfxBase * GfxBase __asm("a6"),
 
         if (tw > 0)
         {
+            WORD ysize = (WORD)font->tf_YSize, k;
+
+            /* the whole string as a template: ysize rows and one to copy to */
             bpr = (WORD)((((tw + 15) >> 4) << 1) + 2);
-            if (2 * bpr <= (WORD)sizeof(stackbuf))
-                row = stackbuf;
+            memsize = (ULONG)bpr * (ysize + 1);
+            if (memsize <= sizeof(stackbuf))
+            {
+                rows = stackbuf;
+                memsize = 0;
+            }
             else
             {
-                memsize = (ULONG)bpr * 2;
                 mem = (UBYTE *)AllocMem(memsize, MEMF_ANY);
-                row = mem;
+                rows = mem;
             }
-            if (row)
+            if (rows)
             {
-                orig = row + bpr;
+                orig = rows + (ULONG)bpr * ysize;
+                lxa_memset(rows, 0, (ULONG)bpr * ysize);
 
-                for (r = 0; r < font->tf_YSize; r++)
                 {
-                    WORD shift = 0, xx = 0, k;
-                    const UBYTE *src_row = NULL;
+                    ULONG args[9];
 
-                    lxa_memset(row, 0, (ULONG)bpr);
-                    if (rp->AlgoStyle & FSF_ITALIC)
-                    {
-                        WORD d = (WORD)(font->tf_Baseline - r);
-                        shift = (WORD)(d >= 0 ? d / 2 : -((1 - d) / 2));
-                    }
-                    if (font->tf_CharData && font->tf_CharLoc)
-                        src_row = (const UBYTE *)font->tf_CharData + (ULONG)r * (UWORD)font->tf_Modulo;
+                    args[0] = (ULONG)font;
+                    args[1] = (ULONG)string;
+                    args[2] = count;
+                    args[3] = (ULONG)rows;
+                    args[4] = (ULONG)bpr;
+                    args[5] = (ULONG)(LONG)tw;
+                    args[6] = (ULONG)(LONG)ox;
+                    args[7] = (ULONG)(LONG)rp->TxSpacing;
+                    args[8] = (rp->AlgoStyle & FSF_ITALIC) != 0;
+                    emucall1(EMU_CALL_GFX_GLYPHS, (ULONG)args);
+                }
 
-                    for (k = 0; k < (WORD)count; k++)
-                    {
-                        WORD idx = graphics_text_char_index(font, (UBYTE)string[k]);
-                        WORD gx = xx, gw, col;
-                        WORD gpos = 0;
-
-                        if (prop)
-                        {
-                            if (font->tf_CharKern)
-                                gx += ((WORD *)font->tf_CharKern)[idx];
-                            gw = font->tf_CharLoc ? graphics_text_glyph_width(font, idx) : font->tf_XSize;
-                            xx = (WORD)(gx + (font->tf_CharSpace ? ((WORD *)font->tf_CharSpace)[idx] : font->tf_XSize));
-                        }
-                        else
-                        {
-                            gw = font->tf_CharLoc ? graphics_text_glyph_width(font, idx) : font->tf_XSize;
-                            xx = (WORD)(xx + font->tf_XSize);
-                        }
-                        xx = (WORD)(xx + rp->TxSpacing);
-
-                        if (src_row)
-                            gpos = graphics_text_glyph_pos(font, idx);
-
-                        for (col = 0; col < gw; col++)
-                        {
-                            BOOL set;
-                            WORD px;
-                            if (src_row)
-                            {
-                                WORD bx = (WORD)(gpos + col);
-                                set = (src_row[bx >> 3] & (0x80 >> (bx & 7))) != 0;
-                            }
-                            else
-                                set = FALSE;
-                            px = (WORD)(gx + col + shift - ox);
-                            if (set && px >= 0 && px < tw)
-                                row[px >> 3] |= (UBYTE)(0x80 >> (px & 7));
-                        }
-                    }
-
+                row = rows;
+                for (r = 0; r < ysize; r++, row += bpr)
+                {
                     /* bold: the row ORed with itself shifted tf_BoldSmear
                      * pixels to the right (one copy, not a smear run) */
                     if ((rp->AlgoStyle & FSF_BOLD) && font->tf_BoldSmear > 0)
                     {
                         WORD px, s = font->tf_BoldSmear;
-                        lxa_memcpy(orig, row, (ULONG)bpr);
-                        for (px = s; px < tw; px++)
-                            if (orig[(px - s) >> 3] & (0x80 >> ((px - s) & 7)))
-                                row[px >> 3] |= (UBYTE)(0x80 >> (px & 7));
+
+                        if (s < 16)
+                        {
+                            UWORD *w = (UWORD *)row;
+
+                            px = (WORD)((tw - 1) >> 4);
+                            for (k = px; k >= 0; k--)
+                                w[k] |= (UWORD)((w[k] >> s) | (k ? w[k - 1] << (16 - s) : 0));
+                            w[px] &= (UWORD)(0xffff << (15 - ((tw - 1) & 15)));
+                        }
+                        else
+                        {
+                            lxa_memcpy(orig, row, (ULONG)bpr);
+                            for (px = s; px < tw; px++)
+                                if (orig[(px - s) >> 3] & (0x80 >> ((px - s) & 7)))
+                                    row[px >> 3] |= (UBYTE)(0x80 >> (px & 7));
+                        }
                     }
 
                     /* underline: the whole extent, except next to glyph pixels */
@@ -3634,8 +3705,17 @@ static LONG _graphics_Text ( register struct GfxBase * GfxBase __asm("a6"),
 #undef ORIG_BIT
                     }
 
-                    /* draw the template row as runs (RastPort coordinates;
-                     * gfx_fill_rect() clips through the layer) */
+                }
+
+                if (gfx_template_direct(rp, rows, 0, bpr, (WORD)(rp->cp_x + ox), (WORD)(rp->cp_y - font->tf_Baseline),
+                                        tw, ysize, fg, bg, jam2, complement, inv))
+                    ysize = 0;      /* done */
+
+                row = rows;
+                for (r = 0; r < ysize; r++, row += bpr)
+                {
+                    /* clipped: draw the template row as runs (RastPort
+                     * coordinates; gfx_fill_rect() clips through the layer) */
                     {
                         WORD px = 0;
                         WORD dy = (WORD)(rp->cp_y - font->tf_Baseline + r);
@@ -5379,7 +5459,9 @@ static void gfx_template_blit(struct RastPort *rp, const UBYTE *src, LONG xSrc, 
 
     if (xSize <= 0 || ySize <= 0)
         return;
-
+    if (gfx_template_direct(rp, src + (xSrc >> 3), (WORD)(xSrc & 7), srcMod, (WORD)xDest, (WORD)yDest,
+                            (WORD)xSize, (WORD)ySize, fg, bg, jam2, complement, inv))
+        return;
 
     for (row = 0; row < ySize; row++)
     {
@@ -5515,6 +5597,11 @@ static VOID _graphics_Draw ( register struct GfxBase * GfxBase __asm("a6"),
 
         if (dm & INVERSVID)
             ptrn = (UWORD)~ptrn;
+
+        /* fast path: a solid line that needs no clipping */
+        if (ptrn == 0xffff && y0 != y && (!complement || (rp->Flags & FRST_DOT)) &&
+            gfx_line_direct(rp, x0, y0, x, y, fg, complement))
+            goto done;
 
         /* fast path: horizontal and vertical lines drawn in one pen are
          * one-pixel rectangles (the common case for frames and boxes) */

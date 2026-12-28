@@ -141,7 +141,7 @@ runs.
 ### Fred Fish
 
 Forty-three random samples of twelve disks each were run on the Windows build between 2026-12-20 and
-2026-12-27: 513 disks, 4,704 programs, each started without arguments and left alone for about 12
+2026-12-28: 549 disks, 5,067 programs, each started without arguments and left alone for about 12
 emulated seconds.
 
 | status | programs |
@@ -163,7 +163,11 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 
 | program | Fish disk | notes |
 |---|---|---|
-| RainBench | 90 | pixel-identical since 0.17.17 |
+| ADoc, TKEd's installer | 747, 781 | *fixed*: the frame in reqtools' requesters; pixel-identical |
+| Angie 3.6, BCount 1.12, Alert 3.6 | 964, 716, 417 | *fixed*: screen position, clipped text, title length; pixel-identical |
+| AUSH 1.52 | 747 | *fixed*: its shell window waits for input |
+| MoG, AudioScope, MED 2.00, Klondike, Rubik, BattleForce | 599, 543, 349, 491, 362, 205 | opening screens as on 3.1 |
+| RainBench | 90 | as on 3.1 since 0.17.17 |
 | dbuf.gels, bigmap, memview | 33 | *fixed*: sprites and double-buffered moving objects; a display of the program's own |
 | Spin3 | 32 | *fixed*: the same; slower than on 3.1 |
 | HandShake 2.20c | 449 | *fixed*: hung at the start; opening screen as on 3.1 |

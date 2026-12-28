@@ -774,6 +774,8 @@ struct Task *U_allocTask (STRPTR name, LONG pri, ULONG stacksize, BOOL isProcess
     DPRINTF (LOG_DEBUG, "_util: U_allocTask() called, name=%s, pri=%ld, stacksize=%ld\n",
              name ? (char *) name : "NULL", pri, stacksize);
 
+    ULONG name_len = isProcess && name ? strlen ((const char *)name) + 1 : 0;
+
     stacksize = (stacksize+3)&~3;
 
     nml.nml_Node.ln_Succ = NULL;
@@ -785,7 +787,7 @@ struct Task *U_allocTask (STRPTR name, LONG pri, ULONG stacksize, BOOL isProcess
     nml.nml_NumEntries = 2;
 
     nml.nml_ME[0].me_Un.meu_Reqs = MEMF_CLEAR|MEMF_PUBLIC;
-    nml.nml_ME[0].me_Length      = isProcess ? PROCESS_ALLOC_SIZE : sizeof (struct Task);
+    nml.nml_ME[0].me_Length      = isProcess ? PROCESS_ALLOC_SIZE + name_len : sizeof (struct Task);
     nml.nml_ME[1].me_Un.meu_Reqs = MEMF_CLEAR;
     nml.nml_ME[1].me_Length      = stacksize;
 
@@ -800,6 +802,12 @@ struct Task *U_allocTask (STRPTR name, LONG pri, ULONG stacksize, BOOL isProcess
     newtask->tc_Node.ln_Type = isProcess ? NT_PROCESS : NT_TASK;
     newtask->tc_Node.ln_Pri  = pri;
     newtask->tc_Node.ln_Name = (char *)name;
+    if (name_len)
+    {
+        /* a process has a copy of its name (AmigaOS 3.1, probe dos/procname) */
+        newtask->tc_Node.ln_Name = (char *)newtask + PROCESS_ALLOC_SIZE;
+        CopyMem (name, newtask->tc_Node.ln_Name, name_len);
+    }
     newtask->tc_SPReg        = (APTR)((ULONG)ml->ml_ME[1].me_Addr+stacksize);
     newtask->tc_SPLower      = ml->ml_ME[1].me_Addr;
     newtask->tc_SPUpper      = newtask->tc_SPReg;

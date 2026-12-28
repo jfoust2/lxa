@@ -246,6 +246,13 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.19** (2026-12-28) - Fred Fish rounds 44 to 46 (36 disks, 363 programs; 549 disks and 5,067 programs in all; 165 of them compared with AmigaOS 3.1 side by side). Expected output of every new test comes from AmigaOS 3.1.
+- graphics: `Text()`, `BltTemplate()` and slanted and vertical lines take about the time they take on AmigaOS 3.1; a line of text took thirty times as long in emulated time.
+- graphics: `BltBitMap()` and its relatives do not clip at the edges of the source bitmap, the blitter goes on in memory (Fish 543 AudioScope's frame; probe `graphics/bltover`).
+- GadTools: `GT_RefreshWindow()` leaves `GENERIC_KIND` gadgets and buttons with imagery of their own alone: requesters of reqtools.library have the frame around their text again (Fish 747 ADoc, Fish 781 TKEd). `GTTX_Clipped` and `GTNM_Clipped`; long text without a border runs on, right-aligned text loses its start (Fish 716 BCount; probe `gadtools/textclip`).
+- Intuition: system requesters on interlaced and superhires screens have 3.1's spacing (Fish 599 MoG; probe `intuition/reqscreens`); window titles end where they end on 3.1 (Fish 417 Alert; probe `intuition/titlefit`); `ScreenPosition(SPOS_MAKEVISIBLE)` (Fish 964 Angie slid its screen down; probe `intuition/scrvisible`); an untitled public screen has its name as title (probe `intuition/pubtitle`).
+- dos: `*` and `CONSOLE:` open the console of the process when that is a CON: window, and the window stays until its last handle is closed (Fish 747 AUSH's shell ended at once; probe `dos/constar`); several processes can use one CON: window at a time; a process has a copy of its name, and the shells of `System()` and `Run` are called "Background CLI" (probe `dos/procname`).
+
 **Version 0.17.18** (2026-12-28) - The font requester. Expected output of every new test comes from AmigaOS 3.1.
 - asl: the font requester is laid out, drawn and used as on 3.1: the lists of names and sizes with their string gadgets, the sample, Plain/Bold/Italic/Underlined, the pens, the draw mode, the Control menu, all `ASLFO_*` tags of V40 and what it returns after OK and Cancel. lxa had a simple window that only knew one font. The pictures of 58 layouts are identical (probes `asl/fontreqlayout`, `asl/fontreq`, `asl/fontreq2`, `asl/fontreq3`).
 - GadTools: palettes with `GTPA_NumColors` and `GTPA_ColorTable`; the check mark of scaled checkboxes at every height (probe `gadtools/checkscale`); button texts in proportional fonts are centred as on 3.1; a click below the last line of a list selects the last line.

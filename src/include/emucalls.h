@@ -368,5 +368,10 @@
 /* LoadView(): d1=1: show the copper lists d2 (long frames) and d3 (short
  * frames of an interlaced display, or 0); d1=0: back to Intuition's screens */
 #define EMU_CALL_LOAD_VIEW           5209
+/* the pixel loops of Text(), BltTemplate() and Draw(); d1=argument block of
+ * LONGs (src/lxa/lxa_gfxhost.c) */
+#define EMU_CALL_GFX_GLYPHS          5210
+#define EMU_CALL_GFX_TEMPLATE        5211
+#define EMU_CALL_GFX_LINE            5212
 
 #endif

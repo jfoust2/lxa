@@ -721,14 +721,6 @@
  },
  {
   "lib": "intuition",
-  "function": "ScreenPosition",
-  "kind": "partial",
-  "detail": "partial: SPOS_MAKEVISIBLE ignored (Phase 256)",
-  "file": "src/rom/lxa_intuition.c",
-  "symbol": "_intuition_ScreenPosition"
- },
- {
-  "lib": "intuition",
   "function": "private0",
   "kind": "private",
   "detail": "private/reserved slot",

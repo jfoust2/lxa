@@ -1,0 +1,8 @@
+nothing: NULL / NULL
+PubName: LXAPUB / LXAPUB
+PubName, Title NULL: LXAPUB / LXAPUB
+PubName, Title: Title / Title
+Title, PubName: Title / Title
+NewScreen, PubName: LXAPUB / LXAPUB
+NewScreen with a title, PubName: NS / NS
+PubName, Title empty:  / 

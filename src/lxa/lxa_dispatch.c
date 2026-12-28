@@ -16,6 +16,7 @@
 #include "lxa_unimpl.h"
 #include "lxa_override.h"
 #include "lxa_rtg_host.h"
+#include "lxa_gfxhost.h"
 #include "amiga_ieee.h"
 
 bool g_program_exited = false;   /* Phase 220: lxa_program_exited() */
@@ -2114,6 +2115,18 @@ int op_illg(int level)
                                                   m68k_get_reg(NULL, M68K_REG_D5)));
             break;
 
+        case EMU_CALL_GFX_GLYPHS:
+            gfxhost_glyphs(m68k_get_reg(NULL, M68K_REG_D1));
+            break;
+
+        case EMU_CALL_GFX_TEMPLATE:
+            gfxhost_template(m68k_get_reg(NULL, M68K_REG_D1));
+            break;
+
+        case EMU_CALL_GFX_LINE:
+            gfxhost_line(m68k_get_reg(NULL, M68K_REG_D1));
+            break;
+
         case EMU_CALL_GFX_BLT_BITMAP:
         {
             /* BltBitMap() call cost measured on the reference */
@@ -2191,15 +2204,12 @@ int op_illg(int level)
 
             /* Read BitMap headers */
             uint16_t srcBpr   = m68k_read_memory_16(srcBM + 0);
-            uint16_t srcRows  = m68k_read_memory_16(srcBM + 2);
             uint8_t  srcDepth = m68k_read_memory_8 (srcBM + 5);
             uint16_t dstBpr   = m68k_read_memory_16(destBM + 0);
             uint16_t dstRows  = m68k_read_memory_16(destBM + 2);
             uint8_t  dstDepth = m68k_read_memory_8 (destBM + 5);
 
-            int srcWidth  = srcBpr * 8;
             int dstWidth  = dstBpr * 8;
-            int srcHeight = srcRows;
             int dstHeight = dstRows;
 
             /* Clip - same algorithm as m68k BltBitMapCore */
@@ -2211,8 +2221,9 @@ int op_illg(int level)
             if (dx < 0) { sx -= dx; aw += dx; dx = 0; }
             if (dy < 0) { sy -= dy; ah += dy; dy = 0; }
 
-            if (sx + aw > srcWidth)  aw = srcWidth  - sx;
-            if (sy + ah > srcHeight) ah = srcHeight - sy;
+            /* the source is not clipped to its size: the blitter goes on in
+             * memory (AmigaOS 3.1, probe graphics/bltover; Fish 543
+             * AudioScope's frame) */
             if (dx + aw > dstWidth)  aw = dstWidth  - dx;
             if (dy + ah > dstHeight) ah = dstHeight - dy;
 
@@ -2484,10 +2495,10 @@ int op_illg(int level)
                 vclock_consume((uint32_t)(ns * vclock_cpu_hz() / 1000000000ull));
             }
 
-            DPRINTF(LOG_DEBUG, "lxa_dispatch: BltBitMap srcBM=%08x destBM=%08x src=(%d,%d) dst=(%d,%d) size=%dx%d minterm=%02x mask=%02x srcBpr=%d srcRows=%d srcDepth=%d dstBpr=%d dstRows=%d dstDepth=%d aw=%d ah=%d planesAffected=%d\n",
+            DPRINTF(LOG_DEBUG, "lxa_dispatch: BltBitMap srcBM=%08x destBM=%08x src=(%d,%d) dst=(%d,%d) size=%dx%d minterm=%02x mask=%02x srcBpr=%d srcDepth=%d dstBpr=%d dstRows=%d dstDepth=%d aw=%d ah=%d planesAffected=%d\n",
                 srcBM, destBM, xSrc, ySrc, xDest, yDest, xSize, ySize,
                 (unsigned)minterm, (unsigned)planeMask,
-                (int)srcBpr, (int)srcRows, (int)srcDepth,
+                (int)srcBpr, (int)srcDepth,
                 (int)dstBpr, (int)dstRows, (int)dstDepth,
                 aw, ah, planesAffected);
             break;

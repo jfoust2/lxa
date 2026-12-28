@@ -22,13 +22,13 @@ implementing the function, never by deleting the macro.
 | gadtools | 0 | 1 | 6 |
 | graphics | 0 | 4 | 7 |
 | icon | 0 | 2 | 0 |
-| intuition | 3 | 11 | 10 |
+| intuition | 3 | 10 | 10 |
 | p96 | 0 | 0 | 1 |
 | rexxsyslib | 0 | 0 | 1 |
 | translator | 1 | 0 | 0 |
 | utility | 0 | 0 | 7 |
 | workbench | 0 | 0 | 3 |
-| **total** | **45** | **21** | **48** |
+| **total** | **45** | **20** | **48** |
 
 ## 68040
 
@@ -147,7 +147,6 @@ implementing the function, never by deleting the macro.
 - `OpenScreenTagList` — partial: ignores SA_DClip, SA_Overscan; SA_ErrorCode only for mode errors (Phase 256) (`src/rom/lxa_intuition.c`)
 - `OpenWindow` — partial: title bar height ignores screen font height (Phase 256) (`src/rom/lxa_intuition.c`)
 - `OpenWindowTagList` — partial: ignores WA_BackFill, WA_RptQueue, WA_Pointer, WA_BusyPointer, WA_Checkmark, WA_HelpGroup (Phase 256) (`src/rom/lxa_intuition.c`)
-- `ScreenPosition` — partial: SPOS_MAKEVISIBLE ignored (Phase 256) (`src/rom/lxa_intuition.c`)
 - `SetPubScreenModes` — partial: modes stored but SHANGHAI/POPPUBSCREEN ignored (Phase 256) (`src/rom/lxa_intuition.c`)
 - `UnlockPubScreenList` — partial: no-op, list is never locked (Phase 256) (`src/rom/lxa_intuition.c`)
 - `private0` — private/reserved slot (`src/rom/lxa_intuition.c`)
