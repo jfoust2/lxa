@@ -119,7 +119,7 @@ TEST_F(MiscTest, AslFontRequestVarargs) {
     RunCyclesWithVBlank(20, 50000);
 
     int cancel_x = window_info.x + window_info.width - 8 - 60 + 30;
-    int cancel_y = window_info.y + window_info.height - 20 - 14 + 7;
+    int cancel_y = window_info.y + window_info.height - 12 - 7;
 
     Click(cancel_x, cancel_y);
     RunCyclesWithVBlank(20, 50000);

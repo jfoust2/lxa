@@ -75,6 +75,17 @@ def probe_fonts(src):
         return wb31_fonts_dir() if FONTS_MARKER in f.read() else None
 
 
+TIME_MARKER = re.compile(r"rdd: time (\d+)")
+
+
+def probe_time(src):
+    """A probe that needs more emulated time than --timeout says so with
+    "rdd: time <seconds>" in its source; the result is in milliseconds."""
+    with open(src, encoding="latin-1") as f:
+        m = TIME_MARKER.search(f.read())
+    return int(m.group(1)) * 1000 if m else None
+
+
 def programs(build):
     out = []
     with open(os.path.join(ROOT, "samples", "CMakeLists.txt")) as f:
@@ -97,6 +108,7 @@ def programs(build):
                 if os.path.exists(host):
                     out.append({"name": rel, "src": "tests/probes/%s" % lib, "host": host, "probe": True,
                                 "expected": os.path.join(pdir, lib, name + ".ref.out"),
+                                "timeout": probe_time(os.path.join(pdir, lib, fn)),
                                 "fonts": probe_fonts(os.path.join(pdir, lib, fn)),
                                 "profile": probe_profile(os.path.join(pdir, lib, fn))})
     # Shell parity scripts (Phase 221): tests/shell_parity/<name>.script runs
@@ -212,7 +224,8 @@ def run_ref_chunk(chunk, timeout_ms, profile="aga"):
                         if "unknown command" not in str(e1):
                             raise
                         agent.cmd("RUN >%s %s" % (outf, prog))
-                    lines = agent.cmd("WAIT_EXIT %d" % timeout_ms, timeout=timeout_ms / 1000 + 30)
+                    wait = p.get("timeout") or timeout_ms
+                    lines = agent.cmd("WAIT_EXIT %d" % wait, timeout=wait / 1000 + 30)
                     res["rc"] = int([ln for ln in lines if ln.startswith("RC ")][0].split()[1])
                     res["status"] = "exit"
                 except AgentError as e:
@@ -327,8 +340,9 @@ def run_lxa(progs, build, jobs, timeout_ms):
             if p.get("profile", "aga") != "aga":
                 extra += ["--profile", p["profile"]]
             r = subprocess.run([sys.executable, "-m", "rdd.suite_ref", "--lxa-one", p["name"], "--build", build,
-                                "--timeout", str(timeout_ms), "--result", tmp] + extra, capture_output=True,
-                               encoding="latin-1", env=env, cwd=ROOT, timeout=timeout_ms / 1000 * 10 + 60)
+                                "--timeout", str(p.get("timeout") or timeout_ms), "--result", tmp] + extra, capture_output=True,
+                               encoding="latin-1", env=env, cwd=ROOT,
+                               timeout=(p.get("timeout") or timeout_ms) / 1000 * 10 + 60)
         except subprocess.TimeoutExpired:
             os.unlink(tmp)
             return {"name": p["name"], "status": "hang", "stdout": "", "error": "wall-clock timeout"}

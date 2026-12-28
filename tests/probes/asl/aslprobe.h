@@ -29,6 +29,7 @@ struct Library *AslBase;
 static struct TagItem tags[24];
 static int ntags;
 static struct FileRequester *fr;
+static ULONG reqtype = ASL_FileRequest;
 static volatile LONG answer = -1;       /* AslRequest()'s result, -1: still open */
 static struct IOStdReq *in;
 static UBYTE glyph[128][8];
@@ -242,7 +243,7 @@ static struct Window *open_requester(void)
     struct Window *before = IntuitionBase->ActiveWindow, *w;
     int i;
 
-    fr = AllocAslRequest(ASL_FileRequest, tags);
+    fr = AllocAslRequest(reqtype, tags);
     answer = -1;
     CreateNewProcTags(NP_Entry, (ULONG)child, NP_StackSize, 16384, NP_Name, (ULONG)"asl probe", TAG_DONE);
     for (i = 0; i < 150; i++) {

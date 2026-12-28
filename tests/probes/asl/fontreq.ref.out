@@ -1,0 +1,94 @@
+-- cancel at once
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e NAME
+answer 0 [topaz] 8 0 65 pens 1 0 0 [topaz] 8 128 1 no tags 30 20 318 198 
+-- OK at once
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e NAME
+answer 1 [topaz.font] 8 0 65 pens 1 0 0 [topaz.font] 8 128 65 no tags 30 20 318 198 
+-- the name list
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e NAME
+birch: [birch] [8] amber >birch Cedar dogwood Elm_tree_wit topaz / >10 14  0x44bd2ff1
+dogwood: [dogwood] [8] amber birch Cedar >dogwood Elm_tree_wit topaz / 7 >8 9 10 11 12 13 15 17 18  0x3564265e
+amber: [amber] [8] >amber birch Cedar dogwood Elm_tree_wit topaz / >8 9 11 20  0x3564265e
+Elm: [Elm_tree_with_long_name] [8] amber birch Cedar dogwood >Elm_tree_wit topaz / >24  0x286862db
+Cedar: [Cedar] [8] amber birch >Cedar dogwood Elm_tree_wit topaz / >8  0x3564265e
+below the last: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e
+birch: [birch] [8] amber >birch Cedar dogwood Elm_tree_wit topaz / >10 14  0x44bd2ff1
+answer 1 [birch.font] 8 0 32 pens 1 0 0 [birch.font] 8 128 32 no tags 30 20 318 198 
+-- the size list
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e NAME
+dogwood: [dogwood] [8] amber birch Cedar >dogwood Elm_tree_wit topaz / 7 >8 9 10 11 12 13 15 17 18  0x3564265e
+row 4: [dogwood] [11] amber birch Cedar >dogwood Elm_tree_wit topaz / 7 8 9 10 >11 12 13 15 17 18  0x6faf8d5b
+row 8: [dogwood] [17] amber birch Cedar >dogwood Elm_tree_wit topaz / 7 8 9 10 11 12 13 15 >17 18  0xbf4e2cfe
+amber: [amber] [17] >amber birch Cedar dogwood Elm_tree_wit topaz / 8 9 11 >20  0x71aa62e3
+birch: [birch] [17] amber >birch Cedar dogwood Elm_tree_wit topaz / 8 10 >14  0x94ad5714
+dogwood: [dogwood] [17] amber birch Cedar >dogwood Elm_tree_wit topaz / 7 8 9 10 11 12 13 15 >17 18  0xbf4e2cfe
+answer 1 [dogwood.font] 17 0 66 pens 1 0 0 [dogwood.font] 17 128 66 no tags 30 20 318 198 
+-- double click on a name
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e NAME
+birch: [birch] [8] amber >birch Cedar dogwood Elm_tree_wit topaz / >8 10 14 17  0x44bd2ff1
+answer -1 (cancelled) [topaz] 8 0 32 pens 1 0 0 [topaz] 8 128 1 no tags 30 20 318 198 
+-- double click on a size
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e NAME
+9: [dogwood] [9] amber birch Cedar >dogwood Elm_tree_wit topaz / 7 8 >9 10 11 12 13 15 17 18  0x2f76aabf
+answer -1 (cancelled) [topaz] 9 0 66 pens 1 0 0 [topaz] 8 128 1 no tags 30 20 318 198 
+-- styles
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 P--- 0x3564265e NAME
+bold: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 -B-- 0xa563ede7
+italic: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 -BI- 0x20f7aba4
+underlined: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 -BIU 0xbbd11039
+plain: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 P--- 0x3564265e
+plain again: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 P--- 0x3564265e
+italic: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 --I- 0x8f20721e
+italic again: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 P--- 0x3564265e
+underlined: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 ---U 0x26baab36
+dogwood: [dogwood] [8] amber birch Cedar >dogwood Elm_tree_wit topaz / 7 >8 9 10 11 12 13 ---U 0x3a7ce2c3
+answer 1 [dogwood.font] 8 1 66 pens 1 0 0 [dogwood.font] 8 129 66 no tags 30 20 318 230 
+-- pens and mode
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 P--- 0x3564265e NAME
+text 2: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 P--- 0x8536fa5d
+field 3: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 P--- 0xc465c1b0
+mode: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 P--- 0xc465c1b0
+mode: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 P--- 0xc465c1b0
+mode: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 P--- 0xc465c1b0
+mode twice: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 P--- 0xc465c1b0
+answer 1 [topaz.font] 8 0 65 pens 2 3 2 [topaz.font] 8 128 65 no tags 30 20 318 230 
+-- pens, mode, cancel
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9 P--- 0x3564265e NAME
+all: [amber] [8] >amber birch Cedar dogwood Elm_tree_wit topaz / >8 9 11 17 20 -B-- 0x5465fa27
+answer 0 [topaz] 8 2 66 pens 1 0 0 [topaz] 8 128 1 no tags 30 20 318 230 
+-- typing a name
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e NAME
+clear: [] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e NAME
+a: [a] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e NAME
+Return: [amber] [8] >amber birch Cedar dogwood Elm_tree_wit topaz /  0xe591525f SIZE
+ced: [ced] [8] >amber birch Cedar dogwood Elm_tree_wit topaz /  0xe591525f NAME
+Return: [Cedar] [8] amber birch >Cedar dogwood Elm_tree_wit topaz /  0xe591525f SIZE
+zz: [zz] [8] amber birch >Cedar dogwood Elm_tree_wit topaz /  0xe591525f NAME
+Return: [amber] [8] >amber birch Cedar dogwood Elm_tree_wit topaz /  0xe591525f SIZE
+empty, Return: [] [8] >amber birch Cedar dogwood Elm_tree_wit topaz /  0xe591525f SIZE
+answer 1 [.font] 8 0 65 pens 1 0 0 [.font] 8 128 65 no tags 30 20 318 198 
+-- typing a size
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e NAME
+clear: [amber] [] >amber birch Cedar dogwood Elm_tree_wit topaz / >8 9 11 17 20  0x3564265e SIZE
+9: [amber] [9] >amber birch Cedar dogwood Elm_tree_wit topaz / >8 9 11 17 20  0x3564265e SIZE
+Return: [amber] [9] >amber birch Cedar dogwood Elm_tree_wit topaz / 8 >9 11 17 20  0x2f76aabf NAME
+13: [amber] [13] >amber birch Cedar dogwood Elm_tree_wit topaz / 8 >9 11 17 20  0x2f76aabf SIZE
+Return: [amber] [13] >amber birch Cedar dogwood Elm_tree_wit topaz / 8 9 11 >17 20  0x9e0ce77b NAME
+dogwood: [dogwood] [13] amber birch Cedar >dogwood Elm_tree_wit topaz / 7 8 9 10 11 12 >13 15 17 18  0x6d447f97
+14, Return: [dogwood] [14] amber birch Cedar >dogwood Elm_tree_wit topaz / 7 8 9 10 11 12 13 >15 17 18  0xaa3b0a9f NAME
+55, Return: [dogwood] [24] amber birch Cedar >dogwood Elm_tree_wit topaz / 7 8 9 10 11 12 13 15 17 >18  0x45664fe7 NAME
+empty, Return: [dogwood] [5] amber birch Cedar >dogwood Elm_tree_wit topaz / >7 8 9 10 11 12 13 15 17 18  0xd82d7293 NAME
+answer 1 [dogwood.font] 5 0 0 pens 1 0 0 [dogwood.font] 5 128 0 no tags 30 20 318 198 
+-- typing a size, then OK
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e NAME
+answer 1 [amber.font] 14 0 66 pens 1 0 0 [amber.font] 14 128 66 no tags 30 20 318 198 
+-- typing a name, then OK
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e NAME
+answer 1 [a.font] 8 0 65 pens 1 0 0 [a.font] 8 128 65 no tags 30 20 318 198 
+-- typing a wrong name, then OK
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e NAME
+answer 1 [z.font] 8 0 65 pens 1 0 0 [z.font] 8 128 65 no tags 30 20 318 198 
+-- typing a name and Return twice
+open: [topaz] [8] amber birch Cedar dogwood Elm_tree_wit >topaz / >8 9  0x3564265e NAME
+Return: [amber] [8] >amber birch Cedar dogwood Elm_tree_wit topaz /  0xe591525f NAME
+answer -1 (cancelled) [topaz] 8 0 65 pens 1 0 0 [topaz] 8 128 1 no tags 30 20 318 198 

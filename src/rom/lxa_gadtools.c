@@ -138,6 +138,8 @@ struct GTGadgetData
     UBYTE max_pixel_given;  /* GTSL_MaxPixelLen was in the tag list */
     UWORD pal_depth;
     UWORD pal_offset;
+    UWORD pal_n;                /* colours (GTPA_NumColors, V39) */
+    const UBYTE *pal_table;     /* their pens (GTPA_ColorTable, V39) */
     WORD pal_cols, pal_rows;
     BOOL pal_indicator;         /* GTPA_IndicatorWidth/Height: the selected colour is framed */
     BOOL border;            /* GTTX_Border / GTNM_Border */
@@ -431,6 +433,12 @@ static LONG gt_list_count(struct List *list)
 static void gt_scroller_values(LONG top, LONG total, LONG visible, UWORD *pot, UWORD *body);
 
 /* LISTVIEW line height (tests/probes/gadtools/lvspacing) */
+/* the pen of a palette's cell */
+static UWORD gt_palette_pen(struct GTGadgetData *data, WORD i)
+{
+    return data->pal_table ? data->pal_table[i] : data->pal_offset + i;
+}
+
 static WORD gt_lv_item_height(struct GTGadgetData *data)
 {
     return data->lv_ih > 0 ? data->lv_ih : gt_font_ysize(data->font);
@@ -602,11 +610,12 @@ LONG _gadtools_HandleClick(register struct Gadget *gad __asm("a0"),
 
             if (data->lv_readonly || !list || list == (struct List *)~0)
                 return -1;
+            /* below the last item: the last item (probe asl/fontreq) */
             for (n = list->lh_Head; n->ln_Succ; n = n->ln_Succ, k++)
-                if (k == i)
+                if (k == i || !n->ln_Succ->ln_Succ)
                 {
-                    data->value = i;
-                    return i;
+                    data->value = k;
+                    return k;
                 }
             return -1;
         }
@@ -624,9 +633,9 @@ LONG _gadtools_HandleClick(register struct Gadget *gad __asm("a0"),
             if (r < 0) r = 0;
             if (r >= rows) r = rows - 1;
             i = r * cols + c;
-            if (i < 0 || i >= (1 << data->pal_depth))
+            if (i < 0 || i >= data->pal_n)
                 return -1;
-            data->value = data->pal_offset + i;
+            data->value = gt_palette_pen(data, i);
             return data->value;
         }
         default:
@@ -2184,7 +2193,13 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
             data->value = (LONG)GetTagData(GTPA_Color, 1, taglist);
             data->pal_indicator = FindTagItem(GTPA_IndicatorWidth, taglist) ||
                                   FindTagItem(GTPA_IndicatorHeight, taglist);
-            n = 1 << data->pal_depth;
+            /* GTPA_NumColors (V39) wins over the depth; an odd number of
+             * colours stays in one row (probe asl/fontreqlayout) */
+            n = (WORD)GetTagData(GTPA_NumColors, 1UL << data->pal_depth, taglist);
+            if (n < 1)
+                n = 1;
+            data->pal_n = n;
+            data->pal_table = (const UBYTE *)GetTagData(GTPA_ColorTable, 0, taglist);
             if (data->vi && data->vi->vi_DrawInfo && data->vi->vi_DrawInfo->dri_Resolution.X &&
                 data->vi->vi_DrawInfo->dri_Resolution.Y)
             {
@@ -2213,8 +2228,10 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
                 WORD cw = (W - 5) / cols - 3, ch = (H - 3) / (n / cols) - 1;
                 ULONG pw, ph, a;
 
-                if (cw <= 0 || ch <= 0)
+                if ((cw <= 0 || ch <= 0) && !(cols & 1))
                     continue;
+                if (cw <= 0 || ch <= 0)
+                    break;
                 pw = (ULONG)cw * rx;
                 ph = (ULONG)ch * ry;
                 a = pw > ph ? pw - ph : ph - pw;
@@ -2226,6 +2243,8 @@ struct Gadget * _gadtools_CreateGadgetA ( register struct GadToolsBase *GadTools
                     bestb = ph;
                     bestc = cols;
                 }
+                if (cols & 1)
+                    break;
             }
             cols = bestc;
             rows = n / cols;
@@ -2573,6 +2592,95 @@ static void gt_draw_prop(struct RastPort *rp, struct Gadget *pg, WORD x, WORD y,
     }
 }
 
+/* The check mark of 26 pixel wide checkboxes (GTCB_Scaled) of 6 to 30 rows on
+ * AmigaOS 3.1 (probe gadtools/checkscale): the first row of each height, where
+ * its rows start in the table, and the rows (bit 15 = column 5). */
+#define GT_CHECK_MINH 6
+#define GT_CHECK_MAXH 30
+static const UBYTE g_gt_check_first[] =
+{
+    1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3,
+    4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6
+};
+static const UWORD g_gt_check_start[] =
+{
+    0, 4, 9, 15, 20, 26, 33, 41, 50, 58, 67, 77, 88,
+    100, 111, 123, 136, 150, 165, 179, 194, 210, 227, 245, 262, 280
+};
+static const UWORD g_gt_check_rows[] =
+{
+    0x000e, 0x0030, 0x3cc0, 0x0f00, 0x000e, 0x0038, 0x3ce0, 0x1fc0,
+    0x0700, 0x000e, 0x0018, 0x0070, 0x3cc0, 0x1f80, 0x0700, 0x000e,
+    0x0018, 0x3860, 0x1cc0, 0x0700, 0x000e, 0x0018, 0x0070, 0x3cc0,
+    0x1f80, 0x0700, 0x000e, 0x0018, 0x0030, 0x3860, 0x1cc0, 0x0f80,
+    0x0700, 0x000e, 0x0018, 0x0030, 0x0060, 0x3860, 0x1cc0, 0x0f80,
+    0x0700, 0x000e, 0x0018, 0x0038, 0x0070, 0x3860, 0x1cc0, 0x0fc0,
+    0x0f80, 0x0700, 0x000e, 0x0018, 0x0030, 0x0060, 0x3860, 0x1cc0,
+    0x0f80, 0x0700, 0x000e, 0x0018, 0x0018, 0x0030, 0x3860, 0x1cc0,
+    0x0cc0, 0x0f80, 0x0700, 0x000e, 0x0018, 0x0018, 0x0030, 0x0060,
+    0x3860, 0x1cc0, 0x0c80, 0x0f80, 0x0700, 0x000e, 0x0018, 0x0018,
+    0x0030, 0x0070, 0x3860, 0x1cc0, 0x1cc0, 0x0f80, 0x0f80, 0x0700,
+    0x000e, 0x0018, 0x0018, 0x0030, 0x0030, 0x0060, 0x3860, 0x1cc0,
+    0x1cc0, 0x0f80, 0x0f80, 0x0700, 0x000e, 0x0018, 0x0018, 0x0030,
+    0x0030, 0x3860, 0x1840, 0x1cc0, 0x0c80, 0x0f80, 0x0700, 0x000e,
+    0x0018, 0x0018, 0x0030, 0x0030, 0x0060, 0x3860, 0x1cc0, 0x1cc0,
+    0x0f80, 0x0f80, 0x0700, 0x000e, 0x001c, 0x0018, 0x0038, 0x0030,
+    0x0070, 0x3860, 0x18e0, 0x1cc0, 0x0dc0, 0x0f80, 0x0780, 0x0700,
+    0x000e, 0x000c, 0x0018, 0x0018, 0x0030, 0x0030, 0x0060, 0x3860,
+    0x18c0, 0x1cc0, 0x0d80, 0x0f80, 0x0700, 0x0700, 0x000e, 0x000c,
+    0x0018, 0x0018, 0x0030, 0x0030, 0x0060, 0x3860, 0x38e0, 0x1cc0,
+    0x1dc0, 0x0f80, 0x0f80, 0x0700, 0x0700, 0x000e, 0x000c, 0x0018,
+    0x0018, 0x0030, 0x0030, 0x0060, 0x3860, 0x18c0, 0x1cc0, 0x0d80,
+    0x0f80, 0x0700, 0x0700, 0x000e, 0x000c, 0x0018, 0x0018, 0x0030,
+    0x0030, 0x0060, 0x3860, 0x3860, 0x1cc0, 0x1cc0, 0x0f80, 0x0f80,
+    0x0700, 0x0700, 0x000e, 0x000c, 0x0018, 0x0018, 0x0030, 0x0030,
+    0x0030, 0x0060, 0x3860, 0x3840, 0x1cc0, 0x1cc0, 0x0f80, 0x0f80,
+    0x0700, 0x0700, 0x000e, 0x000c, 0x0018, 0x0018, 0x0038, 0x0030,
+    0x0030, 0x0060, 0x3860, 0x3860, 0x1cc0, 0x1cc0, 0x0fc0, 0x0f80,
+    0x0f80, 0x0700, 0x0700, 0x000e, 0x000c, 0x0018, 0x0018, 0x0018,
+    0x0030, 0x0030, 0x0070, 0x0060, 0x3860, 0x38c0, 0x1cc0, 0x1cc0,
+    0x0f80, 0x0f80, 0x0f80, 0x0700, 0x0700, 0x000e, 0x000c, 0x0018,
+    0x0018, 0x0018, 0x0030, 0x0030, 0x0060, 0x3860, 0x3860, 0x1cc0,
+    0x1cc0, 0x0cc0, 0x0f80, 0x0f80, 0x0700, 0x0700, 0x000e, 0x000c,
+    0x0018, 0x0018, 0x0018, 0x0030, 0x0030, 0x0070, 0x0060, 0x3860,
+    0x38c0, 0x1cc0, 0x1cc0, 0x0f80, 0x0f80, 0x0f80, 0x0700, 0x0700
+};
+
+/* the check mark of a scaled checkbox; other widths and heights are stretched
+ * from the closest one of the table */
+static void gt_draw_check(struct RastPort *rp, WORD x, WORD y, WORD w, WORD h, UWORD pen)
+{
+    WORD sh = h < GT_CHECK_MINH ? GT_CHECK_MINH : h > GT_CHECK_MAXH ? GT_CHECK_MAXH : h;
+    WORD i = sh - GT_CHECK_MINH, r, c, run;
+
+    if (w < 2 || h < 2)
+        return;
+    SetAPen(rp, pen);
+    for (r = 1; r < h - 1; r++)
+    {
+        WORD sr = (WORD)((LONG)r * (sh - 1) / (h - 1)) - g_gt_check_first[i];
+        UWORD bits;
+
+        if (sr < 0 || sr >= g_gt_check_start[i + 1] - g_gt_check_start[i])
+            continue;
+        bits = g_gt_check_rows[g_gt_check_start[i] + sr];
+        run = -1;
+        for (c = 2; c <= w - 2; c++)
+        {
+            WORD sc = (WORD)(((LONG)c * 25 + (w - 1) / 2) / (w - 1)) - 5;
+            BOOL on = c < w - 2 && sc >= 0 && sc < 16 && (bits & (0x8000 >> sc));
+
+            if (on && run < 0)
+                run = c;
+            else if (!on && run >= 0)
+            {
+                RectFill(rp, x + run, y + r, x + c - 1, y + r);
+                run = -1;
+            }
+        }
+    }
+}
+
 static void gt_draw_cycle_glyph(struct RastPort *rp, WORD x, WORD y, WORD gh)
 {
     /* 3.1 cycle glyph (9 wide, gh high, gh >= 9) */
@@ -2684,7 +2792,7 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
                 WORD len = gt_strlen(data->label);
                 if (data->label_in)
                 {
-                    WORD tl = TextLength(rp, data->label, len);
+                    WORD tl = gt_label_text_width(rp->Font, data->label, len);
                     gt_draw_text(rp, L + ((W - tl + 1) >> 1), T + ((H - fh + 1) >> 1), data->label, len,
                                  sel ? pens[FILLTEXTPEN] : pens[data->label_pen], data->underline_pos);
                 }
@@ -2709,29 +2817,8 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
             else
             {
                 lxa_draw_frame(rp, FRAME_BUTTON, FALSE, mgl, mgt, w, h, IDS_NORMAL, FALSE, pens);
-                if (data->value && w == 26 && h == 13)
-                {
-                    /* 26x13 (GTCB_Scaled with a topaz 8 row, asl.library's
-                     * AutoScroll box): 3.1's scaled check glyph, columns
-                     * 2..23 of rows 1..11 (scenario gallery-asl-screenmode) */
-                    static const ULONG glyph[11] = {
-                        0x000000, 0x000070, 0x0000c0, 0x0001c0, 0x000380, 0x01c300,
-                        0x00e600, 0x007e00, 0x007c00, 0x003800, 0x000000
-                    };
-                    WORD r, c;
-
-                    SetAPen(rp, pens[TEXTPEN]);
-                    for (r = 0; r < 11; r++)
-                        for (c = 2; c < 24; c++)
-                            if (glyph[r] & (1UL << (23 - c)))
-                                WritePixel(rp, mgl + c, mgt + 1 + r);
-                }
-                else if (data->value)
-                {
-                    SetAPen(rp, pens[TEXTPEN]);
-                    RectFill(rp, mgl + w / 3, mgt + h / 2, mgl + w / 2, mgt + h - 3);
-                    RectFill(rp, mgl + w / 2, mgt + 2, mgl + 2 * w / 3, mgt + h / 2);
-                }
+                if (data->value)
+                    gt_draw_check(rp, mgl, mgt, w, h, pens[TEXTPEN]);
             }
             gt_draw_label_chain(rp, mg, mgl, mgt, data, pens);
             if (disabled)
@@ -2981,9 +3068,17 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
 
         case GT_KIND_PALETTE:
         {
-            WORD ncol = 1 << data->pal_depth;
+            WORD ncol = data->pal_n;
             WORD cols = data->pal_cols ? data->pal_cols : ncol, rows = data->pal_rows ? data->pal_rows : 1;
-            WORD i, bw, bh;
+            WORD i, bw, bh, sel = 0;
+
+            /* a colour that is not in the palette marks the first cell */
+            for (i = 0; i < ncol; i++)
+                if (data->value == gt_palette_pen(data, i))
+                {
+                    sel = i;
+                    break;
+                }
 
             /* AmigaOS 3.1: cells on a (W - 5) / cols by (H - 3) / rows
              * pitch, 3 pixels apart and one row apart; with an indicator
@@ -3002,19 +3097,19 @@ BOOL _gadtools_RenderGadget(register struct Window *win __asm("a0"),
 
                 if (bw < 4 || bh < 2)
                     break;
-                if (data->pal_indicator && data->value == data->pal_offset + i)
+                if (data->pal_indicator && i == sel)
                 {
                     /* the colour is one pixel inside its frame */
                     lxa_draw_frame(rp, FRAME_BUTTON, TRUE, x - 2, y - 1, bw + 1, bh + 1,
                                    IDS_NORMAL, FALSE, pens);
                     if (bw >= 6 && bh >= 4)
                     {
-                        SetAPen(rp, data->pal_offset + i);
+                        SetAPen(rp, gt_palette_pen(data, i));
                         RectFill(rp, x + 1, y + 1, x + bw - 5, y + bh - 3);
                     }
                     continue;
                 }
-                SetAPen(rp, data->pal_offset + i);
+                SetAPen(rp, gt_palette_pen(data, i));
                 RectFill(rp, x, y, x + bw - 4, y + bh - 2);
             }
             gt_draw_label_chain(rp, mg, mgl, mgt, data, pens);

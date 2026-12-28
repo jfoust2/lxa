@@ -2934,6 +2934,7 @@ struct GfxBase * __g_lxa_graphics_InitLib    ( register struct GfxBase *graphics
     graphicsb->bsblttl = NULL;
     graphicsb->BlitOwner = NULL;
     graphicsb->BlitNest = 0;
+    g_topaz8_font.tf_Message.mn_Node.ln_Pri = 10;   /* found first (probe graphics/addfont) */
     AddTail(&graphicsb->TextFonts, (struct Node *)&g_topaz8_font);
     AddTail(&graphicsb->TextFonts, (struct Node *)&g_topaz9_font);
 
@@ -8104,8 +8105,8 @@ static VOID _graphics_AddFont ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct TextFont * textFont __asm("a1"))
 {
     /* graphics.doc AddFont(): the font becomes public in GfxBase->TextFonts.
-     * It goes to the front of the list so OpenFont() finds it before older
-     * fonts of the same name and size. */
+     * They are in the order of their priorities, new ones behind older
+     * ones of the same priority (probe graphics/addfont). */
     struct Node *node;
 
     DPRINTF (LOG_DEBUG, "_graphics: AddFont(textFont=%p)\n", textFont);
@@ -8119,7 +8120,7 @@ static VOID _graphics_AddFont ( register struct GfxBase * GfxBase __asm("a6"),
     node->ln_Type = NT_FONT;
     textFont->tf_Flags = (UBYTE)(textFont->tf_Flags & ~FPF_REMOVED);
     textFont->tf_Accessors = 0;
-    AddHead(&GfxBase->TextFonts, node);
+    Enqueue(&GfxBase->TextFonts, node);
     Permit();
 }
 

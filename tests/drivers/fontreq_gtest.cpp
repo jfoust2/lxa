@@ -70,12 +70,10 @@ TEST_F(FontReqTest, WindowPositionAndSize) {
 }
 
 TEST_F(FontReqTest, CancelButton) {
-    // Cancel button is at bottom-right of window
-    // Layout: margin=8, btnWidth=60, btnHeight=14
-    //   X = winWidth - margin - btnWidth + btnWidth/2
-    //   Y = winHeight - 20 - btnHeight + btnHeight/2
-    int cancel_x = window_info.x + window_info.width - 8 - 60 + 30;
-    int cancel_y = window_info.y + window_info.height - 20 - 14 + 7;
+    // 60x14 buttons 8 pixels from the window's sides, 12 above its bottom
+    // (probe asl/fontreqlayout)
+    int cancel_x = window_info.x + window_info.width - 8 - 30;
+    int cancel_y = window_info.y + window_info.height - 12 - 7;
     
     ClearOutput();
     bool exited = ActivateAndWaitForExit(cancel_x, cancel_y);
@@ -88,12 +86,9 @@ TEST_F(FontReqTest, CancelButton) {
 }
 
 TEST_F(FontReqTest, OKButtonSelectsFont) {
-    // OK button is at bottom-left of window
-    // Layout: margin=8, btnWidth=60, btnHeight=14
-    //   X = margin + btnWidth/2
-    //   Y = winHeight - 20 - btnHeight + btnHeight/2
+    // OK is at the bottom left
     int ok_x = window_info.x + 8 + 30;
-    int ok_y = window_info.y + window_info.height - 20 - 14 + 7;
+    int ok_y = window_info.y + window_info.height - 12 - 7;
     
     ClearOutput();
     bool exited = ActivateAndWaitForExit(ok_x, ok_y);

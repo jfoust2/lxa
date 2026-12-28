@@ -1,0 +1,14 @@
+a: topaz8 pri 10 topaz9 pri 0 a
+open 8 -> 0
+b: topaz8 pri 10 topaz9 pri 0 a b
+open 8 -> 0
+c: topaz8 pri 10 c topaz9 pri 0 a b
+open 8 -> 2
+d: topaz8 pri 10 c topaz9 pri 0 a b d
+open 8 -> 2
+e: topaz8 pri 10 c topaz9 pri 0 a b e d
+open 8 -> 2
+open 9 -> 2
+open 10 -> 4
+open 10 bold -> 4
+removed: topaz8 pri 10 topaz9 pri 0

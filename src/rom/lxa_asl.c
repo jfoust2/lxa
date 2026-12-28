@@ -2,8 +2,7 @@
  * lxa asl.library implementation
  *
  * Provides the ASL (AmigaOS Standard Library) requester API.
- * The file and screen mode requesters are laid out and behave as those of
- * AmigaOS 3.1; the font requester is still a simplified one.
+ * The requesters are laid out and behave as those of AmigaOS 3.1.
  */
 
 #include <exec/types.h>
@@ -47,6 +46,13 @@
 #include <inline/utility.h>
 #include <libraries/asl.h>
 
+#include <graphics/regions.h>
+#include <diskfont/diskfont.h>
+#include <clib/diskfont_protos.h>
+#include <inline/diskfont.h>
+#include <clib/layers_protos.h>
+#include <inline/layers.h>
+
 #include "util.h"
 
 #define VERSION    40
@@ -68,6 +74,8 @@ struct GfxBase *GfxBase = NULL;
 struct IntuitionBase *IntuitionBase = NULL;
 struct Library *GadToolsBase = NULL;
 struct UtilityBase *UtilityBase = NULL;
+struct Library *DiskfontBase = NULL;     /* opened by the first font request */
+struct Library *LayersBase = NULL;
 
 /* AslBase structure */
 struct AslBase {
@@ -146,15 +154,27 @@ struct LXAFontRequester {
     STRPTR        fo_CancelText;
     struct Window *fo_Window;
     struct Screen *fo_Screen;
-    UWORD         fo_MinHeight;     /* Minimum font height to display */
-    UWORD         fo_MaxHeight;     /* Maximum font height to display */
-    STRPTR        fo_InitialName;   /* Initial font name from tags */
-    UWORD         fo_InitialSize;   /* Initial font size from tags */
-    UBYTE         fo_InitialStyle;  /* Initial style from tags */
-    UBYTE         fo_InitialFlags;  /* Initial flags from tags */
-    ULONG         fo_RequestFlags;  /* ASLFO_Flags */
-    BOOL          fo_DoStyle;       /* Show style buttons? */
-    BOOL          fo_FixedWidthOnly;/* Restrict to fixed-width fonts? */
+    STRPTR        fo_PubScreenName;
+    BOOL          fo_PrivateIDCMP;
+    BOOL          fo_SleepWindow;
+    struct Hook  *fo_IntuiMsgFunc;
+    struct Hook  *fo_FilterFunc;
+    APTR          fo_HookFunc;      /* the V36 callback */
+    BOOL          fo_HookFilter;    /* ... wants FOF_FILTERFUNC */
+    BOOL          fo_HookMsg;       /* ... FOF_INTUIFUNC */
+    struct TextAttr *fo_TextAttr;
+    UWORD         fo_MinHeight;     /* the sizes to choose from */
+    UWORD         fo_MaxHeight;
+    BOOL          fo_DoFrontPen;
+    BOOL          fo_DoBackPen;
+    BOOL          fo_DoStyle;
+    BOOL          fo_DoDrawMode;
+    BOOL          fo_FixedWidthOnly;
+    UWORD         fo_MaxFrontPen;
+    UWORD         fo_MaxBackPen;
+    UBYTE        *fo_FrontPens;     /* color tables */
+    UBYTE        *fo_BackPens;
+    STRPTR       *fo_ModeList;
 };
 
 /* Internal ScreenModeRequester structure - public prefix matches NDK ScreenModeRequester. */
@@ -206,11 +226,6 @@ struct LXAScreenModeRequester {
     BOOL          sm_DoOverscanType;
     BOOL          sm_DoAutoScroll;
 };
-
-/* Gadget IDs - Font Requester */
-#define GID_FONT_OK      10
-#define GID_FONT_CANCEL  11
-#define GID_FONT_LIST    12
 
 /*
  * Library init/open/close/expunge
@@ -372,24 +387,122 @@ static void asl_clear_file_arglist(struct LXAFileRequester *fr)
     fr->fr_NumArgs = 0;
 }
 
-static void asl_set_font_selection(struct LXAFontRequester *fo, CONST_STRPTR name, UWORD size, UBYTE style, UBYTE flags)
+static void asl_set_font_name(struct LXAFontRequester *fo, CONST_STRPTR name)
 {
-    if (!fo)
-        return;
-
-    if (fo->fo_Attr.ta_Name)
-        asl_strfree(fo->fo_Attr.ta_Name);
-
-    fo->fo_Attr.ta_Name = asl_strdup(name ? name : (CONST_STRPTR)"topaz.font");
-    fo->fo_Attr.ta_YSize = size ? size : 8;
-    fo->fo_Attr.ta_Style = style;
-    fo->fo_Attr.ta_Flags = flags;
-
+    asl_strfree(fo->fo_Attr.ta_Name);
+    fo->fo_Attr.ta_Name = asl_strdup(name);
     fo->fo_TAttr.tta_Name = fo->fo_Attr.ta_Name;
-    fo->fo_TAttr.tta_YSize = fo->fo_Attr.ta_YSize;
-    fo->fo_TAttr.tta_Style = fo->fo_Attr.ta_Style;
-    fo->fo_TAttr.tta_Flags = fo->fo_Attr.ta_Flags;
-    fo->fo_TAttr.tta_Tags = NULL;
+}
+
+/* the font requester AllocAslRequest() of 3.1 returns */
+static void fo_init_defaults(struct LXAFontRequester *fo)
+{
+    fo->fo_LeftEdge = 30;
+    fo->fo_TopEdge = 20;
+    fo->fo_Width = 318;
+    fo->fo_Height = 198;
+    asl_set_font_name(fo, (CONST_STRPTR)"topaz");
+    fo->fo_Attr.ta_YSize = fo->fo_TAttr.tta_YSize = 8;
+    fo->fo_Attr.ta_Style = fo->fo_TAttr.tta_Style = FSF_TAGGED;
+    fo->fo_Attr.ta_Flags = fo->fo_TAttr.tta_Flags = FPF_ROMFONT;
+    fo->fo_FrontPen = 1;
+    fo->fo_MinHeight = 5;
+    fo->fo_MaxHeight = 24;
+}
+
+/* block a window's input and show the busy pointer over it */
+static BOOL asl_sleep(struct Requester *req, struct Window *win)
+{
+    InitRequester(req);
+    if (!Request(req, win))
+        return FALSE;
+    SetWindowPointer(win, WA_BusyPointer, TRUE, TAG_END);
+    return TRUE;
+}
+
+static void asl_wake(struct Requester *req, struct Window *win)
+{
+    EndRequest(req, win);
+    SetWindowPointer(win, TAG_END);
+}
+
+/* a requester's window and menu; a port shared with the parent window stays */
+static void asl_close_window(struct Window *win, struct Menu *menu, BOOL shared_port)
+{
+    if (menu)
+    {
+        ClearMenuStrip(win);
+        FreeMenus(menu);
+    }
+    if (shared_port)
+    {
+        struct IntuiMessage *m;
+        struct Node *succ;
+
+        Forbid();
+        for (m = (struct IntuiMessage *)win->UserPort->mp_MsgList.lh_Head;
+             (succ = m->ExecMessage.mn_Node.ln_Succ) != NULL; m = (struct IntuiMessage *)succ)
+        {
+            if (m->IDCMPWindow == win)
+            {
+                Remove((struct Node *)m);
+                ReplyMsg((struct Message *)m);
+            }
+        }
+        win->UserPort = NULL;
+        ModifyIDCMP(win, 0);
+        Permit();
+    }
+    CloseWindow(win);
+}
+
+/* the buttons: all as wide as the widest one and evenly spread or, with too
+ * little room, 4 pixels apart, where a button wider than an equal share
+ * keeps its width and the others share the rest; bw[]: the
+ * natural widths, then the real ones */
+static void asl_place_buttons(WORD count, WORD left, WORD avail, WORD *bx, WORD *bw)
+{
+    WORD i, max = 0;
+
+    for (i = 0; i < count; i++)
+        if (bw[i] > max)
+            max = bw[i];
+    if (count * max + 4 * (count - 1) <= avail)
+    {
+        WORD step = (avail - max) / (count - 1);
+
+        for (i = 0; i < count; i++)
+        {
+            bw[i] = max;
+            bx[i] = left + i * step;
+        }
+    }
+    else
+    {
+        BOOL fixed[4], again = TRUE;
+        WORD rest = avail - 4 * (count - 1), n = count;
+
+        for (i = 0; i < count; i++)
+            fixed[i] = FALSE;
+        while (again && n > 0)
+        {
+            again = FALSE;
+            for (i = 0; i < count && n > 0; i++)
+                if (!fixed[i] && bw[i] > rest / n)
+                {
+                    fixed[i] = TRUE;
+                    rest -= bw[i];
+                    n--;
+                    again = TRUE;
+                }
+        }
+        for (i = 0; i < count; i++)
+        {
+            if (!fixed[i])
+                bw[i] = rest / n;
+            bx[i] = i ? bx[i - 1] + bw[i - 1] + 4 : left;
+        }
+    }
 }
 
 /* what AllocAslRequest() of 3.1 fills in */
@@ -580,16 +693,25 @@ static void parse_fo_tags(struct LXAFontRequester *fo, struct TagItem *tagList)
                 fo->fo_Height = (WORD)tag->ti_Data;
                 break;
             case ASLFO_InitialName:
-                fo->fo_InitialName = (STRPTR)tag->ti_Data;
+                asl_set_font_name(fo, tag->ti_Data ? (CONST_STRPTR)tag->ti_Data : (CONST_STRPTR)"");
                 break;
             case ASLFO_InitialSize:
-                fo->fo_InitialSize = (UWORD)tag->ti_Data;
+                fo->fo_Attr.ta_YSize = fo->fo_TAttr.tta_YSize = (UWORD)tag->ti_Data;
                 break;
             case ASLFO_InitialStyle:
-                fo->fo_InitialStyle = (UBYTE)tag->ti_Data;
+                fo->fo_Attr.ta_Style = fo->fo_TAttr.tta_Style = (UBYTE)tag->ti_Data;
                 break;
             case ASLFO_InitialFlags:
-                fo->fo_InitialFlags = (UBYTE)tag->ti_Data;
+                fo->fo_Attr.ta_Flags = fo->fo_TAttr.tta_Flags = (UBYTE)tag->ti_Data;
+                break;
+            case ASLFO_InitialFrontPen:
+                fo->fo_FrontPen = (UBYTE)tag->ti_Data;
+                break;
+            case ASLFO_InitialBackPen:
+                fo->fo_BackPen = (UBYTE)tag->ti_Data;
+                break;
+            case ASLFO_InitialDrawMode:
+                fo->fo_DrawMode = (UBYTE)tag->ti_Data;
                 break;
             case ASLFO_MinHeight:
                 fo->fo_MinHeight = (UWORD)tag->ti_Data;
@@ -607,15 +729,65 @@ static void parse_fo_tags(struct LXAFontRequester *fo, struct TagItem *tagList)
                 fo->fo_UserData = (APTR)tag->ti_Data;
                 break;
             case ASLFO_Flags:
-                fo->fo_RequestFlags = tag->ti_Data;
+                fo->fo_DoFrontPen = (tag->ti_Data & FOF_DOFRONTPEN) ? TRUE : FALSE;
+                fo->fo_DoBackPen = (tag->ti_Data & FOF_DOBACKPEN) ? TRUE : FALSE;
                 fo->fo_DoStyle = (tag->ti_Data & FOF_DOSTYLE) ? TRUE : FALSE;
+                fo->fo_DoDrawMode = (tag->ti_Data & FOF_DODRAWMODE) ? TRUE : FALSE;
                 fo->fo_FixedWidthOnly = (tag->ti_Data & FOF_FIXEDWIDTHONLY) ? TRUE : FALSE;
+                fo->fo_PrivateIDCMP = (tag->ti_Data & FOF_PRIVATEIDCMP) ? TRUE : FALSE;
+                fo->fo_HookMsg = (tag->ti_Data & FOF_INTUIFUNC) ? TRUE : FALSE;
+                fo->fo_HookFilter = (tag->ti_Data & FOF_FILTERFUNC) ? TRUE : FALSE;
+                break;
+            case ASLFO_DoFrontPen:
+                fo->fo_DoFrontPen = tag->ti_Data ? TRUE : FALSE;
+                break;
+            case ASLFO_DoBackPen:
+                fo->fo_DoBackPen = tag->ti_Data ? TRUE : FALSE;
                 break;
             case ASLFO_DoStyle:
-                fo->fo_DoStyle = (BOOL)tag->ti_Data;
+                fo->fo_DoStyle = tag->ti_Data ? TRUE : FALSE;
+                break;
+            case ASLFO_DoDrawMode:
+                fo->fo_DoDrawMode = tag->ti_Data ? TRUE : FALSE;
                 break;
             case ASLFO_FixedWidthOnly:
-                fo->fo_FixedWidthOnly = (BOOL)tag->ti_Data;
+                fo->fo_FixedWidthOnly = tag->ti_Data ? TRUE : FALSE;
+                break;
+            case ASLFO_PrivateIDCMP:
+                fo->fo_PrivateIDCMP = tag->ti_Data ? TRUE : FALSE;
+                break;
+            case ASLFO_SleepWindow:
+                fo->fo_SleepWindow = tag->ti_Data ? TRUE : FALSE;
+                break;
+            case ASLFO_IntuiMsgFunc:
+                fo->fo_IntuiMsgFunc = (struct Hook *)tag->ti_Data;
+                break;
+            case ASLFO_FilterFunc:
+                fo->fo_FilterFunc = (struct Hook *)tag->ti_Data;
+                break;
+            case ASLFO_HookFunc:
+                fo->fo_HookFunc = (APTR)tag->ti_Data;
+                break;
+            case ASLFO_PubScreenName:
+                fo->fo_PubScreenName = (STRPTR)tag->ti_Data;
+                break;
+            case ASLFO_TextAttr:
+                fo->fo_TextAttr = (struct TextAttr *)tag->ti_Data;
+                break;
+            case ASLFO_MaxFrontPen:
+                fo->fo_MaxFrontPen = (UWORD)tag->ti_Data;
+                break;
+            case ASLFO_MaxBackPen:
+                fo->fo_MaxBackPen = (UWORD)tag->ti_Data;
+                break;
+            case ASLFO_FrontPens:
+                fo->fo_FrontPens = (UBYTE *)tag->ti_Data;
+                break;
+            case ASLFO_BackPens:
+                fo->fo_BackPens = (UBYTE *)tag->ti_Data;
+                break;
+            case ASLFO_ModeList:
+                fo->fo_ModeList = (STRPTR *)tag->ti_Data;
                 break;
         }
     }
@@ -1322,13 +1494,15 @@ static CONST_STRPTR fr_cancel_text(struct FRSession *s)
     return s->fr->fr_CancelText ? (CONST_STRPTR)s->fr->fr_CancelText : (CONST_STRPTR)"Cancel";
 }
 
-/* the four buttons' natural widths: the text and 12 pixels */
+/* the four buttons' natural widths: the text, a digit and 4 pixels */
 static void fr_button_widths(struct FRSession *s, WORD w[4])
 {
-    w[0] = fr_tlen(s, (const UBYTE *)fr_ok_text(s)) + 12;
-    w[1] = fr_tlen(s, (const UBYTE *)"Volumes") + 12;
-    w[2] = fr_tlen(s, (const UBYTE *)"Parent") + 12;
-    w[3] = fr_tlen(s, (const UBYTE *)fr_cancel_text(s)) + 12;
+    WORD d = fr_tlen(s, (const UBYTE *)"0") + 4;
+
+    w[0] = fr_tlen(s, (const UBYTE *)fr_ok_text(s)) + d;
+    w[1] = fr_tlen(s, (const UBYTE *)"Volumes") + d;
+    w[2] = fr_tlen(s, (const UBYTE *)"Parent") + d;
+    w[3] = fr_tlen(s, (const UBYTE *)fr_cancel_text(s)) + d;
 }
 
 static WORD fr_rows(struct FRSession *s)
@@ -1345,55 +1519,6 @@ static void fr_min_size(struct FRSession *s, WORD bl, WORD bt, WORD br, WORD bb)
     /* three lines; the pattern gadget costs two pixels of them */
     s->minh = bt + 2 + 3 * (s->fh + 1) + 4 - (s->fr->fr_DoPatterns ? 2 : 0) +
               fr_rows(s) * (bh + 2) + 4 + bh + 2 + bb;
-}
-
-/* the buttons: all as wide as the widest one and evenly spread or, with too
- * little room, 4 pixels apart, where a button wider than an equal share
- * keeps its width and the others share the rest */
-static void fr_place_buttons(struct FRSession *s, WORD left, WORD avail, WORD bx[4], WORD bw[4])
-{
-    WORD i, max = 0;
-
-    fr_button_widths(s, bw);
-    for (i = 0; i < 4; i++)
-        if (bw[i] > max)
-            max = bw[i];
-    if (4 * max + 12 <= avail)
-    {
-        WORD step = (avail - max) / 3;
-
-        for (i = 0; i < 4; i++)
-        {
-            bw[i] = max;
-            bx[i] = left + i * step;
-        }
-    }
-    else
-    {
-        BOOL fixed[4], again = TRUE;
-        WORD rest = avail - 12, n = 4;
-
-        for (i = 0; i < 4; i++)
-            fixed[i] = FALSE;
-        while (again && n > 0)
-        {
-            again = FALSE;
-            for (i = 0; i < 4 && n > 0; i++)
-                if (!fixed[i] && bw[i] > rest / n)
-                {
-                    fixed[i] = TRUE;
-                    rest -= bw[i];
-                    n--;
-                    again = TRUE;
-                }
-        }
-        for (i = 0; i < 4; i++)
-        {
-            if (!fixed[i])
-                bw[i] = rest / n;
-            bx[i] = i ? bx[i - 1] + bw[i - 1] + 4 : left;
-        }
-    }
 }
 
 static struct Gadget *fr_create_gadgets(struct FRSession *s)
@@ -1418,7 +1543,8 @@ static struct Gadget *fr_create_gadgets(struct FRSession *s)
     ng.ng_TextAttr = &s->ta;
     ng.ng_VisualInfo = s->vi;
 
-    fr_place_buttons(s, bl + 4, avail, bx, bw);
+    fr_button_widths(s, bw);
+    asl_place_buttons(4, bl + 4, avail, bx, bw);
     text[0] = fr_ok_text(s);
     text[1] = (CONST_STRPTR)"Volumes";
     text[2] = (CONST_STRPTR)"Parent";
@@ -1996,14 +2122,7 @@ static BOOL fr_open_window(struct FRSession *s)
         SetMenuStrip(s->win, s->menu);
 
     if (fr->fr_SleepWindow && fr->fr_Window)
-    {
-        InitRequester(&s->sleep_req);
-        if (Request(&s->sleep_req, fr->fr_Window))
-        {
-            s->sleeping = TRUE;
-            SetWindowPointer(fr->fr_Window, WA_BusyPointer, TRUE, TAG_END);
-        }
-    }
+        s->sleeping = asl_sleep(&s->sleep_req, fr->fr_Window);
     return TRUE;
 }
 
@@ -2012,35 +2131,8 @@ static void fr_close_window(struct FRSession *s)
     struct LXAFileRequester *fr = s->fr;
 
     if (s->sleeping)
-    {
-        EndRequest(&s->sleep_req, fr->fr_Window);
-        SetWindowPointer(fr->fr_Window, TAG_END);
-    }
-    if (s->menu)
-    {
-        ClearMenuStrip(s->win);
-        FreeMenus(s->menu);
-    }
-    if (s->shared_port)
-    {
-        struct IntuiMessage *m;
-        struct Node *succ;
-
-        Forbid();
-        for (m = (struct IntuiMessage *)s->win->UserPort->mp_MsgList.lh_Head;
-             (succ = m->ExecMessage.mn_Node.ln_Succ) != NULL; m = (struct IntuiMessage *)succ)
-        {
-            if (m->IDCMPWindow == s->win)
-            {
-                Remove((struct Node *)m);
-                ReplyMsg((struct Message *)m);
-            }
-        }
-        s->win->UserPort = NULL;
-        ModifyIDCMP(s->win, 0);
-        Permit();
-    }
-    CloseWindow(s->win);
+        asl_wake(&s->sleep_req, fr->fr_Window);
+    asl_close_window(s->win, s->menu, s->shared_port);
     if (s->glist)
         FreeGadgets(s->glist);
 }
@@ -2215,275 +2307,1227 @@ out:
     return result;
 }
 
-/* Display the font requester window and handle interaction */
-static BOOL do_font_request(struct LXAFontRequester *fo)
+/*
+ * ==== The font requester ====
+ *
+ * Layout and behaviour of AmigaOS 3.1's (asl.library 40), measured on the
+ * reference: probes asl/fontreqlayout, asl/fontreq, asl/fontreq2 and
+ * asl/fontreq3.
+ */
+
+/* gadget IDs, those of 3.1 */
+#define FOG_OK          1
+#define FOG_CANCEL      2
+#define FOG_LIST        3
+#define FOG_NAME        4
+#define FOG_SIZES       5
+#define FOG_SIZE        6
+#define FOG_PLAIN       7
+#define FOG_BOLD        8
+#define FOG_ITALIC      9
+#define FOG_UNDERLINED  10
+#define FOG_FRONT       11
+#define FOG_BACK        12
+#define FOG_MODE        13
+
+#define FO_NAME_LEN     34
+
+struct FOSize
 {
-    LXA_UNIMPLEMENTED("asl", "AslRequest", "partial: simplified font requester - own drawing instead of 3.1's GadTools layout, no Control menu, no size list/style/pen/draw-mode gadgets as on 3.1 (Phase 258)");
-    struct NewWindow nw;
-    struct Window *win;
-    struct Screen *scr;
-    struct IntuiMessage *imsg;
-    struct Gadget *gadList = NULL, *gad, *lastGad = NULL;
-    struct RastPort *rp;
-    BOOL result = FALSE;
-    BOOL done = FALSE;
-    WORD winWidth, winHeight;
-    WORD btnWidth = 60, btnHeight = 14;
-    WORD margin = 8;
-    WORD listTop, listHeight;
-    WORD entryY;
-    WORD fontCount = 0;
-    
-    DPRINTF(LOG_DEBUG, "_asl: do_font_request()\n");
-    
-    /* Get screen to open on */
-    if (fo->fo_Window)
+    struct Node node;           /* ln_Name = text */
+    UWORD       size;
+    UBYTE       text[8];
+};
+
+struct FOFamily
+{
+    struct Node node;           /* ln_Name = name */
+    struct List sizes;
+    UBYTE       name[FO_NAME_LEN];  /* without ".font" */
+};
+
+struct FOSession
+{
+    struct LXAFontRequester *fo;
+    struct Screen   *scr;
+    BOOL             pub_locked;
+    struct Window   *win;
+    APTR             vi;
+    struct DrawInfo *dri;
+    struct TextAttr  ta;        /* the requester's font */
+    struct TextFont *font;
+    WORD             fh, cw;    /* its height and the width of a digit */
+    struct Gadget   *glist;
+    struct Gadget   *g_list, *g_name, *g_sizes, *g_size, *g_style[4], *g_front, *g_back, *g_mode;
+    struct Gadget   *want_active;
+    struct Menu     *menu;
+    WORD             minw, minh;
+    WORD             sx, sy, sw, sh;    /* the sample's box */
+    /* the fonts */
+    struct List      families;
+    struct List      no_sizes;          /* an empty list */
+    LONG             fam_idx, size_idx;
+    struct List     *sizes;
+    struct TextFont *sample;
+    /* the selection: the name the sizes and the sample belong to may be an
+     * unknown one; the list then shows the next name */
+    UBYTE            name[FO_NAME_LEN];
+    UWORD            size;
+    UBYTE            style, flags;
+    UBYTE            front, back, mode;
+    /* the initial one ("Restore") */
+    UBYTE            i_name[FO_NAME_LEN];
+    UWORD            i_size;
+    UBYTE            i_style, i_flags, i_front, i_back, i_mode;
+    UBYTE            result_name[FO_NAME_LEN + 6];
+    struct Requester sleep_req;
+    BOOL             sleeping;
+    BOOL             shared_port;
+    BOOL             done, result;
+};
+
+static struct NewMenu g_fo_newmenu[] =
+{
+    { NM_TITLE, (STRPTR)"Control",     NULL,        0, 0, NULL },
+    { NM_ITEM,  (STRPTR)"Last Font",   (STRPTR)"L", 0, 0, NULL },
+    { NM_ITEM,  (STRPTR)"Next Font",   (STRPTR)"N", 0, 0, NULL },
+    { NM_ITEM,  NM_BARLABEL,           NULL,        0, 0, NULL },
+    { NM_ITEM,  (STRPTR)"Restore",     (STRPTR)"R", 0, 0, NULL },
+    { NM_ITEM,  (STRPTR)"Rescan Disk", (STRPTR)"D", 0, 0, NULL },
+    { NM_ITEM,  NM_BARLABEL,           NULL,        0, 0, NULL },
+    { NM_ITEM,  (STRPTR)"OK",          (STRPTR)"O", 0, 0, NULL },
+    { NM_ITEM,  (STRPTR)"Cancel",      (STRPTR)"C", 0, 0, NULL },
+    { NM_END,   NULL,                  NULL,        0, 0, NULL }
+};
+
+#define FO_MENU_LAST     0
+#define FO_MENU_NEXT     1
+#define FO_MENU_RESTORE  3
+#define FO_MENU_RESCAN   4
+#define FO_MENU_OK       6
+#define FO_MENU_CANCEL   7
+
+static STRPTR g_fo_modes[] =
+{
+    (STRPTR)"Mode:", (STRPTR)"Text", (STRPTR)"Text+Field", (STRPTR)"Complement", NULL
+};
+
+static const UBYTE g_fo_sample[] =
+    "123 AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz!@#$%^&*()";
+
+/* the styles behind the Plain, Bold, Italic and Underlined gadgets */
+static const UBYTE g_fo_style_bits[4] = { 0, FSF_BOLD, FSF_ITALIC, FSF_UNDERLINED };
+static STRPTR g_fo_style_names[4] =
+{
+    (STRPTR)"Plain", (STRPTR)"Bold", (STRPTR)"Italic", (STRPTR)"Underlined"
+};
+
+/* ---- the fonts ---------------------------------------------------------- */
+
+static void fo_free_fonts(struct FOSession *s)
+{
+    struct FOFamily *f;
+    struct Node *n;
+
+    while ((f = (struct FOFamily *)RemHead(&s->families)) != NULL)
     {
-        scr = fo->fo_Window->WScreen;
+        while ((n = RemHead(&f->sizes)) != NULL)
+            FreeVec(n);
+        FreeVec(f);
     }
-    else if (fo->fo_Screen)
+    s->sizes = &s->no_sizes;
+}
+
+/* a name without ".font" */
+static void fo_strip(UBYTE *dst, const UBYTE *src)
+{
+    WORD len;
+
+    fr_copy(dst, src, FO_NAME_LEN);
+    len = fr_len(dst);
+    if (len >= 5 && Stricmp((STRPTR)dst + len - 5, (STRPTR)".font") == 0)
+        dst[len - 5] = '\0';
+}
+
+static void fo_full_name(UBYTE *dst, const UBYTE *name)
+{
+    fr_copy(dst, name, FO_NAME_LEN);
+    fr_copy(dst + fr_len(dst), (const UBYTE *)".font", 6);
+}
+
+static BOOL fo_accept(struct FOSession *s, struct TextAttr *ta)
+{
+    struct LXAFontRequester *fo = s->fo;
+
+    if (fo->fo_FixedWidthOnly && (ta->ta_Flags & FPF_PROPORTIONAL))
+        return FALSE;
+    if (fo->fo_FilterFunc)
+        return CallHookPkt(fo->fo_FilterFunc, fo, ta) != 0;
+    if (fo->fo_HookFunc && fo->fo_HookFilter)
+        return ((ULONG (*)(ULONG, APTR, APTR))fo->fo_HookFunc)(FOF_FILTERFUNC, ta, fo) != 0;
+    return TRUE;
+}
+
+/* one font of AvailFonts(): its family, sorted by name, and its size; a
+ * family stays in the list when none of its sizes is allowed */
+static void fo_add_font(struct FOSession *s, struct TextAttr *ta)
+{
+    struct FOFamily *f;
+    struct FOSize *z;
+    struct Node *n, *pred;
+    UBYTE name[FO_NAME_LEN];
+    LONG c = 1;
+
+    if (!ta->ta_Name || !fo_accept(s, ta))
+        return;
+    fo_strip(name, (const UBYTE *)ta->ta_Name);
+    pred = NULL;
+    for (n = s->families.lh_Head; n->ln_Succ; n = n->ln_Succ)
     {
-        scr = fo->fo_Screen;
+        c = Stricmp((STRPTR)name, (STRPTR)n->ln_Name);
+        if (c <= 0)
+            break;
+        pred = n;
     }
+    if (n->ln_Succ && c == 0)
+        f = (struct FOFamily *)n;
     else
     {
-        scr = NULL;
+        f = (struct FOFamily *)AllocVec(sizeof(*f), MEMF_PUBLIC | MEMF_CLEAR);
+        if (!f)
+            return;
+        fr_copy(f->name, name, sizeof(f->name));
+        f->node.ln_Name = (char *)f->name;
+        NEWLIST(&f->sizes);
+        Insert(&s->families, &f->node, pred);
     }
-    
-    /* Set defaults */
-    winWidth = fo->fo_Width > 0 ? fo->fo_Width : 300;
-    winHeight = fo->fo_Height > 0 ? fo->fo_Height : 200;
-    
-    /* Determine window position and clamp to screen bounds */
+
+    if (ta->ta_YSize < s->fo->fo_MinHeight || ta->ta_YSize > s->fo->fo_MaxHeight)
+        return;
+    pred = NULL;
+    for (n = f->sizes.lh_Head; n->ln_Succ; n = n->ln_Succ)
     {
-        WORD scrWidth = 640, scrHeight = 256;
-        WORD winLeft, winTop;
-        
-        if (scr)
+        if (((struct FOSize *)n)->size == ta->ta_YSize)
+            return;
+        if (((struct FOSize *)n)->size > ta->ta_YSize)
+            break;
+        pred = n;
+    }
+    z = (struct FOSize *)AllocVec(sizeof(*z), MEMF_PUBLIC | MEMF_CLEAR);
+    if (!z)
+        return;
+    z->size = ta->ta_YSize;
+    fr_putnum(z->text, z->size);
+    z->node.ln_Name = (char *)z->text;
+    Insert(&f->sizes, &z->node, pred);
+}
+
+static void fo_load_fonts(struct FOSession *s)
+{
+    LONG size = 8192, more;
+    struct AvailFontsHeader *afh;
+    UWORD i;
+
+    fo_free_fonts(s);
+    for (;;)
+    {
+        afh = (struct AvailFontsHeader *)AllocVec(size, MEMF_PUBLIC | MEMF_CLEAR);
+        if (!afh)
+            return;
+        /* scaled fonts in memory are offered too, as on 3.1 */
+        more = AvailFonts((STRPTR)afh, size, AFF_MEMORY | AFF_SCALED | AFF_DISK);
+        if (more <= 0)
+            break;
+        FreeVec(afh);
+        size += more + 1024;    /* (memory fonts may come in between) */
+    }
+    if (more == 0)
+        for (i = 0; i < afh->afh_NumEntries; i++)
+            fo_add_font(s, &((struct AvailFonts *)(afh + 1))[i].af_Attr);
+    FreeVec(afh);
+}
+
+static struct Node *fo_node(struct List *l, LONG idx)
+{
+    struct Node *n;
+
+    if (idx < 0)
+        return NULL;
+    for (n = l->lh_Head; n->ln_Succ; n = n->ln_Succ)
+        if (idx-- == 0)
+            return n;
+    return NULL;
+}
+
+/* the first size that is not smaller, else the largest */
+static void fo_find_size(struct FOSession *s)
+{
+    struct Node *n;
+    LONG i = 0;
+
+    s->size_idx = -1;
+    for (n = s->sizes->lh_Head; n->ln_Succ; n = n->ln_Succ, i++)
+    {
+        s->size_idx = i;
+        if (((struct FOSize *)n)->size >= s->size)
+            break;
+    }
+}
+
+/* The list's line for s->name: this name or the next one, behind the last
+ * name the first.  Only the exact name has sizes to show. */
+static void fo_find_name(struct FOSession *s)
+{
+    struct Node *n;
+    LONG i = 0, c;
+
+    s->sizes = &s->no_sizes;
+    s->fam_idx = -1;
+    for (n = s->families.lh_Head; n->ln_Succ; n = n->ln_Succ, i++)
+    {
+        c = Stricmp((STRPTR)n->ln_Name, (STRPTR)s->name);
+        if (c >= 0)
         {
-            scrWidth = scr->Width;
-            scrHeight = scr->Height;
+            s->fam_idx = i;
+            if (c == 0)
+                s->sizes = &((struct FOFamily *)n)->sizes;
+            break;
         }
-        
-        winLeft = fo->fo_LeftEdge >= 0 ? fo->fo_LeftEdge : 50;
-        winTop = fo->fo_TopEdge >= 0 ? fo->fo_TopEdge : 30;
-        
-        if (winHeight > scrHeight - winTop)
-            winHeight = scrHeight - winTop;
-        if (winWidth > scrWidth - winLeft)
-            winWidth = scrWidth - winLeft;
-        if (winHeight < 100)
-            winHeight = 100;
-        if (winWidth < 200)
-            winWidth = 200;
     }
-    
-    /* Create OK button */
-    gad = AllocMem(sizeof(struct Gadget), MEMF_PUBLIC | MEMF_CLEAR);
-    if (!gad) goto cleanup;
-    gadList = gad;
-    lastGad = gad;
-    
-    gad->LeftEdge = margin;
-    gad->TopEdge = winHeight - 20 - btnHeight;
-    gad->Width = btnWidth;
-    gad->Height = btnHeight;
-    gad->GadgetID = GID_FONT_OK;
-    gad->GadgetType = GTYP_BOOLGADGET;
-    gad->Flags = GFLG_GADGHCOMP;
-    gad->Activation = GACT_RELVERIFY;
-    
-    /* Create Cancel button */
-    gad = AllocMem(sizeof(struct Gadget), MEMF_PUBLIC | MEMF_CLEAR);
-    if (!gad) goto cleanup;
-    lastGad->NextGadget = gad;
-    lastGad = gad;
-    
-    gad->LeftEdge = winWidth - margin - btnWidth;
-    gad->TopEdge = winHeight - 20 - btnHeight;
-    gad->Width = btnWidth;
-    gad->Height = btnHeight;
-    gad->GadgetID = GID_FONT_CANCEL;
-    gad->GadgetType = GTYP_BOOLGADGET;
-    gad->Flags = GFLG_GADGHCOMP;
-    gad->Activation = GACT_RELVERIFY;
-    
-    /* Open window */
-    nw.LeftEdge = fo->fo_LeftEdge >= 0 ? fo->fo_LeftEdge : 50;
-    nw.TopEdge = fo->fo_TopEdge >= 0 ? fo->fo_TopEdge : 30;
-    nw.Width = winWidth;
-    nw.Height = winHeight;
-    nw.DetailPen = 0;
-    nw.BlockPen = 1;
-    nw.IDCMPFlags = IDCMP_GADGETUP | IDCMP_CLOSEWINDOW | IDCMP_REFRESHWINDOW;
-    nw.Flags = WFLG_DRAGBAR | WFLG_DEPTHGADGET | WFLG_CLOSEGADGET | WFLG_ACTIVATE | WFLG_SMART_REFRESH;
-    nw.FirstGadget = gadList;
-    nw.CheckMark = NULL;
-    nw.Title = fo->fo_Title ? fo->fo_Title : (UBYTE *)"Select Font";
-    nw.Screen = scr;
-    nw.BitMap = NULL;
-    nw.MinWidth = 200;
-    nw.MinHeight = 100;
-    nw.MaxWidth = 640;
-    nw.MaxHeight = 480;
-    nw.Type = scr ? CUSTOMSCREEN : WBENCHSCREEN;
-    
-    win = OpenWindow(&nw);
-    if (!win)
+    if (s->fam_idx < 0 && i > 0)
+        s->fam_idx = 0;
+    fo_find_size(s);
+}
+
+/* the sample's font; its flags are the ones the requester returns */
+static void fo_open_sample(struct FOSession *s, UBYTE flags)
+{
+    struct TextAttr ta;
+    UBYTE full[FO_NAME_LEN + 6];
+
+    if (s->sample)
+        CloseFont(s->sample);
+    fo_full_name(full, s->name);
+    ta.ta_Name = (STRPTR)full;
+    ta.ta_YSize = s->size;
+    ta.ta_Style = s->style;
+    ta.ta_Flags = flags;
+    s->sample = OpenDiskFont(&ta);
+    if (s->sample && ((s->sample->tf_Flags ^ ta.ta_Flags) & FPF_REVPATH))
     {
-        DPRINTF(LOG_ERROR, "_asl: Failed to open font requester window\n");
-        goto cleanup;
+        CloseFont(s->sample);
+        s->sample = NULL;
     }
-    
-    rp = win->RPort;
-    
-    /* Draw button labels */
-    SetAPen(rp, 1);
+    if (s->sample)
+        s->flags = s->sample->tf_Flags & ~FPF_REMOVED;
+}
+
+/* ---- drawing ------------------------------------------------------------ */
+
+static void fo_draw_frame(struct FOSession *s)
+{
+    DrawBevelBox(s->win->RPort, s->sx, s->sy, s->sw, s->sh, GT_VisualInfo, (ULONG)s->vi,
+                 GTBB_Recessed, TRUE, TAG_END);
+}
+
+/* the sample text on its field, cut at the box; the draw mode does not show */
+static void fo_draw_sample(struct FOSession *s)
+{
+    struct RastPort *rp = s->win->RPort;
+    struct Rectangle r;
+    struct Region *reg, *old;
+    WORD y;
+
+    r.MinX = s->sx + 3;
+    r.MinY = s->sy + 2;
+    r.MaxX = s->sx + s->sw - 4;
+    r.MaxY = s->sy + s->sh - 3;
+    if (r.MaxX < r.MinX || r.MaxY < r.MinY)
+        return;
+    SetDrMd(rp, JAM1);
+    SetAPen(rp, s->back);
+    RectFill(rp, r.MinX, r.MinY, r.MaxX, r.MaxY);
+    if (!s->sample)
+        return;
+    reg = NewRegion();
+    if (!reg)
+        return;
+    if (OrRectRegion(reg, &r))
     {
-        STRPTR okText = fo->fo_OkText ? fo->fo_OkText : (STRPTR)"OK";
-        STRPTR cancelText = fo->fo_CancelText ? fo->fo_CancelText : (STRPTR)"Cancel";
-        LONG okLen = 0, cancelLen = 0;
-        
-        while (okText[okLen]) okLen++;
-        while (cancelText[cancelLen]) cancelLen++;
-        
-        Move(rp, margin + (btnWidth - okLen * 8) / 2, winHeight - 20 - btnHeight + 10);
-        Text(rp, okText, okLen);
-        Move(rp, winWidth - margin - btnWidth + (btnWidth - cancelLen * 8) / 2, winHeight - 20 - btnHeight + 10);
-        Text(rp, cancelText, cancelLen);
+        old = InstallClipRegion(s->win->WLayer, reg);
+        SetFont(rp, s->sample);
+        SetSoftStyle(rp, s->style ^ s->sample->tf_Style, AskSoftStyle(rp));
+        SetAPen(rp, s->front);
+        y = (r.MaxY - r.MinY + 1 - s->sample->tf_YSize) / 2;
+        Move(rp, r.MinX, r.MinY + (y > 0 ? y : 0) + s->sample->tf_Baseline);
+        Text(rp, (STRPTR)g_fo_sample, sizeof(g_fo_sample) - 1);
+        SetSoftStyle(rp, 0, AskSoftStyle(rp));
+        SetFont(rp, s->font);
+        InstallClipRegion(s->win->WLayer, old);
     }
-    
-    /* Draw font list area */
-    listTop = 20 + margin;
-    listHeight = winHeight - listTop - btnHeight - margin * 2 - 20;
-    
-    SetAPen(rp, 2);
-    Move(rp, margin, listTop);
-    Draw(rp, margin, listTop + listHeight);
-    Draw(rp, winWidth - margin, listTop + listHeight);
-    SetAPen(rp, 1);
-    Draw(rp, winWidth - margin, listTop);
-    Draw(rp, margin, listTop);
-    
-    /* Display available fonts */
-    {
-        STRPTR fontName = (STRPTR)"topaz.font";
-        WORD fontSize = 8;
-        LONG nameLen = 10;  /* strlen("topaz.font") */
-        
-        entryY = listTop + 10;
-        fontCount = 0;
-        
-        /* Display the ROM font */
-        if (entryY + 10 < listTop + listHeight)
+    DisposeRegion(reg);
+}
+
+static void fo_show_size(struct FOSession *s)
+{
+    GT_SetGadgetAttrs(s->g_size, s->win, NULL, GTIN_Number, s->size, TAG_END);
+}
+
+/* another name or size: the lists, the sample; the name's gadget shows the
+ * selected line by itself */
+static void fo_show(struct FOSession *s, BOOL names, BOOL sizes)
+{
+    if (names)
+        GT_SetGadgetAttrs(s->g_list, s->win, NULL, GTLV_Labels, (ULONG)&s->families,
+                          GTLV_Selected, (ULONG)s->fam_idx,
+                          GTLV_MakeVisible, (ULONG)(s->fam_idx >= 0 ? s->fam_idx : 0), TAG_END);
+    if (sizes)
+        GT_SetGadgetAttrs(s->g_sizes, s->win, NULL, GTLV_Labels, (ULONG)s->sizes,
+                          GTLV_Selected, (ULONG)s->size_idx,
+                          GTLV_MakeVisible, (ULONG)(s->size_idx >= 0 ? s->size_idx : 0), TAG_END);
+    fo_draw_sample(s);
+}
+
+static void fo_show_styles(struct FOSession *s)
+{
+    WORD i;
+
+    for (i = 0; i < 4; i++)
+        if (s->g_style[i])
         {
-            SetAPen(rp, 1);
-            Move(rp, margin + 4, entryY);
-            Text(rp, fontName, nameLen);
-            
-            /* Display size next to name */
+            BOOL on = i ? (s->style & g_fo_style_bits[i]) != 0 : s->style == 0;
+
+            if (on != ((s->g_style[i]->Flags & GFLG_SELECTED) != 0))
+                GT_SetGadgetAttrs(s->g_style[i], s->win, NULL, GTCB_Checked, on, TAG_END);
+        }
+}
+
+/* ---- layout ------------------------------------------------------------- */
+
+struct FOLayout
+{
+    WORD label;                 /* the widest label of pens and mode, and 8 pixels */
+    WORD style_w;               /* the style gadgets in one column */
+    WORD style_w1, style_w2;    /* ... in two */
+    WORD pal_w, front_h, back_h, mode_w;
+    WORD row_h, check_h, sample_h, button_h;
+    WORD style_rows, rows, block_h;
+};
+
+static WORD fo_tlen(struct FOSession *s, CONST_STRPTR str)
+{
+    struct RastPort rp;
+
+    InitRastPort(&rp);
+    SetFont(&rp, s->font);
+    return TextLength(&rp, (STRPTR)str, fr_len((const UBYTE *)str));
+}
+
+static STRPTR *fo_modes(struct FOSession *s)
+{
+    return s->fo->fo_ModeList ? s->fo->fo_ModeList : g_fo_modes;
+}
+
+static UWORD fo_num_pens(struct FOSession *s, UWORD max)
+{
+    UWORD n = s->dri->dri_Depth >= 8 ? 256 : 1 << s->dri->dri_Depth;
+
+    return max && max < n ? max : n;
+}
+
+static WORD fo_pal_width(UWORD n)
+{
+    return n <= 2 ? 84 : n <= 4 ? 124 : n <= 8 ? 164 : n <= 16 ? 184 : n <= 32 ? 224 : n <= 64 ? 236 : 84;
+}
+
+static WORD fo_pal_height(UWORD n)
+{
+    return n <= 2 ? 14 : n <= 16 ? 24 : n <= 32 ? 34 : n <= 64 ? 46 : 14;
+}
+
+static WORD max_w(WORD a, WORD b)
+{
+    return a > b ? a : b;
+}
+
+static void fo_measure(struct FOSession *s, struct FOLayout *l, BOOL small_palettes)
+{
+    struct LXAFontRequester *fo = s->fo;
+    WORD f = s->fh, w[4], i, right = 0;
+    STRPTR *m;
+    UWORD n;
+
+    memset(l, 0, sizeof(*l));
+    l->button_h = f + 6;
+    l->sample_h = f * 13 / 4;
+    l->row_h = max_w(14, f + 6);
+    l->check_h = max_w(13, f + 2);
+    if (fo->fo_DoStyle)
+    {
+        for (i = 0; i < 4; i++)
+            w[i] = fo_tlen(s, g_fo_style_names[i]) + 34;
+        l->style_w1 = max_w(w[0], w[1]);
+        l->style_w2 = max_w(w[2], w[3]);
+        l->style_w = max_w(l->style_w1, l->style_w2);
+    }
+    if (fo->fo_DoFrontPen)
+    {
+        n = small_palettes ? 2 : fo_num_pens(s, fo->fo_MaxFrontPen);
+        l->label = fo_tlen(s, (CONST_STRPTR)"Text:");
+        l->pal_w = fo_pal_width(n);
+        l->front_h = fo_pal_height(n);
+        right += l->front_h + 2;
+        l->rows++;
+    }
+    if (fo->fo_DoBackPen)
+    {
+        n = small_palettes ? 2 : fo_num_pens(s, fo->fo_MaxBackPen);
+        l->label = max_w(l->label, fo_tlen(s, (CONST_STRPTR)"Field:"));
+        l->pal_w = max_w(l->pal_w, fo_pal_width(n));
+        l->back_h = fo_pal_height(n);
+        right += l->back_h + 2;
+        l->rows++;
+    }
+    if (fo->fo_DoDrawMode)
+    {
+        m = fo_modes(s);
+        if (*m)
+            l->label = max_w(l->label, fo_tlen(s, *m++));
+        for (; *m; m++)
+            l->mode_w = max_w(l->mode_w, fo_tlen(s, *m));
+        l->mode_w += s->cw + 28;
+        right += l->row_h + 2;
+        l->rows++;
+    }
+    if (l->rows)
+        l->label += 8;
+    /* the style gadgets: a column beside the others, alone two columns */
+    if (fo->fo_DoStyle)
+        l->style_rows = l->rows ? 4 : 2;
+    l->block_h = max_w(right, l->style_rows * (l->check_h + 2));
+}
+
+static void fo_natural_widths(struct FOSession *s, WORD *w)
+{
+    w[0] = fo_tlen(s, s->fo->fo_OkText ? s->fo->fo_OkText : (STRPTR)"OK") + s->cw + 4;
+    w[1] = fo_tlen(s, s->fo->fo_CancelText ? s->fo->fo_CancelText : (STRPTR)"Cancel") + s->cw + 4;
+}
+
+/* the height a layout with one line in the lists takes */
+static WORD fo_needed_height(struct FOSession *s, struct FOLayout *l, WORD bt, WORD bb)
+{
+    return bt + 2 + 2 * s->fh + 11 + (l->block_h ? 8 + l->block_h : 10) + l->sample_h + 4 +
+           l->button_h + 2 + bb;
+}
+
+static void fo_min_size(struct FOSession *s, struct FOLayout *l, WORD bl, WORD bt, WORD br, WORD bb,
+                        BOOL wide)
+{
+    WORD w[2], avail, o = 0, h;
+
+    fo_natural_widths(s, w);
+    avail = max_w(2 * s->cw + 85, w[0] + w[1] + 12);
+    if (l->rows)
+        o = l->label + max_w(l->pal_w ? 84 : 0, l->mode_w) + 8 + (l->style_rows ? l->style_w + 8 : 0);
+    else if (l->style_rows)
+        o = l->style_w1 + l->style_w2 + 16;
+    s->minw = bl + br + 8 + max_w(avail, o);
+
+    /* 3.1's rule; it does not know palettes of more than 16 colours */
+    h = bt + bb + 48 + 3 * s->fh + l->sample_h + l->button_h;
+    if (l->style_rows)
+        h += max_w(l->style_rows * (l->check_h + 2), l->rows * (l->row_h + 2)) - 16;
+    else if (l->rows)
+        h += l->rows * (l->row_h + 2) - (wide ? 16 : l->front_h ? 8 : l->back_h ? 6 : 4);
+    else if (wide)
+        h -= 14;
+    s->minh = h;
+}
+
+static struct Gadget *fo_palette(struct FOSession *s, struct Gadget *gad, struct NewGadget *ng, WORD h,
+                                 CONST_STRPTR label, UWORD id, UBYTE pen, UWORD n, UBYTE *table)
+{
+    struct TagItem tags[5];
+    WORD t = 0;
+
+    ng->ng_Height = h;
+    ng->ng_GadgetText = (UBYTE *)label;
+    ng->ng_GadgetID = id;
+    tags[t].ti_Tag = GTPA_NumColors;
+    tags[t++].ti_Data = n;
+    tags[t].ti_Tag = GTPA_Color;
+    tags[t++].ti_Data = pen;
+    tags[t].ti_Tag = GTPA_IndicatorWidth;
+    tags[t++].ti_Data = 0;
+    if (table)
+    {
+        tags[t].ti_Tag = GTPA_ColorTable;
+        tags[t++].ti_Data = (ULONG)table;
+    }
+    tags[t].ti_Tag = TAG_DONE;
+    gad = CreateGadgetA(PALETTE_KIND, gad, ng, tags);
+    ng->ng_TopEdge += h + 2;
+    return gad;
+}
+
+static struct Gadget *fo_create_gadgets(struct FOSession *s)
+{
+    struct LXAFontRequester *fo = s->fo;
+    struct Window *win = s->win;
+    struct NewGadget ng;
+    struct Gadget *gad;
+    struct FOLayout l;
+    WORD W = win->Width, H = win->Height;
+    WORD bl = win->BorderLeft, bt = win->BorderTop, br = win->BorderRight, bb = win->BorderBottom;
+    WORD x0 = bl + 4, avail = W - bl - br - 8, right = W - br - 4;
+    WORD btop, top, lh, x, w, i, bx[2], bw[2];
+    BOOL small = FALSE;
+
+    s->g_list = s->g_name = s->g_sizes = s->g_size = s->g_front = s->g_back = s->g_mode = NULL;
+    for (i = 0; i < 4; i++)
+        s->g_style[i] = NULL;
+    s->glist = NULL;
+    gad = CreateContext(&s->glist);
+    if (!gad)
+        return NULL;
+    fo_measure(s, &l, FALSE);
+    if (fo_needed_height(s, &l, bt, bb) > H)
+    {
+        /* made too low for the large palettes */
+        small = TRUE;
+        fo_measure(s, &l, TRUE);
+    }
+    memset(&ng, 0, sizeof(ng));
+    ng.ng_TextAttr = &s->ta;
+    ng.ng_VisualInfo = s->vi;
+
+    btop = H - bb - 2 - l.button_h;
+    fo_natural_widths(s, bw);
+    asl_place_buttons(2, x0, avail, bx, bw);
+    ng.ng_TopEdge = btop;
+    ng.ng_Height = l.button_h;
+    ng.ng_Flags = PLACETEXT_IN;
+    ng.ng_LeftEdge = bx[0];
+    ng.ng_Width = bw[0];
+    ng.ng_GadgetText = (UBYTE *)(fo->fo_OkText ? fo->fo_OkText : (STRPTR)"OK");
+    ng.ng_GadgetID = FOG_OK;
+    gad = CreateGadget(BUTTON_KIND, gad, &ng, TAG_END);
+    ng.ng_LeftEdge = bx[1];
+    ng.ng_Width = bw[1];
+    ng.ng_GadgetText = (UBYTE *)(fo->fo_CancelText ? fo->fo_CancelText : (STRPTR)"Cancel");
+    ng.ng_GadgetID = FOG_CANCEL;
+    gad = CreateGadget(BUTTON_KIND, gad, &ng, TAG_END);
+
+    /* the sample: a gadget that does nothing */
+    s->sx = x0;
+    s->sy = btop - 4 - l.sample_h;
+    s->sw = avail;
+    s->sh = l.sample_h;
+    ng.ng_LeftEdge = s->sx;
+    ng.ng_TopEdge = s->sy;
+    ng.ng_Width = s->sw;
+    ng.ng_Height = s->sh;
+    ng.ng_GadgetText = NULL;
+    ng.ng_GadgetID = 0;
+    ng.ng_Flags = 0;
+    gad = CreateGadget(GENERIC_KIND, gad, &ng, TAG_END);
+    if (gad)
+    {
+        gad->GadgetType |= GTYP_BOOLGADGET;
+        gad->Flags = GFLG_GADGHNONE;
+    }
+
+    top = s->sy - l.block_h;
+    if (l.style_rows)
+    {
+        ng.ng_Width = 26;
+        ng.ng_Height = l.check_h;
+        ng.ng_Flags = PLACETEXT_RIGHT;
+        for (i = 0; i < 4; i++)
+        {
+            ng.ng_LeftEdge = i / l.style_rows ? right - l.style_w2 : x0;
+            ng.ng_TopEdge = top + i % l.style_rows * (l.check_h + 2);
+            ng.ng_GadgetText = (UBYTE *)g_fo_style_names[i];
+            ng.ng_GadgetID = FOG_PLAIN + i;
+            s->g_style[i] = gad = CreateGadget(CHECKBOX_KIND, gad, &ng, GTCB_Scaled, TRUE,
+                GTCB_Checked, i ? (s->style & g_fo_style_bits[i]) != 0 : s->style == 0, TAG_END);
+        }
+    }
+    if (l.rows)
+    {
+        w = max_w(l.pal_w, l.mode_w);
+        if (l.style_rows)
+            x = max_w(x0 + l.style_w, right - w - l.label);
+        else
+            x = x0 + max_w(0, (avail - w - l.label) / 2);
+        ng.ng_LeftEdge = x + l.label;
+        ng.ng_TopEdge = top;
+        ng.ng_Width = w;
+        ng.ng_Flags = PLACETEXT_LEFT;
+        if (fo->fo_DoFrontPen)
+            s->g_front = gad = fo_palette(s, gad, &ng, l.front_h, (CONST_STRPTR)"Text:", FOG_FRONT, s->front,
+                small ? 2 : fo_num_pens(s, fo->fo_MaxFrontPen), fo->fo_FrontPens);
+        if (fo->fo_DoBackPen)
+            s->g_back = gad = fo_palette(s, gad, &ng, l.back_h, (CONST_STRPTR)"Field:", FOG_BACK, s->back,
+                small ? 2 : fo_num_pens(s, fo->fo_MaxBackPen), fo->fo_BackPens);
+        if (fo->fo_DoDrawMode)
+        {
+            STRPTR *m = fo_modes(s);
+
+            ng.ng_Width = l.mode_w;
+            ng.ng_Height = l.row_h;
+            ng.ng_GadgetText = (UBYTE *)*m;
+            ng.ng_GadgetID = FOG_MODE;
+            s->g_mode = gad = CreateGadget(CYCLE_KIND, gad, &ng, GTCY_Labels, (ULONG)(*m ? m + 1 : m),
+                                           GTCY_Active, s->mode, TAG_END);
+        }
+    }
+
+    /* the lists and their string gadgets */
+    ng.ng_Flags = 0;
+    ng.ng_GadgetText = NULL;
+    lh = top - (l.block_h ? 8 : 10) - (bt + 2);
+    ng.ng_LeftEdge = x0;
+    ng.ng_TopEdge = bt + 2;
+    ng.ng_Width = avail - 58;
+    ng.ng_Height = l.button_h;
+    ng.ng_GadgetID = FOG_NAME;
+    s->g_name = gad = CreateGadget(STRING_KIND, gad, &ng, GTST_MaxChars, 25, TAG_END);
+    ng.ng_Height = lh;
+    ng.ng_GadgetID = FOG_LIST;
+    s->g_list = gad = CreateGadget(LISTVIEW_KIND, gad, &ng, GTLV_Labels, (ULONG)&s->families,
+        GTLV_ShowSelected, (ULONG)s->g_name, GTLV_Selected, (ULONG)s->fam_idx,
+        GTLV_MakeVisible, (ULONG)(s->fam_idx >= 0 ? s->fam_idx : 0), LAYOUTA_Spacing, 1, TAG_END);
+
+    lh -= l.button_h;
+    ng.ng_LeftEdge = right - 54;
+    ng.ng_TopEdge = bt + 2 + (lh - 4) / (s->fh + 1) * (s->fh + 1) + 4;
+    ng.ng_Width = 54;
+    ng.ng_Height = l.button_h;
+    ng.ng_GadgetID = FOG_SIZE;
+    s->g_size = gad = CreateGadget(INTEGER_KIND, gad, &ng, GTIN_Number, s->size, GTIN_MaxChars, 10, TAG_END);
+    ng.ng_TopEdge = bt + 2;
+    ng.ng_Height = lh;
+    ng.ng_GadgetID = FOG_SIZES;
+    s->g_sizes = gad = CreateGadget(LISTVIEW_KIND, gad, &ng, GTLV_Labels, (ULONG)s->sizes,
+        GTLV_ShowSelected, 0, GTLV_Selected, (ULONG)s->size_idx,
+        GTLV_MakeVisible, (ULONG)(s->size_idx >= 0 ? s->size_idx : 0), LAYOUTA_Spacing, 1, TAG_END);
+    return gad;
+}
+
+/* ta NULL: topaz 8, also what is taken when the font is not in memory */
+static BOOL fo_use_font(struct FOSession *s, struct TextAttr *ta)
+{
+    static struct TextAttr topaz = { (STRPTR)"topaz.font", 8, 0, 0 };
+    struct TextFont *f = ta ? OpenFont(ta) : NULL;
+
+    if (!f)
+    {
+        ta = &topaz;
+        f = OpenFont(ta);
+    }
+    if (!f)
+        return FALSE;
+    if (s->font)
+        CloseFont(s->font);
+    s->font = f;
+    if (ta != &s->ta)
+        s->ta = *ta;
+    s->fh = f->tf_YSize;
+    s->cw = fo_tlen(s, (CONST_STRPTR)"0");
+    return TRUE;
+}
+
+/* do the gadgets fit the window with the requester's font? */
+static BOOL fo_fits(struct FOSession *s)
+{
+    struct Window *win = s->win;
+    WORD avail = win->Width - win->BorderLeft - win->BorderRight - 8;
+    struct FOLayout l;
+    WORD w[2];
+
+    fo_measure(s, &l, FALSE);
+    fo_natural_widths(s, w);
+    return w[0] + w[1] + 20 - 2 * s->cw <= avail &&
+           (l.rows ? l.style_w + l.label + max_w(l.pal_w, l.mode_w) : l.style_w1 + l.style_w2) <= avail &&
+           fo_needed_height(s, &l, win->BorderTop, win->BorderBottom) <= win->Height;
+}
+
+static BOOL fo_add_gadgets(struct FOSession *s)
+{
+    WORD try;
+
+    for (try = 0; try < 2; try++)
+    {
+        /* a font too wide for the window: topaz 8 */
+        if (try || !fo_fits(s))
+            if (!fo_use_font(s, NULL))
+                return FALSE;
+        if (fo_create_gadgets(s))
+        {
+            AddGList(s->win, s->glist, (UWORD)~0, -1, NULL);
+            RefreshGList(s->glist, s->win, NULL, -1);
+            GT_RefreshWindow(s->win, NULL);
+            fo_draw_frame(s);
+            fo_draw_sample(s);
+            return TRUE;
+        }
+        if (s->glist)
+            FreeGadgets(s->glist);
+        s->glist = NULL;
+    }
+    return FALSE;
+}
+
+static void fo_relayout(struct FOSession *s)
+{
+    struct Window *w = s->win;
+    UBYTE typed[FO_NAME_LEN];
+
+    fr_copy(typed, fr_buffer(s->g_name), sizeof(typed));
+    if (s->glist)
+    {
+        RemoveGList(w, s->glist, -1);
+        FreeGadgets(s->glist);
+        s->glist = NULL;
+    }
+    SetDrMd(w->RPort, JAM1);
+    SetAPen(w->RPort, 0);
+    if (w->Width - w->BorderRight - 1 >= w->BorderLeft && w->Height - w->BorderBottom - 1 >= w->BorderTop)
+        RectFill(w->RPort, w->BorderLeft, w->BorderTop, w->Width - w->BorderRight - 1,
+                 w->Height - w->BorderBottom - 1);
+    s->want_active = NULL;
+    if (!fo_add_gadgets(s))
+        s->done = TRUE;
+    else if (!fr_equal(fr_buffer(s->g_name), typed))
+        GT_SetGadgetAttrs(s->g_name, w, NULL, GTST_String, (ULONG)typed, TAG_END);
+    RefreshWindowFrame(w);
+}
+
+/* ---- actions ------------------------------------------------------------ */
+
+/* another font or size: its flags are not known yet */
+static void fo_new_font(struct FOSession *s)
+{
+    fo_open_sample(s, 0);
+}
+
+static void fo_select_name(struct FOSession *s, LONG idx, BOOL show)
+{
+    struct Node *n = fo_node(&s->families, idx);
+
+    if (!n)
+        return;
+    fr_copy(s->name, (const UBYTE *)n->ln_Name, sizeof(s->name));
+    fo_find_name(s);
+    fo_new_font(s);
+    fo_show(s, show, TRUE);
+}
+
+static void fo_set_size(struct FOSession *s, LONG size)
+{
+    if (size > s->fo->fo_MaxHeight)
+        size = s->fo->fo_MaxHeight;
+    if (size < s->fo->fo_MinHeight)
+        size = s->fo->fo_MinHeight;
+    s->size = size;
+    fo_find_size(s);
+}
+
+static LONG fo_typed_size(struct FOSession *s)
+{
+    return ((struct StringInfo *)s->g_size->SpecialInfo)->LongInt;
+}
+
+static void fo_restore(struct FOSession *s)
+{
+    fr_copy(s->name, s->i_name, sizeof(s->name));
+    s->size = s->i_size;
+    s->style = s->i_style;
+    s->flags = s->i_flags;
+    s->front = s->i_front;
+    s->back = s->i_back;
+    s->mode = s->i_mode;
+    fo_find_name(s);
+    fo_open_sample(s, s->flags);
+    if (!s->win)
+        return;
+    fo_show_size(s);
+    fo_show_styles(s);
+    if (s->g_front)
+        GT_SetGadgetAttrs(s->g_front, s->win, NULL, GTPA_Color, s->front, TAG_END);
+    if (s->g_back)
+        GT_SetGadgetAttrs(s->g_back, s->win, NULL, GTPA_Color, s->back, TAG_END);
+    if (s->g_mode)
+        GT_SetGadgetAttrs(s->g_mode, s->win, NULL, GTCY_Active, s->mode, TAG_END);
+    fo_show(s, TRUE, TRUE);
+}
+
+static void fo_rescan(struct FOSession *s)
+{
+    GT_SetGadgetAttrs(s->g_list, s->win, NULL, GTLV_Labels, ~0UL, TAG_END);
+    GT_SetGadgetAttrs(s->g_sizes, s->win, NULL, GTLV_Labels, ~0UL, TAG_END);
+    SetWindowPointer(s->win, WA_BusyPointer, TRUE, TAG_END);
+    fo_load_fonts(s);
+    SetWindowPointer(s->win, TAG_END);
+    fo_find_name(s);
+    fo_show(s, TRUE, TRUE);
+}
+
+static void fo_finish(struct FOSession *s, BOOL ok)
+{
+    s->done = TRUE;
+    s->result = ok;
+    if (!ok)
+        return;
+    /* what the string gadgets say, whether Return was pressed or not */
+    fo_full_name(s->result_name, fr_buffer(s->g_name));
+    fo_set_size(s, fo_typed_size(s));
+}
+
+static void fo_menu(struct FOSession *s, UWORD num)
+{
+    while (num != MENUNULL && !s->done)
+    {
+        struct MenuItem *item = ItemAddress(s->win->MenuStrip, num);
+
+        if (MENUNUM(num) == 0)
+        {
+            switch (ITEMNUM(num))
             {
-                UBYTE sizeBuf[8];
-                WORD sz = fontSize;
-                WORD pos = 0;
-                
-                if (sz >= 10)
-                {
-                    sizeBuf[pos++] = '0' + (sz / 10);
-                }
-                sizeBuf[pos++] = '0' + (sz % 10);
-                sizeBuf[pos] = 0;
-                
-                Move(rp, winWidth - margin - 30, entryY);
-                Text(rp, sizeBuf, pos);
+                case FO_MENU_LAST:    fo_select_name(s, s->fam_idx - 1, TRUE); break;
+                case FO_MENU_NEXT:    fo_select_name(s, s->fam_idx + 1, TRUE); break;
+                case FO_MENU_RESTORE: fo_restore(s); break;
+                case FO_MENU_RESCAN:  fo_rescan(s); break;
+                case FO_MENU_OK:      fo_finish(s, TRUE); break;
+                case FO_MENU_CANCEL:  fo_finish(s, FALSE); break;
             }
-            
-            fontCount++;
-            entryY += 10;
         }
+        if (!item)
+            break;
+        num = item->NextSelect;
     }
-    
-    /* Draw "Font:" label above the list */
-    SetAPen(rp, 1);
-    Move(rp, margin, listTop - 2);
-    Text(rp, (STRPTR)"Font:", 5);
-    
-    /* Draw current selection info */
+}
+
+static void fo_gadget_up(struct FOSession *s, struct Gadget *g, UWORD code)
+{
+    struct Node *n;
+
+    switch (g->GadgetID)
     {
-        STRPTR curName = fo->fo_InitialName ? fo->fo_InitialName : (STRPTR)"topaz.font";
-        LONG curLen = 0;
-        
-        while (curName[curLen]) curLen++;
-        
-        Move(rp, margin + 48, listTop - 2);
-        Text(rp, curName, curLen);
-    }
-    
-    /* Event loop */
-    while (!done)
-    {
-        WaitPort(win->UserPort);
-        
-        while ((imsg = (struct IntuiMessage *)GetMsg(win->UserPort)) != NULL)
-        {
-            ULONG class_id = imsg->Class;
-            struct Gadget *igad = (struct Gadget *)imsg->IAddress;
-            
-            ReplyMsg((struct Message *)imsg);
-            
-            switch (class_id)
+        case FOG_OK:
+            fo_finish(s, TRUE);
+            break;
+        case FOG_CANCEL:
+            fo_finish(s, FALSE);
+            break;
+        case FOG_LIST:
+            fo_select_name(s, code, FALSE);
+            break;
+        case FOG_SIZES:
+            n = fo_node(s->sizes, code);
+            if (n)
             {
-                case IDCMP_GADGETUP:
-                    if (igad->GadgetID == GID_FONT_OK)
-                    {
-                        /* Set the output font attributes */
-                        asl_set_font_selection(fo,
-                            fo->fo_InitialName ? fo->fo_InitialName : (CONST_STRPTR)"topaz.font",
-                            fo->fo_InitialSize > 0 ? fo->fo_InitialSize : 8,
-                            fo->fo_InitialStyle,
-                            fo->fo_InitialFlags ? fo->fo_InitialFlags : (FPF_ROMFONT | FPF_DESIGNED));
-                        result = TRUE;
-                        done = TRUE;
-                    }
-                    else if (igad->GadgetID == GID_FONT_CANCEL)
-                    {
-                        result = FALSE;
-                        done = TRUE;
-                    }
-                    break;
-                    
-                case IDCMP_CLOSEWINDOW:
-                    result = FALSE;
-                    done = TRUE;
-                    break;
-                    
-                case IDCMP_REFRESHWINDOW:
-                    BeginRefresh(win);
-                    EndRefresh(win, TRUE);
-                    break;
+                s->size = ((struct FOSize *)n)->size;
+                fo_find_size(s);
+                fo_show_size(s);
+                fo_new_font(s);
+                fo_show(s, FALSE, FALSE);
             }
+            break;
+        case FOG_NAME:
+            if (fr_buffer(g)[0])
+            {
+                fr_copy(s->name, fr_buffer(g), sizeof(s->name));
+                fo_find_name(s);
+                fo_new_font(s);
+                fo_show(s, TRUE, TRUE);
+            }
+            if (code == 0)      /* Return, not Tab */
+                s->want_active = s->g_size;
+            break;
+        case FOG_SIZE:
+            fo_set_size(s, fo_typed_size(s));
+            fo_show_size(s);
+            fo_new_font(s);
+            fo_show(s, FALSE, TRUE);
+            if (code == 0)
+                s->want_active = s->g_name;
+            break;
+        case FOG_PLAIN:
+        case FOG_BOLD:
+        case FOG_ITALIC:
+        case FOG_UNDERLINED:
+            if (g->GadgetID == FOG_PLAIN)
+                s->style = 0;
+            else if (g->Flags & GFLG_SELECTED)
+                s->style |= g_fo_style_bits[g->GadgetID - FOG_PLAIN];
+            else
+                s->style &= ~g_fo_style_bits[g->GadgetID - FOG_PLAIN];
+            fo_show_styles(s);
+            fo_draw_sample(s);
+            break;
+        case FOG_FRONT:
+            s->front = code;
+            fo_draw_sample(s);
+            break;
+        case FOG_BACK:
+            s->back = code;
+            fo_draw_sample(s);
+            break;
+        case FOG_MODE:
+            s->mode = code;
+            break;
+    }
+}
+
+static void fo_message(struct FOSession *s, struct IntuiMessage *im)
+{
+    struct LXAFontRequester *fo = s->fo;
+    ULONG cl = im->Class;
+    UWORD code = im->Code;
+    struct Gadget *g = (struct Gadget *)im->IAddress;
+
+    if (im->IDCMPWindow != s->win)
+    {
+        /* a message of the parent window (shared port) */
+        if (fo->fo_IntuiMsgFunc)
+            CallHookPkt(fo->fo_IntuiMsgFunc, fo, im);
+        else if (fo->fo_HookFunc && fo->fo_HookMsg)
+            ((ULONG (*)(ULONG, APTR, APTR))fo->fo_HookFunc)(FOF_INTUIFUNC, im, fo);
+        GT_ReplyIMsg(im);
+        return;
+    }
+    GT_ReplyIMsg(im);
+
+    switch (cl)
+    {
+        case IDCMP_CLOSEWINDOW:
+            fo_finish(s, FALSE);
+            break;
+        case IDCMP_REFRESHWINDOW:
+            GT_BeginRefresh(s->win);
+            fo_draw_frame(s);
+            GT_EndRefresh(s->win, TRUE);
+            fo_draw_sample(s);      /* (needs the layer's clip region) */
+            break;
+        case IDCMP_NEWSIZE:
+            fo_relayout(s);
+            break;
+        case IDCMP_GADGETUP:
+            if (g)
+                fo_gadget_up(s, g, code);
+            break;
+        case IDCMP_MENUPICK:
+            fo_menu(s, code);
+            break;
+    }
+    if (!s->done && s->want_active && ActivateGadget(s->want_active, s->win, NULL))
+        s->want_active = NULL;
+}
+
+/* ---- the requester ------------------------------------------------------ */
+
+static BOOL fo_open_window(struct FOSession *s, struct TextAttr *ta)
+{
+    struct LXAFontRequester *fo = s->fo;
+    struct Screen *scr = s->scr;
+    struct FOLayout l;
+    BOOL wide;
+    WORD left, top, w, h, zoom[4];
+    WORD bl = scr->WBorLeft, bt = scr->WBorTop + scr->Font->ta_YSize + 1, br = scr->WBorRight, bb = 10;
+    ULONG idcmp = IDCMP_NEWSIZE | IDCMP_REFRESHWINDOW | IDCMP_MOUSEBUTTONS | IDCMP_MOUSEMOVE |
+                  IDCMP_GADGETDOWN | IDCMP_GADGETUP | IDCMP_MENUPICK | IDCMP_CLOSEWINDOW |
+                  IDCMP_ACTIVEWINDOW | IDCMP_INTUITICKS;
+    struct TagItem wtags[] =
+    {
+        { WA_Left, 0 }, { WA_Top, 0 }, { WA_Width, 0 }, { WA_Height, 0 },
+        { WA_MinWidth, 0 }, { WA_MinHeight, 0 }, { WA_MaxWidth, 1024 }, { WA_MaxHeight, 1024 },
+        { WA_Title, 0 }, { WA_CustomScreen, 0 }, { WA_Zoom, 0 },
+        { WA_SizeGadget, TRUE }, { WA_SizeBBottom, TRUE }, { WA_DragBar, TRUE },
+        { WA_DepthGadget, TRUE }, { WA_CloseGadget, TRUE }, { WA_SimpleRefresh, TRUE },
+        { WA_Activate, TRUE }, { WA_NewLookMenus, TRUE }, { WA_IDCMP, 0 },
+        { TAG_DONE, 0 }
+    };
+
+    /* A font wider than topaz 8 does not count for the smallest size, unless
+     * it is no higher and there are style gadgets; it is used if it fits. */
+    wide = s->cw > 8 && (s->fh > 8 || !fo->fo_DoStyle);
+    if (wide && !fo_use_font(s, NULL))
+        return FALSE;
+    fo_measure(s, &l, FALSE);
+    if (fo_needed_height(s, &l, bt, bb) > scr->Height)
+        fo_measure(s, &l, TRUE);
+    fo_min_size(s, &l, bl, bt, br, bb, wide);
+    if (wide && !fo_use_font(s, ta))
+        return FALSE;
+    w = max_w(fo->fo_Width, s->minw);
+    h = max_w(fo->fo_Height, s->minh);
+    /* (3.1 does not open when its smallest size is too low for a palette) */
+    h = max_w(h, fo_needed_height(s, &l, bt, bb));
+    if (w > scr->Width)
+        w = scr->Width;
+    if (h > scr->Height)
+        h = scr->Height;
+    left = fo->fo_LeftEdge;
+    top = fo->fo_TopEdge;
+    if (left + w > scr->Width)
+        left = scr->Width - w;
+    if (top + h > scr->Height)
+        top = scr->Height - h;
+    left = max_w(left, 0);
+    top = max_w(top, 0);
+    if (s->minw > w)
+        s->minw = w;
+    if (s->minh > h)
+        s->minh = h;
+
+    s->shared_port = (fo->fo_Window && !fo->fo_PrivateIDCMP && fo->fo_Window->UserPort);
+    zoom[0] = left;
+    zoom[1] = top;
+    zoom[2] = s->minw;
+    zoom[3] = s->minh;
+    wtags[0].ti_Data = left;
+    wtags[1].ti_Data = top;
+    wtags[2].ti_Data = w;
+    wtags[3].ti_Data = h;
+    wtags[4].ti_Data = s->minw;
+    wtags[5].ti_Data = s->minh;
+    wtags[8].ti_Data = (ULONG)(fo->fo_Title ? fo->fo_Title : (STRPTR)"Select Font");
+    wtags[9].ti_Data = (ULONG)scr;
+    wtags[10].ti_Data = (ULONG)zoom;
+    wtags[19].ti_Data = s->shared_port ? 0 : idcmp;
+    s->win = OpenWindowTagList(NULL, wtags);
+    if (!s->win)
+        return FALSE;
+    if (s->shared_port)
+    {
+        s->win->UserPort = fo->fo_Window->UserPort;
+        ModifyIDCMP(s->win, idcmp);
+    }
+
+    if (!fo_fits(s) && !fo_use_font(s, NULL))
+        return FALSE;
+
+    /* the menu says OK and Cancel whatever the buttons say */
+    s->menu = CreateMenus(g_fo_newmenu, TAG_END);
+    if (s->menu && LayoutMenus(s->menu, s->vi, GTMN_NewLookMenus, TRUE, GTMN_TextAttr, (ULONG)&s->ta, TAG_END))
+        SetMenuStrip(s->win, s->menu);
+    if (fo->fo_SleepWindow && fo->fo_Window)
+        s->sleeping = asl_sleep(&s->sleep_req, fo->fo_Window);
+    return TRUE;
+}
+
+static BOOL do_font_request(struct LXAFontRequester *fo)
+{
+    struct FOSession *s;
+    struct Screen *scr = NULL;
+    struct TextAttr *ta;
+    BOOL result = FALSE;
+
+    if (!DiskfontBase)
+        DiskfontBase = OpenLibrary((CONST_STRPTR)"diskfont.library", 36);
+    if (!LayersBase)
+        LayersBase = OpenLibrary((CONST_STRPTR)"layers.library", 36);
+    if (!DiskfontBase || !LayersBase)
+        return FALSE;
+    s = (struct FOSession *)AllocVec(sizeof(*s), MEMF_PUBLIC | MEMF_CLEAR);
+    if (!s)
+        return FALSE;
+    s->fo = fo;
+    NEWLIST(&s->families);
+    NEWLIST(&s->no_sizes);
+
+    if (fo->fo_Screen)
+        scr = fo->fo_Screen;
+    else if (fo->fo_PubScreenName && (scr = LockPubScreen(fo->fo_PubScreenName)) != NULL)
+        s->pub_locked = TRUE;
+    else if (fo->fo_Window)
+        scr = fo->fo_Window->WScreen;
+    if (!scr && (scr = LockPubScreen(NULL)) != NULL)
+        s->pub_locked = TRUE;
+    if (!scr)
+        goto out;
+    s->scr = scr;
+    ta = fo->fo_TextAttr ? fo->fo_TextAttr : scr->Font;
+    if (!fo_use_font(s, ta))
+        goto out;
+    s->vi = GetVisualInfoA(scr, NULL);
+    s->dri = GetScreenDrawInfo(scr);
+    if (!s->vi || !s->dri)
+        goto out;
+
+    fo_load_fonts(s);
+    fo_strip(s->i_name, (const UBYTE *)fo->fo_Attr.ta_Name);
+    asl_set_font_name(fo, (CONST_STRPTR)s->i_name);
+    /* the TTextAttr has the last choice, fo_Attr also a cancelled one */
+    s->i_size = fo->fo_TAttr.tta_YSize;
+    if (s->i_size > fo->fo_MaxHeight)
+        s->i_size = fo->fo_MaxHeight;
+    if (s->i_size < fo->fo_MinHeight)
+        s->i_size = fo->fo_MinHeight;
+    s->i_style = fo->fo_TAttr.tta_Style & (FSF_UNDERLINED | FSF_BOLD | FSF_ITALIC | FSF_EXTENDED);
+    s->i_flags = fo->fo_TAttr.tta_Flags;
+    s->i_front = fo->fo_FrontPen;
+    s->i_back = fo->fo_BackPen;
+    s->i_mode = fo->fo_DrawMode;
+    fo_restore(s);
+
+    if (!fo_open_window(s, ta))
+        goto out;
+    if (fo_add_gadgets(s))
+    {
+        ActivateGadget(s->g_name, s->win, NULL);
+        while (!s->done)
+        {
+            struct MsgPort *port = s->win->UserPort;
+            struct IntuiMessage *im;
+
+            WaitPort(port);
+            while (!s->done && (im = GT_GetIMsg(port)) != NULL)
+                fo_message(s, im);
+        }
+        result = s->result;
+
+        /* also after Cancel: the window's box, size, style and flags */
+        fo->fo_LeftEdge = s->win->LeftEdge;
+        fo->fo_TopEdge = s->win->TopEdge;
+        fo->fo_Width = s->win->Width;
+        fo->fo_Height = s->win->Height;
+        fo->fo_Attr.ta_YSize = s->size;
+        fo->fo_Attr.ta_Style = s->style;
+        fo->fo_Attr.ta_Flags = s->flags;
+        if (result)
+        {
+            asl_set_font_name(fo, (CONST_STRPTR)s->result_name);
+            fo->fo_TAttr.tta_YSize = s->size;
+            fo->fo_TAttr.tta_Style = (fo->fo_TAttr.tta_Style & FSF_TAGGED) | s->style;
+            fo->fo_TAttr.tta_Flags = s->flags;
+            fo->fo_TAttr.tta_Tags = NULL;
+            fo->fo_FrontPen = s->front;
+            fo->fo_BackPen = s->back;
+            fo->fo_DrawMode = s->mode;
         }
     }
-    
-    /* Store window position/size for next invocation */
-    fo->fo_LeftEdge = win->LeftEdge;
-    fo->fo_TopEdge = win->TopEdge;
-    fo->fo_Width = win->Width;
-    fo->fo_Height = win->Height;
-    
-    CloseWindow(win);
-    win = NULL;
-    
-cleanup:
-    /* Free gadgets */
-    gad = gadList;
-    while (gad)
-    {
-        struct Gadget *next = gad->NextGadget;
-        FreeMem(gad, sizeof(struct Gadget));
-        gad = next;
-    }
-    
+    if (s->sleeping)
+        asl_wake(&s->sleep_req, fo->fo_Window);
+    asl_close_window(s->win, s->menu, s->shared_port);
+    if (s->glist)
+        FreeGadgets(s->glist);
+
+out:
+    if (s->sample)
+        CloseFont(s->sample);
+    fo_free_fonts(s);
+    if (s->dri)
+        FreeScreenDrawInfo(scr, s->dri);
+    if (s->vi)
+        FreeVisualInfo(s->vi);
+    if (s->font)
+        CloseFont(s->font);
+    if (s->pub_locked)
+        UnlockPubScreen(NULL, scr);
+    FreeVec(s);
     return result;
 }
 
@@ -3815,14 +4859,7 @@ static BOOL do_screenmode_request(struct LXAScreenModeRequester *sm)
     }
 
     if (sm->sm_SleepWindow && sm->sm_Window)
-    {
-        InitRequester(&s->sleep_req);
-        if (Request(&s->sleep_req, sm->sm_Window))
-        {
-            s->sleeping = TRUE;
-            SetWindowPointer(sm->sm_Window, WA_BusyPointer, TRUE, TAG_END);
-        }
-    }
+        s->sleeping = asl_sleep(&s->sleep_req, sm->sm_Window);
 
     if (!sm_add_gadgets(s))
         goto out_win;
@@ -3876,35 +4913,8 @@ static BOOL do_screenmode_request(struct LXAScreenModeRequester *sm)
 
 out_win:
     if (s->sleeping)
-    {
-        EndRequest(&s->sleep_req, sm->sm_Window);
-        SetWindowPointer(sm->sm_Window, TAG_END);
-    }
-    if (s->menu)
-    {
-        ClearMenuStrip(s->win);
-        FreeMenus(s->menu);
-    }
-    if (s->shared_port)
-    {
-        struct IntuiMessage *m;
-        struct Node *succ;
-
-        Forbid();
-        for (m = (struct IntuiMessage *)s->win->UserPort->mp_MsgList.lh_Head;
-             (succ = m->ExecMessage.mn_Node.ln_Succ) != NULL; m = (struct IntuiMessage *)succ)
-        {
-            if (m->IDCMPWindow == s->win)
-            {
-                Remove((struct Node *)m);
-                ReplyMsg((struct Message *)m);
-            }
-        }
-        s->win->UserPort = NULL;
-        ModifyIDCMP(s->win, 0);
-        Permit();
-    }
-    CloseWindow(s->win);
+        asl_wake(&s->sleep_req, sm->sm_Window);
+    asl_close_window(s->win, s->menu, s->shared_port);
     if (s->glist)
         FreeGadgets(s->glist);
 out_modes:
@@ -3987,19 +4997,8 @@ APTR _asl_AllocAslRequest ( register struct AslBase *AslBase __asm("a6"),
         case ASL_FontRequest: {
             struct LXAFontRequester *fo = asl_alloc_request(reqType, sizeof(struct LXAFontRequester));
             if (fo) {
-                fo->fo_LeftEdge = -1;   /* Sentinel: not set by app */
-                fo->fo_TopEdge = -1;    /* Sentinel: not set by app */
-                fo->fo_Width = 300;
-                fo->fo_Height = 200;
-                fo->fo_MinHeight = 5;   /* Default per RKRM */
-                fo->fo_MaxHeight = 24;  /* Default per RKRM */
-                fo->fo_InitialSize = 8; /* Default font size */
+                fo_init_defaults(fo);
                 parse_fo_tags(fo, tagList);
-                asl_set_font_selection(fo,
-                    fo->fo_InitialName ? fo->fo_InitialName : (CONST_STRPTR)"topaz.font",
-                    fo->fo_InitialSize,
-                    fo->fo_InitialStyle,
-                    fo->fo_InitialFlags ? fo->fo_InitialFlags : (FPF_ROMFONT | FPF_DESIGNED));
             }
             return fo;
         }

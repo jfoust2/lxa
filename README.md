@@ -246,6 +246,11 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.18** (2026-12-28) - The font requester. Expected output of every new test comes from AmigaOS 3.1.
+- asl: the font requester is laid out, drawn and used as on 3.1: the lists of names and sizes with their string gadgets, the sample, Plain/Bold/Italic/Underlined, the pens, the draw mode, the Control menu, all `ASLFO_*` tags of V40 and what it returns after OK and Cancel. lxa had a simple window that only knew one font. The pictures of 58 layouts are identical (probes `asl/fontreqlayout`, `asl/fontreq`, `asl/fontreq2`, `asl/fontreq3`).
+- GadTools: palettes with `GTPA_NumColors` and `GTPA_ColorTable`; the check mark of scaled checkboxes at every height (probe `gadtools/checkscale`); button texts in proportional fonts are centred as on 3.1; a click below the last line of a list selects the last line.
+- graphics: `AddFont()` sorts fonts by priority, new ones behind older ones, so `OpenFont()` finds the same one as on 3.1 (probes `graphics/addfont`, `diskfont/namecase`).
+
 **Version 0.17.17** (2026-12-27) - Fred Fish rounds 41 to 43 (36 disks, 337 programs; 513 disks and 4,704 programs in all; 193 of them compared with AmigaOS 3.1 side by side). Each fix has a test whose expected output comes from AmigaOS 3.1.
 - graphics: programs that build a display of their own with `MakeVPort()`, `MrgCop()` and `LoadView()` are shown: every screen mode, several ViewPorts, HAM, two playfields, 256 colours, scrolling, user copper lists, swapped lists (Fish 32 Spin3, Fish 33 bigmap and memview, Fish 835 SuperDark; `graphics_gtest` `OwnView*`).
 - graphics: gels as on 3.1: VSprites are shown by the hardware sprites, Bobs with a `DBufPacket` can be double buffered, overlapping Bobs keep their background when their order changes, `InitGels()` leaves the program's settings alone (programs made with the RKM's geltools lost their collisions), `DoCollision()` and `SortGList()` follow 3.1's rules (Fish 33 dbuf.gels; `graphics_gtest` `VSprites*`, probes `graphics/bobdbuf`, `graphics/gelcoll`, `graphics/initgels`).

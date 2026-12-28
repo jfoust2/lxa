@@ -1,0 +1,29 @@
+setup = TRUE
+capitals: LXPROP.FONT 8 OpenFont same
+  LXPROP.FONT 8
+its own name: lxprop.font 8 OpenFont same
+  LXPROP.FONT 8
+  lxprop.font 8
+capitals, scaled: LXPROP.FONT 16 OpenFont same
+  LXPROP.FONT 8
+  lxprop.font 8
+  LXPROP.FONT 16
+mixed: LxFixed.Font 10 OpenFont same
+  LXPROP.FONT 8
+  lxprop.font 8
+  LXPROP.FONT 16
+  LxFixed.Font 10
+its own name, scaled: lxfixed.font 20 OpenFont same
+  LXPROP.FONT 8
+  lxprop.font 8
+  LXPROP.FONT 16
+  LxFixed.Font 10
+  lxfixed.font 10
+  lxfixed.font 20
+its own name: lxfixed.font 10 OpenFont same
+  LXPROP.FONT 8
+  lxprop.font 8
+  LXPROP.FONT 16
+  LxFixed.Font 10
+  lxfixed.font 10
+  lxfixed.font 20
