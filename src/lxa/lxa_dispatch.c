@@ -2127,6 +2127,32 @@ int op_illg(int level)
             gfxhost_line(m68k_get_reg(NULL, M68K_REG_D1));
             break;
 
+        case EMU_CALL_GFX_FILL:
+            m68k_set_reg(M68K_REG_D0, gfxhost_fill(m68k_get_reg(NULL, M68K_REG_D1)));
+            break;
+
+        case EMU_CALL_GFX_WRITEPIXEL:
+        case EMU_CALL_GFX_READPIXEL:
+        {
+            uint32_t xy = m68k_get_reg(NULL, M68K_REG_D2);
+
+            m68k_set_reg(M68K_REG_D0, gfxhost_pixel(m68k_get_reg(NULL, M68K_REG_D1), (int16_t)(xy >> 16),
+                                                    (int16_t)xy, d0 == EMU_CALL_GFX_READPIXEL));
+            break;
+        }
+
+        case EMU_CALL_GFX_AREAMASK:
+            gfxhost_areamask(m68k_get_reg(NULL, M68K_REG_D1));
+            break;
+
+        case EMU_CALL_GFX_FLOODMASK:
+            m68k_set_reg(M68K_REG_D0, gfxhost_floodmask(m68k_get_reg(NULL, M68K_REG_D1)));
+            break;
+
+        case EMU_CALL_GFX_MINTERMS:
+            gfxhost_minterms(m68k_get_reg(NULL, M68K_REG_D1));
+            break;
+
         case EMU_CALL_GFX_BLT_BITMAP:
         {
             /* BltBitMap() call cost measured on the reference */

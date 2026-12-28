@@ -12,5 +12,10 @@
 void gfxhost_glyphs(uint32_t args);
 void gfxhost_template(uint32_t args);
 void gfxhost_line(uint32_t args);
+uint32_t gfxhost_fill(uint32_t args);
+uint32_t gfxhost_pixel(uint32_t rp, int x, int y, uint32_t read);
+void gfxhost_minterms(uint32_t rp);
+void gfxhost_areamask(uint32_t args);
+uint32_t gfxhost_floodmask(uint32_t args);
 
 #endif

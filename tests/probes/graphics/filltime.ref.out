@@ -1,0 +1,10 @@
+-- time of a call
+SetAPen = "as on 3.1"
+WritePixel = "as on 3.1"
+ReadPixel = "as on 3.1"
+RectFill 10x10 = "as on 3.1"
+RectFill 160x100 = "as on 3.1"
+pattern 160x100 = "as on 3.1"
+BltPattern 160x50 = "as on 3.1"
+triangle = "as on 3.1"
+ellipse = "as on 3.1"

@@ -514,7 +514,7 @@ static VOID _graphics_RemFont ( register struct GfxBase * GfxBase __asm("a6"),
                                 register struct TextFont * textFont __asm("a1"));
 static VOID _graphics_StripFont ( register struct GfxBase * GfxBase __asm("a6"),
                                   register struct TextFont * font __asm("a0"));
-static LONG _graphics_WritePixel ( register struct GfxBase * GfxBase __asm("a6"),
+LONG _graphics_WritePixel ( register struct GfxBase * GfxBase __asm("a6"),
                                    register struct RastPort * rp __asm("a1"),
                                    register WORD x __asm("d0"),
                                    register WORD y __asm("d1"));
@@ -585,6 +585,8 @@ static VOID _graphics_EraseRect ( register struct GfxBase * GfxBase __asm("a6"),
 
 static void gfx_fill_rect(struct RastPort *rp, WORD xMin, WORD yMin, WORD xMax, WORD yMax,
                           BYTE pen, UBYTE drawmode, BOOL usePattern);
+static void gfx_fill_mask(struct RastPort *rp, WORD x0, WORD y0, WORD x1, WORD y1,
+                          BYTE pen, UBYTE dm, BOOL pattern, const UBYTE *mask, LONG bpr, WORD maskX);
 
 /* RastPort flags */
 #ifndef FRST_DOT
@@ -644,33 +646,7 @@ static inline void gfx_reset_line(struct RastPort *rp)
  */
 static void gfx_update_minterms(struct RastPort *rp)
 {
-    /* minterm by (FgPen bit, BgPen bit) = index f * 2 + b, per mode */
-    static const UBYTE jam1[4]    = { 0x2a, 0x2a, 0xea, 0xea };
-    static const UBYTE jam2[4]    = { 0x0a, 0x3a, 0xca, 0xfa };
-    static const UBYTE jam1inv[4] = { 0x8a, 0x8a, 0xba, 0xba };
-    static const UBYTE jam2inv[4] = { 0x0a, 0xca, 0x3a, 0xfa };
-    UBYTE dm = (UBYTE)rp->DrawMode;
-    UBYTE fg = (UBYTE)rp->FgPen, bg = (UBYTE)rp->BgPen;
-    const UBYTE *t;
-    int i;
-
-    if (dm & COMPLEMENT)
-    {
-        UBYTE m = (dm & INVERSVID) ? 0x9a : 0x6a;
-        for (i = 0; i < 8; i++)
-            rp->minterms[i] = m;
-        return;
-    }
-    if (dm & JAM2)
-        t = (dm & INVERSVID) ? jam2inv : jam2;
-    else
-        t = (dm & INVERSVID) ? jam1inv : jam1;
-    for (i = 0; i < 8; i++)
-    {
-        rp->minterms[i] = t[((fg & 1) << 1) | (bg & 1)];
-        fg >>= 1;
-        bg >>= 1;
-    }
+    emucall1(EMU_CALL_GFX_MINTERMS, (ULONG)rp);   /* gfxhost_minterms() */
 }
 
 /*
@@ -5778,185 +5754,7 @@ struct gfx_area_mask
     WORD   minx, miny, maxx, maxy;
     WORD   wx0;         /* first word column (minx >> 4) */
     WORD   bpr;
-    BOOL   clear;       /* gfx_am_set() clears instead of setting */
 };
-
-static inline UBYTE *gfx_am_byte(struct gfx_area_mask *m, WORD x, WORD y, UBYTE *bit)
-{
-    if (x < m->minx || x > m->maxx || y < m->miny || y > m->maxy)
-        return NULL;
-    *bit = (UBYTE)(0x80 >> (x & 7));
-    return m->buf + (LONG)(y - m->miny) * m->bpr + (((x >> 4) - m->wx0) << 1) + ((x & 15) >> 3);
-}
-
-static void gfx_am_set(struct gfx_area_mask *m, WORD x, WORD y)
-{
-    UBYTE bit, *p = gfx_am_byte(m, x, y, &bit);
-    if (p)
-    {
-        if (m->clear)
-            *p &= (UBYTE)~bit;
-        else
-            *p |= bit;
-    }
-}
-
-struct gfx_am_ellipse_ctx
-{
-    struct gfx_area_mask *m;
-    WORD cx, cy;
-    WORD lasty;
-};
-
-static void gfx_am_ellipse_point(void *ctx, WORD dx, WORD dy)
-{
-    struct gfx_am_ellipse_ctx *c = (struct gfx_am_ellipse_ctx *)ctx;
-    gfx_am_set(c->m, (WORD)(c->cx + dx), (WORD)(c->cy + dy));
-}
-
-static void gfx_am_toggle(struct gfx_area_mask *m, WORD x, WORD y)
-{
-    UBYTE bit, *p = gfx_am_byte(m, x, y, &bit);
-    if (p)
-        *p ^= bit;
-}
-
-/* fill edges of an ellipse: the outermost outline pixel on both sides of
- * every row toggles one dot (the first point of each quadrant step that
- * reaches a new row is the outermost one) */
-static void gfx_am_ellipse_dots(void *ctx, WORD dx, WORD dy)
-{
-    struct gfx_am_ellipse_ctx *c = (struct gfx_am_ellipse_ctx *)ctx;
-    WORD y = (WORD)-dy;
-
-    if (dx < 0 || dy > 0 || y == c->lasty)
-        return;
-    c->lasty = y;
-    if (dx == 0)
-        return;                 /* both dots on the same pixel */
-    gfx_am_toggle(c->m, (WORD)(c->cx + dx), (WORD)(c->cy - y));
-    gfx_am_toggle(c->m, (WORD)(c->cx - dx), (WORD)(c->cy - y));
-    if (y)
-    {
-        gfx_am_toggle(c->m, (WORD)(c->cx + dx), (WORD)(c->cy + y));
-        gfx_am_toggle(c->m, (WORD)(c->cx - dx), (WORD)(c->cy + y));
-    }
-}
-
-/* Bresenham pixels of a line in Draw() order; dots_only toggles the first
- * pixel of each row (lower end row excluded), otherwise all pixels are set */
-static void gfx_am_line(struct gfx_area_mask *m, WORD x0, WORD y0, WORD x1, WORD y1, BOOL dots_only)
-{
-    WORD dx, dy, sx, sy, err, row;
-
-    if (dots_only)
-    {
-        if (y0 == y1)
-            return;
-        if (y0 > y1)
-        {
-            WORD t;
-            t = x0; x0 = x1; x1 = t;
-            t = y0; y0 = y1; y1 = t;
-        }
-    }
-
-    dx = x1 > x0 ? x1 - x0 : x0 - x1;
-    dy = y1 > y0 ? y0 - y1 : y1 - y0;
-    sx = x0 < x1 ? 1 : -1;
-    sy = y0 < y1 ? 1 : -1;
-    err = dx + dy;
-    row = (WORD)(y0 - 1);
-
-    for (;;)
-    {
-        if (!dots_only)
-            gfx_am_set(m, x0, y0);
-        else if (y0 != row)
-        {
-            row = y0;
-            if (y0 != y1)
-            {
-                UBYTE bit, *p = gfx_am_byte(m, x0, y0, &bit);
-                if (p)
-                    *p ^= bit;
-            }
-        }
-        if (x0 == x1 && y0 == y1)
-            break;
-        {
-            WORD e2 = 2 * err;
-            if (e2 >= dy)
-            {
-                err += dy;
-                x0 += sx;
-            }
-            if (e2 <= dx)
-            {
-                err += dx;
-                y0 += sy;
-            }
-        }
-    }
-}
-
-/* walk the vector table: op 0 = edge dots, 1 = full edges, 2 = ellipses */
-static void gfx_am_walk(struct gfx_area_mask *m, struct AreaInfo *ai, UWORD count, WORD op)
-{
-    WORD *v = ai->VctrTbl;
-    BYTE *f = ai->FlagTbl;
-    WORD firstx = 0, firsty = 0, lastx = 0, lasty = 0;
-    BOOL open = FALSE;
-
-    while (count > 0)
-    {
-        UBYTE flag = (UBYTE)f[0];
-
-        if (flag == GFX_AREA_ELLIPSE)
-        {
-            if (count < 2)
-                break;
-            if (open && op != 2)
-                gfx_am_line(m, lastx, lasty, firstx, firsty, op == 0);
-            open = FALSE;
-            if (op != 1)
-            {
-                struct gfx_am_ellipse_ctx c;
-
-                c.m = m;
-                c.cx = v[0];
-                c.cy = v[1];
-                c.lasty = -1;
-                gfx_ellipse_trace(v[2], v[3], op == 0 ? gfx_am_ellipse_dots : gfx_am_ellipse_point, &c);
-            }
-            v += 4;
-            f += 2;
-            count -= 2;
-            continue;
-        }
-
-        if (flag == GFX_AREA_MOVE)
-        {
-            if (open && op != 2)
-                gfx_am_line(m, lastx, lasty, firstx, firsty, op == 0);
-            firstx = lastx = v[0];
-            firsty = lasty = v[1];
-            open = TRUE;
-        }
-        else
-        {
-            if (op != 2)
-                gfx_am_line(m, lastx, lasty, v[0], v[1], op == 0);
-            lastx = v[0];
-            lasty = v[1];
-        }
-        v += 2;
-        f++;
-        count--;
-    }
-    if (open && op != 2)
-        gfx_am_line(m, lastx, lasty, firstx, firsty, op == 0);
-}
 
 static LONG _graphics_AreaEnd ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct RastPort * rp __asm("a1"))
@@ -6029,47 +5827,26 @@ static LONG _graphics_AreaEnd ( register struct GfxBase * GfxBase __asm("a6"),
         goto done;
     }
     m.buf = (UBYTE *)rp->TmpRas->RasPtr;
-    m.clear = FALSE;
-    lxa_memset(m.buf, 0, (ULONG)need);
 
-    /* edges -> fill -> ellipses and full edges */
-    gfx_am_walk(&m, ai, count, 0);
-    {
-        WORD y;
-        for (y = m.miny; y <= m.maxy; y++)
-        {
-            UWORD *w = (UWORD *)(m.buf + (LONG)(y - m.miny) * m.bpr) + (m.bpr >> 1);
-            WORD   n;
-            UWORD  st = 0;
-            /* a word at a time: each pixel is the parity of the dots up to it */
-            for (n = m.bpr >> 1; n > 0; n--)
-            {
-                UWORD v = *--w;
-                if (v)
-                {
-                    v ^= (UWORD)(v << 1);
-                    v ^= (UWORD)(v << 2);
-                    v ^= (UWORD)(v << 4);
-                    v ^= (UWORD)(v << 8);
-                }
-                v ^= st;
-                *w = v;
-                st = (v & 0x8000) ? 0xffff : 0;
-            }
-        }
-    }
-    gfx_am_walk(&m, ai, count, 2);
-    gfx_am_walk(&m, ai, count, 1);
-
-    /* AmigaOS 3.1 quirk (observed): with DrawMode JAM1 and a 4-row area
+    /* edges -> fill -> ellipses and full edges (gfxhost_areamask()).
+     * AmigaOS 3.1 quirk (observed): with DrawMode JAM1 and a 4-row area
      * pattern (AreaPtSz 2, no other size or mode) only the interior is
      * drawn - the outline pixels of every polygon and ellipse are left out */
-    if (rp->AreaPtrn && rp->AreaPtSz == 2 && rp->DrawMode == JAM1)
     {
-        m.clear = TRUE;
-        gfx_am_walk(&m, ai, count, 2);
-        gfx_am_walk(&m, ai, count, 1);
-        m.clear = FALSE;
+        ULONG args[11];
+
+        args[0] = (ULONG)m.buf;
+        args[1] = (ULONG)(LONG)m.minx;
+        args[2] = (ULONG)(LONG)m.miny;
+        args[3] = (ULONG)(LONG)m.maxx;
+        args[4] = (ULONG)(LONG)m.maxy;
+        args[5] = (ULONG)(LONG)m.wx0;
+        args[6] = (ULONG)(LONG)m.bpr;
+        args[7] = (ULONG)ai->VctrTbl;
+        args[8] = (ULONG)ai->FlagTbl;
+        args[9] = count;
+        args[10] = rp->AreaPtrn && rp->AreaPtSz == 2 && rp->DrawMode == JAM1;
+        emucall1(EMU_CALL_GFX_AREAMASK, (ULONG)args);
     }
 
     /* draw the mask */
@@ -6078,56 +5855,12 @@ static LONG _graphics_AreaEnd ( register struct GfxBase * GfxBase __asm("a6"),
         UBYTE dm = rp->DrawMode;
         BOOL  pattern = rp->AreaPtrn != NULL;
         BOOL  draw = TRUE;
-        WORD  y, rx0 = 0, rx1 = 0, ry = 0, rows = 0;
 
         if (!pattern)
             draw = gfx_solid_pen(rp, &pen, &dm);
-        for (y = m.miny; draw && y <= m.maxy; y++)
-        {
-            UWORD *w = (UWORD *)(m.buf + (LONG)(y - m.miny) * m.bpr);
-            WORD   n, x = (WORD)(m.wx0 << 4), xs = 0;
-            BOOL   run = FALSE;
-
-            for (n = m.bpr >> 1; n >= 0; n--, x += 16)
-            {
-                UWORD v = n ? *w++ : 0, bit;
-                WORD  k = x;
-
-                if (v == (run ? 0xffff : 0))
-                    continue;
-                for (bit = 0x8000; bit; bit >>= 1, k++)
-                {
-                    if (((v & bit) != 0) == run)
-                        continue;
-                    if (!run)
-                        xs = k;
-                    else
-                    {
-                        WORD xe = (WORD)(k - 1);
-
-                        if (xs < m.minx)
-                            xs = m.minx;
-                        if (xe > m.maxx)
-                            xe = m.maxx;
-                        /* equal rows below each other are one rectangle */
-                        if (rows && xs == rx0 && xe == rx1 && ry + rows == y)
-                            rows++;
-                        else if (xs <= xe)
-                        {
-                            if (rows)
-                                gfx_fill_rect(rp, rx0, ry, rx1, (WORD)(ry + rows - 1), pen, dm, pattern);
-                            rx0 = xs;
-                            rx1 = xe;
-                            ry = y;
-                            rows = 1;
-                        }
-                    }
-                    run = !run;
-                }
-            }
-        }
-        if (rows)
-            gfx_fill_rect(rp, rx0, ry, rx1, (WORD)(ry + rows - 1), pen, dm, pattern);
+        if (draw)
+            gfx_fill_mask(rp, m.minx, m.miny, m.maxx, m.maxy, pen, dm, pattern, m.buf, m.bpr,
+                          (WORD)(m.wx0 << 4));
     }
 
     /* outline */
@@ -6474,7 +6207,7 @@ static VOID _graphics_RectFill ( register struct GfxBase * GfxBase __asm("a6"),
             _graphics_BltPattern(GfxBase, rp, NULL, xMin, yMin, xMax, yMax, 0);
         else if (rp->AreaPtrn)
             gfx_fill_rect(rp, xMin, yMin, xMax, yMax, rp->FgPen, rp->DrawMode, TRUE);
-        else if (!lxa_rtg_is(rp->BitMap) && gfx_custom_minterms(rp, rp->BitMap->Depth, &set, &clr, &inv))
+        else if (!gfx_plain_minterms(rp) && gfx_custom_minterms(rp, rp->BitMap->Depth, &set, &clr, &inv))
         {
             UBYTE oldMask = rp->Mask;
 
@@ -6515,6 +6248,55 @@ static VOID _graphics_RectFill ( register struct GfxBase * GfxBase __asm("a6"),
     }
 }
 
+/* A fill done by the host, through the layer (gfxhost_fill()); mask: one-bit
+ * mask or NULL, bit 0 of its first row is at (maskX, yMin).  FALSE: nothing
+ * drawn, an RTG bitmap. */
+static BOOL gfx_fill_direct(struct RastPort *rp, WORD xMin, WORD yMin, WORD xMax, WORD yMax,
+                            BYTE pen, UBYTE drawmode, BOOL usePattern, const UBYTE *mask, LONG bpr, WORD maskX)
+{
+    ULONG args[11];
+
+    args[0] = (ULONG)rp;
+    args[1] = (ULONG)(LONG)xMin;
+    args[2] = (ULONG)(LONG)yMin;
+    args[3] = (ULONG)(LONG)xMax;
+    args[4] = (ULONG)(LONG)yMax;
+    args[5] = (UBYTE)pen;
+    args[6] = drawmode;
+    args[7] = usePattern;
+    args[8] = (ULONG)mask;
+    args[9] = (ULONG)bpr;
+    args[10] = (ULONG)(LONG)maskX;
+    return emucall1(EMU_CALL_GFX_FILL, (ULONG)args) != 0;
+}
+
+/* the pixels of a rectangle that a one-bit mask selects */
+static void gfx_fill_mask(struct RastPort *rp, WORD x0, WORD y0, WORD x1, WORD y1,
+                          BYTE pen, UBYTE dm, BOOL pattern, const UBYTE *mask, LONG bpr, WORD maskX)
+{
+    WORD y;
+
+    if (gfx_fill_direct(rp, x0, y0, x1, y1, pen, dm, pattern, mask, bpr, maskX))
+        return;
+    for (y = y0; y <= y1; y++, mask += bpr)
+    {
+        WORD x = (WORD)(x0 - maskX), e = (WORD)(x1 - maskX), xs;
+
+        while (x <= e)
+        {
+            if (!(mask[x >> 3] & (0x80 >> (x & 7))))
+            {
+                x++;
+                continue;
+            }
+            xs = x;
+            while (x <= e && (mask[x >> 3] & (0x80 >> (x & 7))))
+                x++;
+            gfx_fill_rect(rp, (WORD)(maskX + xs), y, (WORD)(maskX + x - 1), y, pen, dm, pattern);
+        }
+    }
+}
+
 /*
  * Fill a rectangle (rastport-relative coordinates) through the layer's
  * ClipRects.  usePattern selects rp->AreaPtrn rendering; otherwise the
@@ -6527,6 +6309,10 @@ static void gfx_fill_rect(struct RastPort *rp, WORD xMin, WORD yMin, WORD xMax, 
     struct BitMap *bm = rp->BitMap;
     UBYTE mask = rp->Mask;
 
+    if (gfx_fill_direct(rp, xMin, yMin, xMax, yMax, pen, drawmode, usePattern, NULL, 0, 0))
+        return;
+
+    /* RTG bitmaps */
     /* If RastPort has a Layer, use ClipRect-aware drawing */
     if (rp->Layer)
     {
@@ -6616,7 +6402,6 @@ static VOID _graphics_BltPattern ( register struct GfxBase * GfxBase __asm("a6")
     BYTE pen;
     UBYTE dm;
     BOOL pattern;
-    WORD y;
 
     DPRINTF (LOG_DEBUG, "_graphics: BltPattern() rp=0x%08lx, mask=0x%08lx, rect=(%d,%d)-(%d,%d), bpr=%d\n",
              (ULONG)rp, (ULONG)mask, x0, y0, x1, y1, bpr);
@@ -6658,37 +6443,23 @@ static VOID _graphics_BltPattern ( register struct GfxBase * GfxBase __asm("a6")
         return;
     }
 
-    for (y = y0; y <= y1; y++)
-    {
-        const UBYTE *row = (const UBYTE *)mask + (LONG)(y - y0) * bpr;
-        WORD x = 0, w = (WORD)(x1 - x0 + 1);
-
-        while (x < w)
-        {
-            WORD xs;
-            if (!(row[x >> 3] & (0x80 >> (x & 7))))
-            {
-                x++;
-                continue;
-            }
-            xs = x;
-            while (x < w && (row[x >> 3] & (0x80 >> (x & 7))))
-                x++;
-            gfx_fill_rect(rp, (WORD)(x0 + xs), y, (WORD)(x0 + x - 1), y, pen, dm, pattern);
-        }
-    }
+    gfx_fill_mask(rp, x0, y0, x1, y1, pen, dm, pattern, (const UBYTE *)mask, bpr, x0);
 }
 
-ULONG _graphics_ReadPixel ( register struct GfxBase * GfxBase __asm("a6"),
-                                                        register struct RastPort * rp __asm("a1"),
-                                                        register WORD x __asm("d0"),
-                                                        register WORD y __asm("d1"))
+/* emucall2() without its register saves: this is the whole of a WritePixel() */
+static inline LONG gfx_pixel_call(ULONG func, struct RastPort *rp, WORD x, WORD y)
 {
-    DPRINTF (LOG_DEBUG, "_graphics: ReadPixel() rp=0x%08lx, x=%d, y=%d\n", (ULONG)rp, (int)x, (int)y);
+    register ULONG d0 __asm("d0") = func;
+    register ULONG d1 __asm("d1") = (ULONG)rp;
+    register ULONG d2 __asm("d2") = ((ULONG)(UWORD)x << 16) | (UWORD)y;
 
-    if (!rp || !rp->BitMap)
-        return (ULONG)-1;  /* Error */
+    __asm volatile ("illegal" : "+d" (d0) : "d" (d1), "d" (d2) : "cc", "memory");
+    return (LONG)d0;
+}
 
+/* ReadPixel() for the bitmaps the host does not do (RTG) */
+static __attribute__((noinline)) ULONG gfx_read_pixel(struct RastPort *rp, WORD x, WORD y)
+{
     struct BitMap *bm = rp->BitMap;
     WORD absX = x;
     WORD absY = y;
@@ -6765,18 +6536,26 @@ ULONG _graphics_ReadPixel ( register struct GfxBase * GfxBase __asm("a6"),
     return color;
 }
 
-static LONG _graphics_WritePixel ( register struct GfxBase * GfxBase __asm("a6"),
+ULONG _graphics_ReadPixel ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct RastPort * rp __asm("a1"),
                                                         register WORD x __asm("d0"),
                                                         register WORD y __asm("d1"))
+{
+    ULONG res;
+
+    if (!rp || !rp->BitMap)
+        return (ULONG)-1;  /* Error */
+    res = (ULONG)gfx_pixel_call(EMU_CALL_GFX_READPIXEL, rp, x, y);
+    return res == (ULONG)-2 ? gfx_read_pixel(rp, x, y) : res;
+}
+
+/* WritePixel() for RTG bitmaps and hand-written minterms */
+static __attribute__((noinline)) LONG gfx_write_pixel(struct GfxBase *GfxBase, struct RastPort *rp, WORD x, WORD y)
 {
     struct BitMap *bm;
     BYTE pen;
     UBYTE drawmode;
     WORD absX, absY;
-
-    if (!rp || !rp->BitMap)
-        return -1;  /* Error */
 
     if (!gfx_plain_minterms(rp))
     {
@@ -6851,6 +6630,19 @@ static LONG _graphics_WritePixel ( register struct GfxBase * GfxBase __asm("a6")
 
     SetPixelDirect(bm, x, y, pen, drawmode, rp->Mask);
     return 0;  /* Success */
+}
+
+LONG _graphics_WritePixel ( register struct GfxBase * GfxBase __asm("a6"),
+                                                        register struct RastPort * rp __asm("a1"),
+                                                        register WORD x __asm("d0"),
+                                                        register WORD y __asm("d1"))
+{
+    LONG res;
+
+    if (!rp || !rp->BitMap)
+        return -1;  /* Error */
+    res = gfx_pixel_call(EMU_CALL_GFX_WRITEPIXEL, rp, x, y);
+    return res == -2 ? gfx_write_pixel(GfxBase, rp, x, y) : res;
 }
 
 /* Flood fill helper structures and functions */
@@ -7203,38 +6995,37 @@ static BOOL _graphics_Flood ( register struct GfxBase * GfxBase __asm("a6"),
      * FgPen/BgPen, the area pattern (anchored to the bitmap) and the draw
      * mode (observed on AmigaOS 3.1) */
     fi.overflow = FALSE;
-    success = FloodFillScanline(&fi, _x, _y);
-    if (fi.overflow)
-        FloodComplete(&fi);
+    {
+        ULONG args[9];
+
+        args[0] = (ULONG)rp;
+        args[1] = (ULONG)ras;
+        args[2] = bpr;
+        args[3] = fi.rp_width;
+        args[4] = fi.rp_height;
+        args[5] = (ULONG)_x;
+        args[6] = (ULONG)_y;
+        args[7] = fi.fillpen;
+        args[8] = _mode != 0;
+        if (!emucall1(EMU_CALL_GFX_FLOODMASK, (ULONG)args))
+        {
+            /* RTG bitmaps */
+            FloodFillScanline(&fi, _x, _y);
+            if (fi.overflow)
+                FloodComplete(&fi);
+        }
+    }
     success = TRUE;
     {
         BYTE  pen = rp->FgPen;
         UBYTE dm = rp->DrawMode;
         BOOL  pattern = rp->AreaPtrn != NULL;
-        LONG  yy;
 
         if (pattern || gfx_solid_pen(rp, &pen, &dm))
-        {
-            for (yy = 0; yy < fi.rp_height; yy++)
-            {
-                LONG xx = 0;
-                while (xx < fi.rp_width)
-                {
-                    LONG xs;
-                    if (!GetTmpRasPixel(fi.rasptr, xx, yy, fi.bpr))
-                    {
-                        xx++;
-                        continue;
-                    }
-                    xs = xx;
-                    while (xx < fi.rp_width && GetTmpRasPixel(fi.rasptr, xx, yy, fi.bpr))
-                        xx++;
-                    gfx_fill_rect(rp, (WORD)xs, (WORD)yy, (WORD)(xx - 1), (WORD)yy, pen, dm, pattern);
-                }
-            }
-        }
+            gfx_fill_mask(rp, 0, 0, (WORD)(fi.rp_width - 1), (WORD)(fi.rp_height - 1), pen, dm, pattern,
+                          ras, bpr, 0);
     }
-    
+
     if (mem)
         FreeMem(mem, needed_size);
     DPRINTF(LOG_DEBUG, "_graphics: Flood() completed %s\n", success ? "successfully" : "with errors");
@@ -11450,6 +11241,17 @@ static VOID _graphics_EraseRect ( register struct GfxBase * GfxBase __asm("a6"),
     /* With a layer, AmigaOS 3.1 calls the layer's backfill hook for the
      * rectangle (observed: tests/probes/layers/refresh.c), through
      * DoHookClipRects(); LAYERS_BACKFILL clears to pen 0. */
+    if (rp->Layer && rp->Layer->BackFill == LAYERS_BACKFILL && !lxa_rtg_is(rp->BitMap) &&
+        !(rp->Layer->Flags & LAYERSUPER))
+    {
+        /* the same, all planes whatever the Mask, without the hook */
+        UBYTE mask = rp->Mask;
+
+        rp->Mask = 0xff;
+        gfx_fill_rect(rp, (WORD)xMin, (WORD)yMin, (WORD)xMax, (WORD)yMax, 0, JAM2, FALSE);
+        rp->Mask = mask;
+        return;
+    }
     if (rp->Layer)
     {
         struct Library *LayersBase = OpenLibrary((STRPTR)"layers.library", 0);
@@ -13537,8 +13339,9 @@ static struct Resident __aligned ROMTag =
     &__g_lxa_graphics_InitTab      // APTR  rt_Init;                    22
 };
 
-/* ReadPixel's pen or -1 sets N/Z (probe exec/retflags) */
+/* the results of ReadPixel() and WritePixel() set N/Z (probe exec/retflags) */
 LXA_FLAGS_FROM_D0(_graphics_ReadPixel)
+LXA_FLAGS_FROM_D0(_graphics_WritePixel)
 
 APTR __g_lxa_graphics_EndResident;
 struct Resident *__lxa_graphics_ROMTag = &ROMTag;
@@ -13624,7 +13427,7 @@ APTR __g_lxa_graphics_FuncTab [] =
     _graphics_RectFill, // offset = -306
     _graphics_BltPattern, // offset = -312
     _graphics_ReadPixel_Tst, // offset = -318
-    _graphics_WritePixel, // offset = -324
+    _graphics_WritePixel_Tst, // offset = -324
     _graphics_Flood, // offset = -330
     _graphics_PolyDraw, // offset = -336
     _graphics_SetAPen, // offset = -342

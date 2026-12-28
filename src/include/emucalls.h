@@ -373,5 +373,18 @@
 #define EMU_CALL_GFX_GLYPHS          5210
 #define EMU_CALL_GFX_TEMPLATE        5211
 #define EMU_CALL_GFX_LINE            5212
+/* RectFill(), BltPattern() and the area fills through the layer: argument
+ * block; d0=0: not done (RTG bitmap) */
+#define EMU_CALL_GFX_FILL            5213
+/* WritePixel() and ReadPixel(): d1=RastPort, d2=x << 16 | y; d0=result, -2:
+ * not done (RTG bitmap, hand-written minterms) */
+#define EMU_CALL_GFX_WRITEPIXEL      5214
+#define EMU_CALL_GFX_READPIXEL       5216
+/* RastPort.minterms from the pens and the draw mode: d1=RastPort */
+#define EMU_CALL_GFX_MINTERMS        5215
+/* the mask of AreaEnd(); d1=argument block */
+#define EMU_CALL_GFX_AREAMASK        5217
+/* the mask of Flood(); d1=argument block, d0=0: not done (RTG bitmap) */
+#define EMU_CALL_GFX_FLOODMASK       5218
 
 #endif

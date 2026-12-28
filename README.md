@@ -246,6 +246,10 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.20** (2026-12-28) - The speed of fills and dots. Expected output of every new test comes from AmigaOS 3.1.
+- graphics: pens, single pixels, `RectFill()`, area patterns, `BltPattern()`, polygons, ellipses and `Flood()` take about the time they take on AmigaOS 3.1. In emulated time a rectangle took two to five times as long, a patterned one fourteen times, a polygon about ten times and a small `BltPattern()` mask more than twenty times (probe `graphics/filltime`; `src/lxa/lxa_gfxhost.c`).
+- graphics: the edges of polygons follow each side in the direction the program drew it: 41 of 150 random polygons had a dot too many or too few. An area pattern with `JAM2|COMPLEMENT` inverts the whole rectangle (probe `graphics/fillmix`: random fills of all kinds in bitmaps and in partly covered windows).
+
 **Version 0.17.19** (2026-12-28) - Fred Fish rounds 44 to 46 (36 disks, 363 programs; 549 disks and 5,067 programs in all; 165 of them compared with AmigaOS 3.1 side by side). Expected output of every new test comes from AmigaOS 3.1.
 - graphics: `Text()`, `BltTemplate()` and slanted and vertical lines take about the time they take on AmigaOS 3.1; a line of text took thirty times as long in emulated time.
 - graphics: `BltBitMap()` and its relatives do not clip at the edges of the source bitmap, the blitter goes on in memory (Fish 543 AudioScope's frame; probe `graphics/bltover`).

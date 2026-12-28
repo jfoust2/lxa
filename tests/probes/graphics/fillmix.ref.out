@@ -1,0 +1,31 @@
+-- bitmap
+rect = 0xc1fcd06c
+pattern = 0x74a87352
+mask = 0x8f7ed92e
+mask+pattern = 0x37971752
+area = 0xea550230
+area+pattern = 0x147faa03
+ellipse = 0xa7cd507c
+dots = 0x2f26293f
+flood = 0x2441514f
+-- smart refresh window
+rect = 0x3d5ae503
+pattern = 0x12cc00cf
+mask = 0xd70152d5
+mask+pattern = 0xb3cf0af0
+area = 0x5ad955fb
+area+pattern = 0xc8e449ac
+ellipse = 0x2448fb38
+dots = 0x24b4addb
+flood = 0xa69e6244
+uncovered = 0xa8d6799c
+-- simple refresh window
+rect = 0x3d5ae503
+pattern = 0x12cc00cf
+mask = 0xd70152d5
+mask+pattern = 0xb3cf0af0
+area = 0x5ad955fb
+area+pattern = 0xc8e449ac
+ellipse = 0x2448fb38
+dots = 0x24b4addb
+flood = 0x9c58e254
