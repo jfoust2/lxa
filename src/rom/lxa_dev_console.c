@@ -84,6 +84,7 @@ extern struct Library       *LayersBase;
 /* Our extended ConUnit with additional state */
 struct LxaConUnit {
     struct ConUnit cu;           /* Standard ConUnit at the beginning */
+    struct RastPort rp;          /* what the console draws with (console_rp()) */
     /* CSI parsing state */
     BOOL   csi_active;
     BOOL   esc_active;
@@ -275,6 +276,32 @@ static void console_flush_run(struct LxaConUnit *unit);
 static void console_draw_cursor(struct LxaConUnit *unit);
 static void console_clear_display(struct LxaConUnit *unit);
 static void console_hide_cursor(struct LxaConUnit *unit);
+
+/*
+ * The console draws with a RastPort of its own; the window's keeps its
+ * pens, draw mode and position whatever is written (AmigaOS 3.1, probe
+ * console/rastport; HandShake 2.20, Fish 449, draws its banner with the
+ * pens the window had).  Layer, bitmap, font and Mask are the window's.
+ */
+static struct RastPort *console_rp(struct LxaConUnit *unit)
+{
+    struct Window *window = unit->cu.cu_Window;
+    struct RastPort *w = window ? window->RPort : NULL, *rp = &unit->rp;
+
+    if (!w)
+        return NULL;
+    if (!rp->DrawMode && !rp->Font && !rp->Mask)
+        InitRastPort(rp);
+    rp->Layer = w->Layer;
+    rp->BitMap = w->BitMap;
+    rp->Mask = w->Mask;
+    rp->Font = w->Font;
+    rp->TxHeight = w->TxHeight;
+    rp->TxWidth = w->TxWidth;
+    rp->TxBaseline = w->TxBaseline;
+    rp->TxSpacing = w->TxSpacing;
+    return rp;
+}
 static void console_clear_to_bol(struct LxaConUnit *unit);
 static void console_clear_line(struct LxaConUnit *unit);
 static void console_clear_to_bos(struct LxaConUnit *unit);
@@ -517,7 +544,7 @@ static void console_update_window_geometry(struct LxaConUnit *unit)
     window = unit->cu.cu_Window;
     unit->known_width = window->Width;
     unit->known_height = window->Height;
-    rp = window->RPort;
+    rp = console_rp(unit);
     bm = rp ? rp->BitMap : NULL;
 
     old_ymax = unit->cu.cu_YMax;
@@ -806,7 +833,7 @@ static ULONG console_line_width(const struct LxaConUnit *unit)
  * the first row below the window's top border) */
 static WORD console_baseline(struct LxaConUnit *unit)
 {
-    struct RastPort *rp = unit->cu.cu_Window ? unit->cu.cu_Window->RPort : NULL;
+    struct RastPort *rp = console_rp(unit);
 
     if (rp && rp->Font)
         return rp->Font->tf_Baseline;
@@ -1160,15 +1187,13 @@ static void console_planes_reset(struct LxaConUnit *unit)
 
 static void console_clear_text_area(struct LxaConUnit *unit)
 {
-    struct Window *window;
     struct RastPort *rp;
 
     if (!unit || !unit->cu.cu_Window) {
         return;
     }
 
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp) {
         return;
     }
@@ -1184,7 +1209,6 @@ static void console_clear_text_area(struct LxaConUnit *unit)
 
 static void console_refresh_scrollback_view(struct LxaConUnit *unit)
 {
-    struct Window *window;
     struct RastPort *rp;
     ULONG row;
     ULONG col;
@@ -1199,8 +1223,7 @@ static void console_refresh_scrollback_view(struct LxaConUnit *unit)
 
     console_clamp_scrollback_position(unit);
 
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp) {
         return;
     }
@@ -1807,7 +1830,7 @@ static void console_repair_damage(struct LxaConUnit *unit)
     if (!window || !window->RPort) {
         return;
     }
-    rp = window->RPort;
+    rp = console_rp(unit);
     Forbid();
     IntuitionBase = (struct Library *)FindName(&SysBase->LibList, (STRPTR)"intuition.library");
     Permit();
@@ -1879,6 +1902,12 @@ static void console_process_input(struct LxaConUnit *unit)
         return;
     }
     
+    /* nothing came (the vertical blank asks each time a read waits): the
+     * cursor stays as it is */
+    if (!port->mp_MsgList.lh_Head->ln_Succ && unit->cursor_drawn == unit->cursor_visible &&
+        !console_input_ready(unit))
+        return;
+
     /* Hide cursor while processing input */
     console_hide_cursor(unit);
     
@@ -2135,13 +2164,11 @@ VOID _console_VBlankHook(void)
  */
 static void console_write_char(struct LxaConUnit *unit, char c)
 {
-    struct Window *window;
     struct RastPort *rp;
     
     if (!unit || !unit->cu.cu_Window) return;
     
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp) {
         return;
     }
@@ -2194,7 +2221,7 @@ static void console_flush_run(struct LxaConUnit *unit)
 
     if (!unit || unit->run_len == 0)
         return;
-    if (!unit->cu.cu_Window || !(rp = unit->cu.cu_Window->RPort)) {
+    if (!unit->cu.cu_Window || !(rp = console_rp(unit))) {
         unit->run_len = 0;
         return;
     }
@@ -2273,14 +2300,12 @@ static void console_carriage_return(struct LxaConUnit *unit)
 static void console_scroll_up(struct LxaConUnit *unit)
 {
     UBYTE mask;
-    struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
     
     if (!unit || !unit->cu.cu_Window) return;
     
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp || !rp->BitMap) return;
     
     /* Calculate scrolling region bounds in pixels */
@@ -2308,14 +2333,12 @@ static void console_scroll_up(struct LxaConUnit *unit)
 static void console_scroll_down(struct LxaConUnit *unit)
 {
     UBYTE mask;
-    struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
     
     if (!unit || !unit->cu.cu_Window) return;
     
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp || !rp->BitMap) return;
     
     /* Calculate scrolling region bounds in pixels */
@@ -2393,14 +2416,12 @@ static void console_init_tab_stops(struct LxaConUnit *unit)
  */
 static void console_clear_to_eol(struct LxaConUnit *unit)
 {
-    struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
     
     if (!unit || !unit->cu.cu_Window) return;
     
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp) return;
     
     x1 = unit->cu.cu_XROrigin + (unit->cu.cu_XCP * unit->cu.cu_XRSize);
@@ -2425,14 +2446,12 @@ static void console_clear_to_eol(struct LxaConUnit *unit)
  */
 static void console_clear_to_bol(struct LxaConUnit *unit)
 {
-    struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
     
     if (!unit || !unit->cu.cu_Window) return;
     
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp) return;
     
     x1 = unit->cu.cu_XROrigin;
@@ -2458,14 +2477,12 @@ static void console_clear_to_bol(struct LxaConUnit *unit)
  */
 static void console_clear_line(struct LxaConUnit *unit)
 {
-    struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
     
     if (!unit || !unit->cu.cu_Window) return;
     
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp) return;
     
     x1 = unit->cu.cu_XROrigin;
@@ -2487,13 +2504,11 @@ static void console_clear_line(struct LxaConUnit *unit)
  */
 static void console_clear_to_eos(struct LxaConUnit *unit)
 {
-    struct Window *window;
     struct RastPort *rp;
     
     if (!unit || !unit->cu.cu_Window) return;
     
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp) return;
     
     /* First clear from cursor to end of line */
@@ -2534,13 +2549,11 @@ static void console_clear_to_eos(struct LxaConUnit *unit)
  */
 static void console_clear_to_bos(struct LxaConUnit *unit)
 {
-    struct Window *window;
     struct RastPort *rp;
     
     if (!unit || !unit->cu.cu_Window) return;
     
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp) return;
     
     /* First clear lines above cursor */
@@ -2573,14 +2586,12 @@ static void console_clear_to_bos(struct LxaConUnit *unit)
 static void console_insert_line(struct LxaConUnit *unit)
 {
     UBYTE mask;
-    struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
     
     if (!unit || !unit->cu.cu_Window) return;
     
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp || !rp->BitMap) return;
     
     x1 = unit->cu.cu_XROrigin;
@@ -2603,14 +2614,12 @@ static void console_insert_line(struct LxaConUnit *unit)
 static void console_delete_line(struct LxaConUnit *unit)
 {
     UBYTE mask;
-    struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
     
     if (!unit || !unit->cu.cu_Window) return;
     
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp || !rp->BitMap) return;
     
     x1 = unit->cu.cu_XROrigin;
@@ -2633,14 +2642,12 @@ static void console_delete_line(struct LxaConUnit *unit)
 static void console_insert_char(struct LxaConUnit *unit, int n)
 {
     UBYTE mask;
-    struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
     
     if (!unit || !unit->cu.cu_Window || n <= 0) return;
     
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp || !rp->BitMap) return;
     
     x1 = unit->cu.cu_XROrigin + (unit->cu.cu_XCP * unit->cu.cu_XRSize);
@@ -2662,14 +2669,12 @@ static void console_insert_char(struct LxaConUnit *unit, int n)
 static void console_delete_char(struct LxaConUnit *unit, int n)
 {
     UBYTE mask;
-    struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
     
     if (!unit || !unit->cu.cu_Window || n <= 0) return;
     
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp || !rp->BitMap) return;
     
     x1 = unit->cu.cu_XROrigin + (unit->cu.cu_XCP * unit->cu.cu_XRSize);
@@ -2697,7 +2702,7 @@ static void console_clear_display(struct LxaConUnit *unit)
     if (!unit || !unit->cu.cu_Window) return;
     
     window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp) return;
     
     /* also the strips right of and below the last whole character, up to the
@@ -2729,24 +2734,18 @@ static void console_clear_display(struct LxaConUnit *unit)
 
 /* complement the cursor's cell: all of it, or the dither of a cursor in
  * an inactive window */
-static void console_xor_cursor(struct LxaConUnit *unit, struct RastPort *rp,
+static void console_xor_cursor(struct LxaConUnit *unit, struct RastPort *crp,
                                WORD x1, WORD y1, WORD x2, WORD y2)
 {
     static const UWORD dither[2] = { 0x5555, 0xAAAA };
-    UWORD *old_ptrn = rp->AreaPtrn;
-    BYTE old_sz = rp->AreaPtSz;
+    struct RastPort rp = *crp;
 
-    SetDrMd(rp, COMPLEMENT);
-    SetAPen(rp, 1);  /* Will be XORed */
-    if (unit->cursor_drawn_ghost)
-    {
-        rp->AreaPtrn = (UWORD *)dither;
-        rp->AreaPtSz = 1;
-    }
-    RectFill(rp, x1, y1, x2, y2);
-    rp->AreaPtrn = old_ptrn;
-    rp->AreaPtSz = old_sz;
-    SetDrMd(rp, unit->cu.cu_DrawMode);  /* Restore draw mode */
+    SetDrMd(&rp, COMPLEMENT);
+    SetAPen(&rp, 1);  /* Will be XORed */
+    rp.AreaPtrn = unit->cursor_drawn_ghost ? (UWORD *)dither : NULL;
+    rp.AreaPtSz = unit->cursor_drawn_ghost ? 1 : 0;
+    rp.Flags &= ~AREAOUTLINE;
+    RectFill(&rp, x1, y1, x2, y2);
 }
 
 /*
@@ -2763,7 +2762,7 @@ static void console_draw_cursor(struct LxaConUnit *unit)
     if (unit->cursor_drawn) return;  /* Already drawn */
     
     window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp) return;
 
     /* Calculate pixel rectangle for cursor */
@@ -2788,15 +2787,13 @@ static void console_draw_cursor(struct LxaConUnit *unit)
  */
 static void console_hide_cursor(struct LxaConUnit *unit)
 {
-    struct Window *window;
     struct RastPort *rp;
     WORD x1, y1, x2, y2;
 
     if (!unit || !unit->cu.cu_Window) return;
     if (!unit->cursor_drawn) return;  /* Not drawn */
 
-    window = unit->cu.cu_Window;
-    rp = window->RPort;
+    rp = console_rp(unit);
     if (!rp) return;
 
     /* Calculate pixel rectangle for cursor */
@@ -3921,13 +3918,6 @@ static BPTR __g_lxa_console_BeginIO ( register struct Library   *dev   __asm("a6
                     len = strlen(data);
                 }
                 
-                /* AmigaOS 3.1 leaves the window's RastPort attributes alone */
-                struct RastPort *wrp = unit->cu.cu_Window->RPort;
-                UBYTE save_fg = wrp ? wrp->FgPen : 0;
-                UBYTE save_bg = wrp ? wrp->BgPen : 0;
-                UBYTE save_dm = wrp ? wrp->DrawMode : 0;
-                UBYTE save_style = wrp ? wrp->AlgoStyle : 0;
-
                 /* AmigaOS 3.1 takes the cursor away while it writes and
                  * shows it at the new position afterwards, with or without
                  * a read pending (probe console/inverseline; Fish BEAV's
@@ -3944,13 +3934,6 @@ static BPTR __g_lxa_console_BeginIO ( register struct Library   *dev   __asm("a6
                 unit->in_write = FALSE;
                 console_draw_cursor(unit);
 
-                if (wrp) {
-                    SetAPen(wrp, save_fg);
-                    SetBPen(wrp, save_bg);
-                    SetDrMd(wrp, save_dm);
-                    SetSoftStyle(wrp, save_style, FSF_BOLD | FSF_ITALIC | FSF_UNDERLINED);
-                }
-                
                 /* Trigger display refresh */
                 _graphics_RefreshAllScreens();
                 

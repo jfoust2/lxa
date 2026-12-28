@@ -365,5 +365,8 @@
 /* d1=hardware sprite (1-7), d2=its data (posctldata; 0: none), d3=width in
  * words: what the sprite DMA shows from now on */
 #define EMU_CALL_SPRITE_DATA         5208
+/* LoadView(): d1=1: show the copper lists d2 (long frames) and d3 (short
+ * frames of an interlaced display, or 0); d1=0: back to Intuition's screens */
+#define EMU_CALL_LOAD_VIEW           5209
 
 #endif

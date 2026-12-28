@@ -1,0 +1,70 @@
+-- T:mdd
+  T:mdd [mdd]D>c
+  T:mdd/sub [sub]D>c
+  T:mdd/sub/deep [deep]D>c
+  T:mdd/sub/deep/x [x]Fc
+  T:mdd/sub/deep [deep]D<c
+  T:mdd/sub [sub]D<c
+  T:mdd [mdd]D<c
+  end 232
+-- MDA:
+  MDA: []D>c
+  MDA:one [one]Fc
+  MDA: []D<c
+  end 232
+-- MDB:
+  MDB: []D>c
+  MDB:sub [sub]D>c
+  MDB:sub/deep [deep]D>c
+  MDB:sub/deep/x [x]Fc
+  MDB:sub/deep [deep]D<c
+  MDB:sub [sub]D<c
+  MDB: []D<c
+  end 232
+-- MDB:sub
+  MDB:sub [sub]D>c
+  MDB:sub/deep [deep]D>c
+  MDB:sub/deep/x [x]Fc
+  MDB:sub/deep [deep]D<c
+  MDB:sub [sub]D<c
+  end 232
+-- MDB:sub/
+  MDB:sub [sub]D>c
+  MDB:sub/deep [deep]D>c
+  MDB:sub/deep/x [x]Fc
+  MDB:sub/deep [deep]D<c
+  MDB:sub [sub]D<c
+  end 232
+-- MDA:one
+  MDA:one [one]Fc
+  end 232
+-- T:mdd#?/sub
+  T:mdd/sub [sub]D>c
+  T:mdd/sub/deep [deep]D>c
+  T:mdd/sub/deep/x [x]Fc
+  T:mdd/sub/deep [deep]D<c
+  T:mdd/sub [sub]D<c
+  end 232
+-- MDB:s#?
+  MDB:sub [sub]D>c
+  MDB:sub/deep [deep]D>c
+  MDB:sub/deep/x [x]Fc
+  MDB:sub/deep [deep]D<c
+  MDB:sub [sub]D<c
+  end 232
+-- 
+   []D>c
+  sub [sub]D>c
+  sub/deep [deep]D>c
+  sub/deep/x [x]Fc
+  sub/deep [deep]D<c
+  sub [sub]D<c
+   []D<c
+  end 232
+-- sub
+  sub [sub]D>c
+  sub/deep [deep]D>c
+  sub/deep/x [x]Fc
+  sub/deep [deep]D<c
+  sub [sub]D<c
+  end 232

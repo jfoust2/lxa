@@ -179,6 +179,10 @@ void display_set_amiga_modes(display_t *display, uint32_t modes_ptr);
  * whose ViewPort this is; they show until the next call. */
 void display_load_ucoplist(uint32_t viewport_ptr);
 
+/* LoadView(): on: show what the copper lists at lof and shf (0: none; short
+ * frames of an interlaced display) make; off: Intuition's screens again. */
+void display_load_view(bool on, uint32_t lof, uint32_t shf);
+
 /* The data of hardware sprite num (1-7; data 0: none), width words wide. */
 void display_set_sprite(int num, uint32_t data, int width);
 

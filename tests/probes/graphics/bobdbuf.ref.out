@@ -1,0 +1,63 @@
+-- one bob, saveback, packet
+ frame 0
+  bob0 old 0,0 vflags 0x0006 bflags 0x1000 save buf0 | buf 13,12 path tail buffer save0
+  pixels 128 0
+ frame 1
+  bob0 old 13,12 vflags 0x0106 bflags 0x1000 save save0 | buf 16,14 path tail buffer buf0
+  pixels 128 128
+ frame 2
+  bob0 old 16,14 vflags 0x0106 bflags 0x1000 save buf0 | buf 19,16 path tail buffer save0
+  pixels 128 128
+ frame 3
+  bob0 old 19,16 vflags 0x0106 bflags 0x1000 save save0 | buf 22,18 path tail buffer buf0
+  pixels 128 128
+ frame 4
+  bob0 old 22,18 vflags 0x0106 bflags 0x1000 save buf0 | buf 25,20 path tail buffer save0
+  pixels 128 128
+-- two overlapping bobs, saveback, packet
+ frame 0
+  bob0 old 0,0 vflags 0x0006 bflags 0x1000 save buf0 | buf 13,12 path vs1 buffer save0
+  bob1 old 0,0 vflags 0x0006 bflags 0x1000 save buf1 | buf 21,16 path tail buffer save1
+  pixels 224 0
+ frame 1
+  bob0 old 13,12 vflags 0x0106 bflags 0x1000 save save0 | buf 16,14 path vs1 buffer buf0
+  bob1 old 21,16 vflags 0x0106 bflags 0x1000 save save1 | buf 24,18 path tail buffer buf1
+  pixels 224 224
+ frame 2
+  bob0 old 16,14 vflags 0x0106 bflags 0x1000 save buf0 | buf 19,16 path vs1 buffer save0
+  bob1 old 24,18 vflags 0x0106 bflags 0x1000 save buf1 | buf 27,20 path tail buffer save1
+  pixels 224 224
+ frame 3
+  bob0 old 19,16 vflags 0x0106 bflags 0x1000 save save0 | buf 22,18 path vs1 buffer buf0
+  bob1 old 27,20 vflags 0x0106 bflags 0x1000 save save1 | buf 30,22 path tail buffer buf1
+  pixels 224 224
+-- RemIBob
+  bob0 old 19,16 vflags 0x0006 bflags 0x1800 save save0 | buf 22,18 path vs1 buffer buf0
+  bob1 old 27,20 vflags 0x0006 bflags 0x1000 save save1 | buf 30,22 path tail buffer buf1
+  pixels 0 224
+-- RemBob, two frames
+  bob0 old 19,16 vflags 0x0006 bflags 0x1800 save save0 | buf 22,18 path vs1 buffer buf0
+  bob1 old 27,20 vflags 0x0006 bflags 0x1400 save save1 | buf 30,22 path tail buffer buf1
+  pixels 0 224
+ frame 0
+  bob0 old 19,16 vflags 0x0006 bflags 0x1800 save save0 | buf 22,18 path vs1 buffer buf0
+  bob1 old 30,22 vflags 0x0106 bflags 0x2400 save buf1 | buf 33,24 path tail buffer save1
+  pixels 0 224
+ frame 1
+  bob0 old 19,16 vflags 0x0006 bflags 0x1800 save save0 | buf 22,18 path vs1 buffer buf0
+  bob1 old 30,22 vflags 0x0006 bflags 0x2c00 save buf1 | buf 33,24 path tail buffer save1
+  pixels 0 128
+ frame 2
+  bob0 old 19,16 vflags 0x0006 bflags 0x1800 save save0 | buf 22,18 path vs1 buffer buf0
+  bob1 old 30,22 vflags 0x0006 bflags 0x2c00 save buf1 | buf 33,24 path tail buffer save1
+  pixels 0 128
+-- packet without saveback
+ frame 0
+  bob0 old 0,0 vflags 0x0004 bflags 0x0000 save buf0 | buf 13,12 path tail buffer save0
+  pixels 128 0
+ frame 1
+  bob0 old 13,12 vflags 0x0004 bflags 0x0000 save save0 | buf 16,14 path tail buffer buf0
+  pixels 128 128
+ frame 2
+  bob0 old 16,14 vflags 0x0004 bflags 0x0000 save buf0 | buf 19,16 path tail buffer save0
+  pixels 216 128

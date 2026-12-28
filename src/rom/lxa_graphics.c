@@ -872,16 +872,34 @@ static void gfx_area_close_shape(struct AreaInfo *ai)
 /* Use lxa_memset instead of memset to avoid conflict with libnix string.h */
 static void lxa_memset(void *s, int c, ULONG n)
 {
-    UBYTE *p = (UBYTE *)s;
-    while (n--)
-        *p++ = (UBYTE)c;
+    memset(s, c, n);            /* util.c: long words */
 }
 
 static void lxa_memcpy(void *dest, const void *src, ULONG n)
 {
-    UBYTE *d = (UBYTE *)dest;
-    const UBYTE *s = (const UBYTE *)src;
+    UBYTE *d = dest;
+    const UBYTE *s = src;
 
+    if (n >= 16 && !(((ULONG)d ^ (ULONG)s) & 1))
+    {
+        ULONG blocks;
+
+        if ((ULONG)d & 1)
+        {
+            *d++ = *s++;
+            n--;
+        }
+        for (blocks = n >> 4; blocks; blocks--)
+        {
+            ((ULONG *)d)[0] = ((const ULONG *)s)[0];
+            ((ULONG *)d)[1] = ((const ULONG *)s)[1];
+            ((ULONG *)d)[2] = ((const ULONG *)s)[2];
+            ((ULONG *)d)[3] = ((const ULONG *)s)[3];
+            d += 16;
+            s += 16;
+        }
+        n &= 15;
+    }
     while (n--)
         *d++ = *s++;
 }
@@ -1329,6 +1347,17 @@ static ULONG graphics_copy_query(void *dest, ULONG dest_size, const void *src, U
     return copy_size;
 }
 
+/* ViewPort.SprIns made by DrawGList(): the VSprites the hardware sprites
+ * show, for the host (display_load_ucoplist()) */
+#define VSPLIST_FLAGS 0x5653
+struct lxa_vsprite
+{
+    WORD   num, x, y, height;   /* hardware sprite; lores pixels and lines of the ViewPort */
+    UWORD *image;
+    UWORD  color[3];
+    WORD   has_color;
+};
+
 static struct CopList *graphics_alloc_placeholder_coplist(void)
 {
     struct CopList *cop_list;
@@ -1362,8 +1391,11 @@ static struct cprlist *graphics_alloc_placeholder_cprlist(void)
 
 static VOID graphics_free_placeholder_coplist(struct CopList *cop_list)
 {
-    if (cop_list)
-        FreeMem(cop_list, sizeof(struct CopList));
+    if (!cop_list)
+        return;
+    if (cop_list->CopIns && cop_list->Flags == VSPLIST_FLAGS)
+        FreeMem(cop_list->CopIns, (ULONG)(UWORD)cop_list->MaxCount * sizeof(struct CopIns));
+    FreeMem(cop_list, sizeof(struct CopList));
 }
 
 static VOID graphics_free_placeholder_cprlist(struct cprlist *cpr_list)
@@ -1372,14 +1404,15 @@ static VOID graphics_free_placeholder_cprlist(struct cprlist *cpr_list)
         return;
 
     if (cpr_list->start)
-        FreeMem(cpr_list->start, 2 * sizeof(UWORD));
+        FreeMem(cpr_list->start, (ULONG)(UWORD)cpr_list->MaxCount * 2 * sizeof(UWORD));
 
     FreeMem(cpr_list, sizeof(struct cprlist));
 }
 
 static ULONG graphics_vsprite_sort_key(CONST struct VSprite *vSprite)
 {
-    return (((ULONG)(UWORD)vSprite->Y) << 16) | (UWORD)vSprite->X;
+    /* Y is signed, X is not (AmigaOS 3.1, probe graphics/gelcoll) */
+    return (((ULONG)(UWORD)(vSprite->Y ^ 0x8000)) << 16) | (UWORD)vSprite->X;
 }
 
 static WORD graphics_vsprite_words_per_line(CONST struct VSprite *vSprite)
@@ -1644,7 +1677,31 @@ static BOOL graphics_gel_box(struct RastPort *rp, WORD *x, WORD *y, WORD *sx, WO
     *sx = 0;
     *sy = 0;
     if (!l)
+    {
+        /* no layer: the part inside the bitmap (Fish 33 dbuf.gels lets its
+         * Bobs run a pixel over the edge) */
+        x0 = *x;
+        y0 = *y;
+        x1 = x0 + *w - 1;
+        y1 = y0 + *h - 1;
+        cx0 = x0 < 0 ? 0 : x0;
+        cy0 = y0 < 0 ? 0 : y0;
+        cx1 = gfx_bm_width(rp->BitMap) - 1;
+        cy1 = (LONG)rp->BitMap->Rows - 1;
+        if (cx1 > x1)
+            cx1 = x1;
+        if (cy1 > y1)
+            cy1 = y1;
+        if (cx0 > cx1 || cy0 > cy1)
+            return FALSE;
+        *sx = (WORD)(cx0 - x0);
+        *sy = (WORD)(cy0 - y0);
+        *x = (WORD)cx0;
+        *y = (WORD)cy0;
+        *w = (WORD)(cx1 - cx0 + 1);
+        *h = (WORD)(cy1 - cy0 + 1);
         return TRUE;
+    }
     x0 = (LONG)*x + l->bounds.MinX - l->Scroll_X;
     y0 = (LONG)*y + l->bounds.MinY - l->Scroll_Y;
     x1 = x0 + *w - 1;
@@ -1753,8 +1810,6 @@ static VOID graphics_init_gels_sentinel(struct VSprite *vSprite, WORD x, WORD y)
     vSprite->OldY = y;
     vSprite->X = x;
     vSprite->Y = y;
-    vSprite->DrawPath = NULL;
-    vSprite->ClearPath = NULL;
 }
 
 static VOID graphics_insert_vsprite_sorted(struct VSprite *head,
@@ -1959,6 +2014,343 @@ static VOID graphics_viewport_set_origin(struct ViewPort *vp)
     vpe->Origin[1].y = vp->DyOffset;
 }
 
+/*
+ * The hardware copper list of a View that is not Intuition's (LoadView()).
+ * Every ViewPort has a block in it: the colours first, then its registers;
+ * the CopList in vp->DspIns remembers where (CopLStart, CopSStart), so that
+ * SetRGB4(), LoadRGB4(), ScrollVPort() ... change the list in place, as on
+ * AmigaOS 3.1.  The host reads the list (lxa_copper.c).
+ */
+#define COP_MOVE(p, r, v) do { *(p)++ = (r); *(p)++ = (UWORD)(v); } while (0)
+#define COP_COLORS(p, bank, lo) COP_MOVE(p, 0x106, ((bank) << 13) | 0x0c00 | ((lo) ? 0x0200 : 0))
+
+static UWORD graphics_vp_colors(struct ViewPort *vp)
+{
+    UWORD n = 0, d;
+
+    if (vp->ColorMap && vp->ColorMap->ColorTable && vp->RasInfo && vp->RasInfo->BitMap)
+    {
+        d = vp->RasInfo->BitMap->Depth;
+        if (vp->Modes & DUALPF)
+            d = 4;
+        else if (vp->Modes & HAM)
+            d = d > 6 ? 6 : 4;
+        else if (d == 6 && (vp->Modes & EXTRA_HALFBRITE))
+            d = 5;
+        n = (UWORD)(1 << (d > 8 ? 8 : d));
+        if (n > vp->ColorMap->Count)
+            n = vp->ColorMap->Count;
+    }
+    return n;
+}
+
+/* the words of the colour section for n colours */
+static ULONG graphics_vp_color_words(UWORD n)
+{
+    return ((ULONG)n * 2 + ((n + 31) >> 5) * 2) * 2;
+}
+
+static UWORD *graphics_cop_wait(UWORD *p, WORD *last, WORD line)
+{
+    if (line > 255 && *last <= 255)
+    {
+        *p++ = 0xffdf;
+        *p++ = 0xfffe;
+    }
+    *p++ = (UWORD)((line & 255) << 8) | 1;
+    *p++ = 0xfffe;
+    *last = line;
+    return p;
+}
+
+/* the first line of a ViewPort, and the lines it has */
+static WORD graphics_vp_line(struct View *view, struct ViewPort *vp)
+{
+    return (WORD)(view->DyOffset + ((vp->Modes & LACE) ? vp->DyOffset >> 1 : vp->DyOffset));
+}
+
+static WORD graphics_vp_lines(struct ViewPort *vp)
+{
+    return (WORD)((vp->Modes & LACE) ? (vp->DHeight + 1) >> 1 : vp->DHeight);
+}
+
+/* the bitplane registers of a ViewPort: always the same number of words */
+static UWORD *graphics_cop_planes(UWORD *p, struct View *view, struct ViewPort *vp, WORD field)
+{
+    struct RasInfo *ri[2];
+    WORD s = (vp->Modes & SUPERHIRES) ? 2 : (vp->Modes & HIRES) ? 1 : 0;
+    WORD unitpx = s == 2 ? 32 : 16;     /* pixels of one fetch ... */
+    WORD unitcc = s == 0 ? 8 : 4;       /* ... the colour clocks it takes ... */
+    WORD unitq = s == 0 ? 64 : 32;      /* ... and its width in quarter lores pixels */
+    WORD lace = (vp->Modes & LACE) ? 1 : 0;
+    WORD h0 = (WORD)(view->DxOffset + (vp->DxOffset >> s));
+    WORD words[2], shift[2], ddf[2], n = 0, first, i, k;
+    UWORD con1 = 0, start;
+
+    ri[0] = vp->RasInfo;
+    ri[1] = (vp->Modes & DUALPF) && ri[0]->Next && ri[0]->Next->BitMap ? ri[0]->Next : ri[0];
+    /* the fetch that holds the leftmost pixel starts at or before h0, the
+     * rest is delayed with BPLCON1 */
+    for (k = 0; k < 2; k++)
+    {
+        WORD t = (WORD)(((h0 - 0x81) << 2) - ((ri[k]->RxOffset & (unitpx - 1)) << (2 - s)));
+
+        words[k] = (WORD)((ri[k]->RxOffset & ~(unitpx - 1)) >> 4);
+        ddf[k] = (WORD)(t >= 0 ? t / unitq : -((unitq - 1 - t) / unitq));
+        shift[k] = (WORD)(t - ddf[k] * unitq);
+        con1 |= (UWORD)((((shift[k] >> 2) & 15) | ((shift[k] & 3) << 8)) << (k ? 4 : 0));
+    }
+    first = ddf[0] < ddf[1] ? ddf[0] : ddf[1];
+    for (k = 0; k < 2; k++)
+    {
+        WORD m = (WORD)((vp->DWidth + (ri[k]->RxOffset & (unitpx - 1)) + unitpx - 1) / unitpx +
+                        ddf[k] - first);
+
+        words[k] -= (WORD)((ddf[k] - first) * (unitpx >> 4));
+        if (m > n)
+            n = m;
+    }
+    if (s == 1)
+        n = (WORD)((n + 1) & ~1);
+    start = (UWORD)((s == 1 ? 0x3c : 0x38) + first * unitcc);
+    COP_MOVE(p, 0x092, start);
+    COP_MOVE(p, 0x094, start + (n - (s == 1 ? 2 : 1)) * unitcc);
+    COP_MOVE(p, 0x102, con1);
+    for (k = 0; k < 2; k++)
+        COP_MOVE(p, 0x108 + k * 2, (ri[k]->BitMap->BytesPerRow << lace) - n * (unitpx >> 3));
+    for (i = 0; i < 8; i++)
+    {
+        struct RasInfo *r = ri[i & 1];
+        struct BitMap *bm = r->BitMap;
+        WORD plane = (WORD)((vp->Modes & DUALPF) ? i >> 1 : i);
+        ULONG a = 0;
+
+        if (plane < bm->Depth)
+        {
+            a = (ULONG)bm->Planes[plane];
+            if (a && a != ~0UL)
+                a += (LONG)(r->RyOffset + (lace ? field : 0)) * (LONG)bm->BytesPerRow + words[i & 1] * 2;
+        }
+        COP_MOVE(p, 0x0e0 + i * 4, a >> 16);
+        COP_MOVE(p, 0x0e2 + i * 4, a);
+    }
+    return p;
+}
+
+/* the user copper list of a ViewPort: waits count from its first line */
+static UWORD *graphics_cop_user(UWORD *p, UWORD *end, struct ViewPort *vp, WORD *last, WORD line, WORD lines)
+{
+    struct UCopList *u;
+    BOOL laced = (vp->Modes & LACE) != 0;
+
+    for (u = vp->UCopIns; u; u = u->Next)
+    {
+        struct CopList *cl = u->FirstCopList;
+
+        while (cl)
+        {
+            struct CopIns *ci = cl->CopIns;
+            struct CopList *next = NULL;
+            WORD n;
+
+            for (n = cl->Count; n > 0 && ci; n--, ci++)
+            {
+                WORD op = ci->OpCode & 3;
+
+                if (p + 4 > end)
+                    return p;
+                if (op == COPPER_MOVE)
+                    COP_MOVE(p, ci->DESTADDR & 0x1fe, ci->DESTDATA);
+                else if (op == COPPER_WAIT)
+                {
+                    WORD v = ci->VWAITPOS;
+
+                    if (laced)
+                        v = (WORD)((v + 1) >> 1);
+                    if (v >= lines)
+                        return p;
+                    p = graphics_cop_wait(p, last, (WORD)(line + v));
+                    p[-2] |= ci->HWAITPOS & 0xfe;
+                }
+                else
+                {
+                    next = ci->NXTLIST;
+                    break;
+                }
+            }
+            cl = next;
+        }
+    }
+    return p;
+}
+
+static struct cprlist *graphics_build_cprlist(struct View *view, WORD field)
+{
+    struct ViewPort *vp;
+    struct cprlist *list;
+    ULONG words = 8;
+    UWORD *p, *end;
+    WORD last = 0, done = -32768;
+
+    for (vp = view->ViewPort; vp; vp = vp->Next)
+    {
+        struct UCopList *u;
+
+        words += graphics_vp_color_words(graphics_vp_colors(vp)) + 72;
+        for (u = vp->UCopIns; u; u = u->Next)
+        {
+            struct CopList *cl;
+
+            for (cl = u->FirstCopList; cl; cl = cl->Next)
+                words += (ULONG)(cl->Count > 0 ? cl->Count : 0) * 2 + 4;
+        }
+    }
+    if (words > 65532)
+        return NULL;
+    list = AllocMem(sizeof(struct cprlist), MEMF_PUBLIC | MEMF_CLEAR);
+    if (!list)
+        return NULL;
+    list->MaxCount = (WORD)(words >> 1);
+    list->start = AllocMem(words * sizeof(UWORD), MEMF_CHIP | MEMF_CLEAR);
+    if (!list->start)
+    {
+        FreeMem(list, sizeof(struct cprlist));
+        return NULL;
+    }
+    p = list->start;
+    end = p + words - 2;
+
+    /* the ViewPorts from the top of the display down */
+    for (;;)
+    {
+        struct ViewPort *best = NULL;
+        WORD line = 0, lines, h0, h1, v1, s;
+        UWORD con0, con2, n, i, *cl;
+
+        for (vp = view->ViewPort; vp; vp = vp->Next)
+        {
+            WORD l = graphics_vp_line(view, vp);
+
+            if (!vp->DspIns || (vp->Modes & VP_HIDE) || !vp->RasInfo || !vp->RasInfo->BitMap ||
+                vp->DHeight <= 0 || vp->DWidth <= 0 || l < done || l == -32768)
+                continue;
+            if (!best || l < line)
+            {
+                best = vp;
+                line = l;
+            }
+        }
+        if (!best)
+            break;
+        vp = best;
+        lines = graphics_vp_lines(vp);
+
+        /* early enough to have the colours and registers written when the
+         * first line starts (each instruction takes 4 of 227 clocks) */
+        n = graphics_vp_colors(vp);
+        i = (UWORD)(((graphics_vp_color_words(n) >> 1) + 30) * 4 + 226) / 227;
+        p = graphics_cop_wait(p, &last, (WORD)(line - i > 0 ? line - i : 0));
+        cl = p;
+        for (i = 0; i < n; i += 32)
+        {
+            UWORD m = (UWORD)(n - i > 32 ? 32 : n - i), c;
+            struct ColorMap *cm = vp->ColorMap;
+
+            COP_COLORS(p, i >> 5, FALSE);
+            for (c = 0; c < m; c++)
+                COP_MOVE(p, 0x180 + c * 2, ((UWORD *)cm->ColorTable)[i + c]);
+            COP_COLORS(p, i >> 5, TRUE);
+            for (c = 0; c < m; c++)
+                COP_MOVE(p, 0x180 + c * 2, cm->Type >= COLORMAP_TYPE_V39 && cm->LowColorBits ?
+                                               ((UWORD *)cm->LowColorBits)[i + c] : ((UWORD *)cm->ColorTable)[i + c]);
+        }
+        s = (vp->Modes & SUPERHIRES) ? 2 : (vp->Modes & HIRES) ? 1 : 0;
+        h0 = (WORD)(view->DxOffset + (vp->DxOffset >> s));
+        h1 = (WORD)(h0 + (vp->DWidth >> s));
+        v1 = (WORD)(line + lines);
+        {
+            UWORD depth = vp->RasInfo->BitMap->Depth;
+
+            if ((vp->Modes & DUALPF) && vp->RasInfo->Next && vp->RasInfo->Next->BitMap)
+                depth += vp->RasInfo->Next->BitMap->Depth;
+            if (depth > 8)
+                depth = 8;
+            con0 = (UWORD)(0x0200 | ((depth & 7) << 12) | (depth == 8 ? 0x10 : 0));
+            con2 = (UWORD)(0x0024 | (depth == 6 && !(vp->Modes & (EXTRA_HALFBRITE | HAM | DUALPF)) ? 0x0200 : 0));
+        }
+        con0 |= (UWORD)((s == 2 ? 0x0040 : s == 1 ? 0x8000 : 0) | (vp->Modes & (HAM | DUALPF | LACE)));
+        con2 |= (UWORD)(vp->Modes & PFBA);
+        /* the order of AmigaOS 3.1; graphics_vp_patch_planes() counts on it */
+        COP_MOVE(p, 0x10c, 0x0011);
+        COP_MOVE(p, 0x08e, ((line & 255) << 8) | (h0 & 255));
+        COP_MOVE(p, 0x100, con0);
+        COP_MOVE(p, 0x104, con2);
+        COP_MOVE(p, 0x106, 0x0c00);
+        COP_MOVE(p, 0x090, ((v1 & 255) << 8) | (h1 & 255));
+        if (field)
+            vp->DspIns->CopSStart = cl;
+        else
+            vp->DspIns->CopLStart = cl;
+        vp->DspIns->Count = (WORD)n;
+        vp->DspIns->_ViewPort = vp;
+        vp->DspIns->_CopList = (struct CopList *)view;
+        p = graphics_cop_planes(p, view, vp, field);
+        COP_MOVE(p, 0x1e4, (((h1 >> 8) & 1) << 13) | (((v1 >> 8) & 7) << 8) |
+                               (((h0 >> 8) & 1) << 5) | ((line >> 8) & 7));
+        COP_MOVE(p, 0x1fc, 0x0000);
+        p = graphics_cop_user(p, end - 8, vp, &last, line, lines);
+        done = v1;
+    }
+    *p++ = 0xffff;
+    *p = 0xfffe;
+    return list;
+}
+
+/* the ViewPort has a block in a copper list made by MrgCop() */
+static BOOL graphics_vp_in_list(struct ViewPort *vp)
+{
+    return vp && vp->DspIns && vp->DspIns->_ViewPort == vp && vp->DspIns->CopLStart;
+}
+
+/* colour i of a ViewPort changed: into its copper lists */
+static VOID graphics_vp_patch_color(struct ViewPort *vp, ULONG i, ULONG r, ULONG g, ULONG b)
+{
+    UWORD n, m, *cl, k;
+
+    if (!graphics_vp_in_list(vp))
+        return;
+    n = (UWORD)vp->DspIns->Count;
+    if (i >= n)
+        return;
+    m = (UWORD)(n - (i & ~31UL) > 32 ? 32 : n - (i & ~31UL));
+    for (k = 0; k < 2; k++)
+    {
+        cl = k ? vp->DspIns->CopSStart : vp->DspIns->CopLStart;
+        if (!cl)
+            continue;
+        cl += (i >> 5) * 132 + 2 + (i & 31) * 2 + 1;
+        cl[0] = (UWORD)(((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4));
+        cl[(m + 1) * 2] = (UWORD)(((r & 15) << 8) | ((g & 15) << 4) | (b & 15));
+    }
+}
+
+/* the bitmap or its offsets changed: ScrollVPort(), ChangeVPBitMap() */
+static VOID graphics_vp_patch_planes(struct ViewPort *vp)
+{
+    WORD k;
+
+    if (!graphics_vp_in_list(vp) || !vp->RasInfo || !vp->RasInfo->BitMap)
+        return;
+    for (k = 0; k < 2; k++)
+    {
+        UWORD *cl = k ? vp->DspIns->CopSStart : vp->DspIns->CopLStart;
+
+        if (cl)
+            graphics_cop_planes(cl + graphics_vp_color_words((UWORD)vp->DspIns->Count) + 6 * 2,
+                                (struct View *)vp->DspIns->_CopList, vp, k);
+    }
+}
+
 static VOID graphics_viewport_set_bitmap(struct ViewPort *vp, struct BitMap *bm)
 {
     struct Screen *screen;
@@ -1970,6 +2362,8 @@ static VOID graphics_viewport_set_bitmap(struct ViewPort *vp, struct BitMap *bm)
     screen = graphics_viewport_screen(vp);
     if (screen)
         graphics_screen_show_bitmap(screen);
+    else
+        graphics_vp_patch_planes(vp);
 }
 
 VOID graphics_viewport_push_colormap(struct GfxBase *GfxBase, struct ViewPort *vp);
@@ -1988,6 +2382,8 @@ static VOID graphics_viewport_push_color(struct ViewPort *vp,
         ULONG rgb = (red8 << 16) | (green8 << 8) | blue8;
         emucall3(EMU_CALL_GFX_SET_COLOR, handle, index, rgb);
     }
+    else
+        graphics_vp_patch_color(vp, index, red8, green8, blue8);
 }
 
 /*
@@ -3702,7 +4098,8 @@ static VOID _graphics_DoCollision ( register struct GfxBase * GfxBase __asm("a6"
         {
             if (graphics_vsprites_collide(current, other))
             {
-                UWORD mask = (UWORD)(current->MeMask & other->HitMask);
+                /* bit 0 is the border's */
+                UWORD mask = (UWORD)(current->MeMask & other->HitMask & ~1);
                 UWORD bit = 0;
 
                 while (bit < 16 && mask != 0)
@@ -3732,10 +4129,121 @@ static VOID _graphics_DoCollision ( register struct GfxBase * GfxBase __asm("a6"
     (void)GfxBase;
 }
 
+/*
+ * A Bob with a DBufPacket (double buffering, probe graphics/bobdbuf): after
+ * each draw the place, the background and the "saved" mark of this frame's
+ * bitmap change places with those of the other one, which the next
+ * DrawGList() restores.  BufPath is NULL until the packet was used.
+ */
+static VOID graphics_bob_swap_dbuf(struct VSprite *vs)
+{
+    struct Bob *bob = vs->VSBob;
+    struct DBufPacket *db = bob->DBuffer;
+    WORD *save = bob->SaveBuffer;
+    WORD x = vs->OldX, y = vs->OldY;
+    struct VSprite *path = vs->DrawPath;
+    BOOL used = db->BufPath != NULL;
+
+    bob->SaveBuffer = db->BufBuffer;
+    db->BufBuffer = save;
+    vs->OldX = db->BufX;
+    vs->OldY = db->BufY;
+    db->BufX = x;
+    db->BufY = y;
+    vs->DrawPath = db->BufPath;
+    db->BufPath = path;
+    if (vs->Flags & SAVEBACK)
+    {
+        if (used)
+            vs->Flags |= BACKSAVED;
+        else
+            vs->Flags &= ~BACKSAVED;
+    }
+}
+
+/*
+ * VSprites are shown by the hardware sprites sprRsrvd allows (AmigaOS 3.1,
+ * graphics_gtest VSprites*): each, from the top down, takes the first one
+ * that has been free for two lines and whose partner, with which it shares
+ * its colours, is free or has the same SprColors; for the others VSOVERFLOW
+ * is set.  They appear when the display is remade (MrgCop(),
+ * RethinkDisplay()).
+ */
+static VOID graphics_place_vsprites(struct GelsInfo *gi, struct ViewPort *vp)
+{
+    WORD next[8], *nl = gi->nextLine ? gi->nextLine : next;
+    WORD *color[8], **lc = gi->lastColor ? gi->lastColor : color;
+    struct VSprite *vs;
+    struct CopList *list = NULL;
+    struct lxa_vsprite *e = NULL;
+    WORD n, count = 0;
+    WORD s;
+
+    for (vs = gi->gelHead->NextVSprite; vs && vs != gi->gelTail; vs = vs->NextVSprite)
+        if (vs->Flags & VSPRITE)
+            count++;
+    if (!vp || (!count && !(vp->SprIns && vp->SprIns->Flags == VSPLIST_FLAGS)))
+        return;
+    s = (vp->Modes & SUPERHIRES) ? 2 : (vp->Modes & HIRES) ? 1 : 0;
+    if (count && (list = graphics_alloc_placeholder_coplist()))
+    {
+        list->Flags = VSPLIST_FLAGS;
+        list->Count = 0;
+        list->MaxCount = (WORD)((count * sizeof(struct lxa_vsprite) + sizeof(struct CopIns) - 1) / sizeof(struct CopIns));
+        list->CopIns = AllocMem((ULONG)(UWORD)list->MaxCount * sizeof(struct CopIns), MEMF_PUBLIC | MEMF_CLEAR);
+        e = (struct lxa_vsprite *)list->CopIns;
+    }
+    for (n = 0; n < 8; n++)
+    {
+        nl[n] = -1;
+        lc[n] = NULL;
+    }
+    for (vs = gi->gelHead->NextVSprite; vs && vs != gi->gelTail; vs = vs->NextVSprite)
+    {
+        if (!(vs->Flags & VSPRITE))
+            continue;
+        for (n = 1; n < 8; n++)
+            if ((gi->sprRsrvd & (1 << n)) && (nl[n] == -1 || nl[n] <= vs->Y) &&
+                (nl[n ^ 1] == -1 || nl[n ^ 1] <= vs->Y || lc[n ^ 1] == vs->SprColors))
+                break;
+        if (n == 8)
+        {
+            vs->Flags |= VSOVERFLOW;
+            continue;
+        }
+        vs->Flags &= ~VSOVERFLOW;
+        nl[n] = (WORD)(vs->Y + vs->Height);
+        if (nl[n] > ((vp->Modes & LACE) ? (vp->DHeight + 1) >> 1 : vp->DHeight))
+            nl[n] = (WORD)((vp->Modes & LACE) ? (vp->DHeight + 1) >> 1 : vp->DHeight);
+        nl[n] += 2;
+        lc[n] = vs->SprColors;
+        if (e)
+        {
+            e->num = n;
+            e->x = (WORD)(vs->X >> s);
+            e->y = vs->Y;
+            e->height = vs->Height;
+            e->image = (UWORD *)vs->ImageData;
+            if (vs->SprColors)
+            {
+                e->has_color = 1;
+                e->color[0] = (UWORD)vs->SprColors[0];
+                e->color[1] = (UWORD)vs->SprColors[1];
+                e->color[2] = (UWORD)vs->SprColors[2];
+            }
+            e++;
+            list->Count++;
+        }
+    }
+    graphics_free_placeholder_coplist(vp->SprIns);
+    vp->SprIns = list;
+}
+
 static VOID _graphics_DrawGList ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct RastPort * rp __asm("a1"),
                                                         register struct ViewPort * vp __asm("a0"))
 {
+    struct VSprite *last = NULL;        /* the Bob drawn before */
     struct VSprite *current;
     struct VSprite *tail;
 
@@ -3755,6 +4263,22 @@ static VOID _graphics_DrawGList ( register struct GfxBase * GfxBase __asm("a6"),
         struct VSprite *head = rp->GelsInfo->gelHead;
         struct VSprite *prev;
 
+        /* "last drawn" is the order of that DrawGList(), kept in DrawPath
+         * (each Bob's next one, the last one's is the tail): SortGList()
+         * may have changed the list since */
+        struct VSprite *path = tail, *found;
+
+        do
+        {
+            found = NULL;
+            for (prev = tail->PrevVSprite; prev && prev != head; prev = prev->PrevVSprite)
+                if (prev->VSBob && (prev->Flags & BACKSAVED) && prev->DrawPath == path)
+                {
+                    graphics_restore_bob_background(rp, prev);
+                    found = path = prev;
+                    break;
+                }
+        } while (found);
         for (prev = tail->PrevVSprite; prev && prev != head; prev = prev->PrevVSprite)
         {
             if (prev->VSBob)
@@ -3766,6 +4290,19 @@ static VOID _graphics_DrawGList ( register struct GfxBase * GfxBase __asm("a6"),
     {
         struct VSprite *next = current->NextVSprite;
 
+        if (current->VSBob && (current->VSBob->Flags & BOBSAWAY) && current->VSBob->DBuffer &&
+            !(current->VSBob->Flags & OUTSTEP))
+        {
+            /* RemBob() of a double-buffered Bob: gone from this bitmap,
+             * the next DrawGList() takes it off the other one */
+            current->VSBob->Flags = (current->VSBob->Flags & ~SAVEPRESERVE) | OUTSTEP;
+            current->OldX = current->X;
+            current->OldY = current->Y;
+            current->DrawPath = tail;
+            graphics_bob_swap_dbuf(current);
+            current = next;
+            continue;
+        }
         if (current->VSBob && (current->VSBob->Flags & BOBSAWAY))
         {
             _graphics_RemVSprite(GfxBase, current);
@@ -3775,7 +4312,7 @@ static VOID _graphics_DrawGList ( register struct GfxBase * GfxBase __asm("a6"),
             continue;
         }
 
-        if ((current->Flags & GELGONE) == 0)
+        if ((current->Flags & GELGONE) == 0 && !(current->Flags & VSPRITE))
         {
             if (current->VSBob && (current->Flags & SAVEBACK))
                 graphics_save_bob_background(rp, current);
@@ -3792,12 +4329,30 @@ static VOID _graphics_DrawGList ( register struct GfxBase * GfxBase __asm("a6"),
             current->VSBob->Flags &= ~(BOBNIX | BWAITING);
             if (current->Flags & SAVEBACK)
                 current->Flags |= BACKSAVED;
+            if (current->VSBob->DBuffer)
+            {
+                if (current->Flags & SAVEBACK)
+                    current->VSBob->Flags |= SAVEPRESERVE;
+            }
+            if (last)
+            {
+                last->DrawPath = current;
+                if (last->VSBob->DBuffer)
+                    graphics_bob_swap_dbuf(last);
+            }
+            last = current;
         }
 
         current = next;
     }
+    if (last)
+    {
+        last->DrawPath = tail;
+        if (last->VSBob->DBuffer)
+            graphics_bob_swap_dbuf(last);
+    }
 
-    (void)vp;
+    graphics_place_vsprites(rp->GelsInfo, vp);
 }
 
 static VOID _graphics_InitGels ( register struct GfxBase * GfxBase __asm("a6"),
@@ -3811,21 +4366,14 @@ static VOID _graphics_InitGels ( register struct GfxBase * GfxBase __asm("a6"),
     if (!gelsInfo)
         return;
 
-    gelsInfo->sprRsrvd = 0;
-    gelsInfo->Flags = 0;
+    /* nothing else: programs fill in sprRsrvd, nextLine, lastColor,
+     * collHandler and the borders before they call this (the RKM's
+     * geltools.c; probe graphics/initgels) */
     gelsInfo->gelHead = head;
     gelsInfo->gelTail = tail;
-    gelsInfo->nextLine = NULL;
-    gelsInfo->lastColor = NULL;
-    gelsInfo->collHandler = NULL;
-    gelsInfo->leftmost = 0;
-    gelsInfo->rightmost = 0;
-    gelsInfo->topmost = 0;
-    gelsInfo->bottommost = 0;
-    gelsInfo->firstBlissObj = NULL;
-    gelsInfo->lastBlissObj = NULL;
-
-    /* AmigaOS 3.1 uses 0x8001 (-32767) for the head sentinel (reference) */
+    /* ... except that the border routine goes (probe graphics/gelcoll) */
+    if (gelsInfo->collHandler && !((ULONG)gelsInfo->collHandler & 1))
+        gelsInfo->collHandler->collPtrs[0] = NULL;
     graphics_init_gels_sentinel(head, -32767, -32767);
     graphics_init_gels_sentinel(tail, 32767, 32767);
 
@@ -4556,23 +5104,36 @@ static VOID _graphics_InitVPort ( register struct GfxBase * GfxBase __asm("a6"),
 static ULONG _graphics_MrgCop ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct View * view __asm("a1"))
 {
-    LXA_UNIMPLEMENTED("graphics", "MrgCop", "partial: builds empty placeholder copper lists, of UCopLists only colours are shown (Phase 256)");
-
     struct cprlist *lof_list;
     struct cprlist *shf_list = NULL;
+    BOOL own;
 
     DPRINTF (LOG_DEBUG, "_graphics: MrgCop() view=0x%08lx\n", (ULONG)view);
 
     if (!view)
         return MVP_OK;
 
-    lof_list = graphics_alloc_placeholder_cprlist();
+    /* Intuition's own View is shown screen by screen (its bitmaps go to
+     * the host); any other one gets a copper list for LoadView() */
+    own = IntuitionBase && view == &IntuitionBase->ViewLord;
+    if (own)
+        LXA_UNIMPLEMENTED("graphics", "MrgCop", "partial: Intuition's own View gets an empty copper list (Phase 256)");
+    if (!own)
+    {
+        struct ViewPort *vp;
+
+        /* as on 3.1 the ViewPorts say whether the View is interlaced */
+        for (vp = view->ViewPort; vp; vp = vp->Next)
+            if (vp->Modes & LACE)
+                view->Modes |= LACE;
+    }
+    lof_list = own ? graphics_alloc_placeholder_cprlist() : graphics_build_cprlist(view, 0);
     if (!lof_list)
         return MVP_NO_MEM;
 
     if (view->Modes & LACE)
     {
-        shf_list = graphics_alloc_placeholder_cprlist();
+        shf_list = own ? graphics_alloc_placeholder_cprlist() : graphics_build_cprlist(view, 1);
         if (!shf_list)
         {
             graphics_free_placeholder_cprlist(lof_list);
@@ -4599,8 +5160,6 @@ static ULONG _graphics_MakeVPort ( register struct GfxBase * GfxBase __asm("a6")
                                                         register struct View * view __asm("a0"),
                                                         register struct ViewPort * vp __asm("a1"))
 {
-    LXA_UNIMPLEMENTED("graphics", "MakeVPort", "partial: builds empty placeholder copper list (Phase 256)");
-
     struct CopList *dsp_list;
 
     DPRINTF (LOG_DEBUG, "_graphics: MakeVPort() view=0x%08lx, vp=0x%08lx\n", (ULONG)view, (ULONG)vp);
@@ -4624,18 +5183,17 @@ static ULONG _graphics_MakeVPort ( register struct GfxBase * GfxBase __asm("a6")
 static VOID _graphics_LoadView ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct View * view __asm("a1"))
 {
-    LXA_UNIMPLEMENTED("graphics", "LoadView", "partial: only updates GfxBase->ActiView (Phase 256)");
+    DPRINTF (LOG_DEBUG, "_graphics: LoadView() view=0x%08lx\n", (ULONG)view);
 
-    /* LoadView() loads the View's copper list into the hardware.
-     * In lxa, we use SDL-based rendering through Intuition screens/windows.
-     * For direct View manipulation (like RGBBoxes sample), we update GfxBase->ActiView
-     * but actual display is handled by Intuition's screen system.
-     */
-    DPRINTF (LOG_DEBUG, "_graphics: LoadView() view=0x%08lx (stub - updates ActiView only)\n", (ULONG)view);
-    
-    if (GfxBase) {
-        GfxBase->ActiView = view;
-    }
+    GfxBase->ActiView = view;
+    /* Intuition's View: the host shows the screens.  Any other: the host
+     * runs its copper lists; NULL shows an empty display. */
+    if (IntuitionBase && view == &IntuitionBase->ViewLord)
+        emucall3(EMU_CALL_LOAD_VIEW, 0, 0, 0);
+    else
+        emucall3(EMU_CALL_LOAD_VIEW, 1,
+                 view && view->LOFCprList ? (ULONG)view->LOFCprList->start : 0,
+                 view && view->SHFCprList ? (ULONG)view->SHFCprList->start : 0);
 }
 
 static __attribute__((used)) VOID _graphics_WaitBlit ( register struct GfxBase * GfxBase __asm("a6"))
@@ -5135,7 +5693,7 @@ struct gfx_area_mask
     BOOL   clear;       /* gfx_am_set() clears instead of setting */
 };
 
-static UBYTE *gfx_am_byte(struct gfx_area_mask *m, WORD x, WORD y, UBYTE *bit)
+static inline UBYTE *gfx_am_byte(struct gfx_area_mask *m, WORD x, WORD y, UBYTE *bit)
 {
     if (x < m->minx || x > m->maxx || y < m->miny || y > m->maxy)
         return NULL;
@@ -5392,22 +5950,23 @@ static LONG _graphics_AreaEnd ( register struct GfxBase * GfxBase __asm("a6"),
         WORD y;
         for (y = m.miny; y <= m.maxy; y++)
         {
-            UBYTE *row = m.buf + (LONG)(y - m.miny) * m.bpr;
-            WORD   b;
-            UBYTE  st = 0;
-            for (b = m.bpr - 1; b >= 0; b--)
+            UWORD *w = (UWORD *)(m.buf + (LONG)(y - m.miny) * m.bpr) + (m.bpr >> 1);
+            WORD   n;
+            UWORD  st = 0;
+            /* a word at a time: each pixel is the parity of the dots up to it */
+            for (n = m.bpr >> 1; n > 0; n--)
             {
-                UBYTE in = row[b], out = 0;
-                WORD  k;
-                for (k = 0; k < 8; k++)
+                UWORD v = *--w;
+                if (v)
                 {
-                    UBYTE bit = (UBYTE)(1 << k);
-                    if (in & bit)
-                        st ^= 1;
-                    if (st)
-                        out |= bit;
+                    v ^= (UWORD)(v << 1);
+                    v ^= (UWORD)(v << 2);
+                    v ^= (UWORD)(v << 4);
+                    v ^= (UWORD)(v << 8);
                 }
-                row[b] = out;
+                v ^= st;
+                *w = v;
+                st = (v & 0x8000) ? 0xffff : 0;
             }
         }
     }
@@ -5431,33 +5990,56 @@ static LONG _graphics_AreaEnd ( register struct GfxBase * GfxBase __asm("a6"),
         UBYTE dm = rp->DrawMode;
         BOOL  pattern = rp->AreaPtrn != NULL;
         BOOL  draw = TRUE;
-        WORD  y;
+        WORD  y, rx0 = 0, rx1 = 0, ry = 0, rows = 0;
 
         if (!pattern)
             draw = gfx_solid_pen(rp, &pen, &dm);
         for (y = m.miny; draw && y <= m.maxy; y++)
         {
-            WORD x = m.minx;
-            while (x <= m.maxx)
+            UWORD *w = (UWORD *)(m.buf + (LONG)(y - m.miny) * m.bpr);
+            WORD   n, x = (WORD)(m.wx0 << 4), xs = 0;
+            BOOL   run = FALSE;
+
+            for (n = m.bpr >> 1; n >= 0; n--, x += 16)
             {
-                UBYTE bit, *p = gfx_am_byte(&m, x, y, &bit);
-                WORD  xs;
-                if (!(*p & bit))
-                {
-                    x++;
+                UWORD v = n ? *w++ : 0, bit;
+                WORD  k = x;
+
+                if (v == (run ? 0xffff : 0))
                     continue;
-                }
-                xs = x;
-                while (x <= m.maxx)
+                for (bit = 0x8000; bit; bit >>= 1, k++)
                 {
-                    p = gfx_am_byte(&m, x, y, &bit);
-                    if (!(*p & bit))
-                        break;
-                    x++;
+                    if (((v & bit) != 0) == run)
+                        continue;
+                    if (!run)
+                        xs = k;
+                    else
+                    {
+                        WORD xe = (WORD)(k - 1);
+
+                        if (xs < m.minx)
+                            xs = m.minx;
+                        if (xe > m.maxx)
+                            xe = m.maxx;
+                        /* equal rows below each other are one rectangle */
+                        if (rows && xs == rx0 && xe == rx1 && ry + rows == y)
+                            rows++;
+                        else if (xs <= xe)
+                        {
+                            if (rows)
+                                gfx_fill_rect(rp, rx0, ry, rx1, (WORD)(ry + rows - 1), pen, dm, pattern);
+                            rx0 = xs;
+                            rx1 = xe;
+                            ry = y;
+                            rows = 1;
+                        }
+                    }
+                    run = !run;
                 }
-                gfx_fill_rect(rp, xs, y, (WORD)(x - 1), y, pen, dm, pattern);
             }
         }
+        if (rows)
+            gfx_fill_rect(rp, rx0, ry, rx1, (WORD)(ry + rows - 1), pen, dm, pattern);
     }
 
     /* outline */
@@ -6462,6 +7044,7 @@ static BOOL _graphics_Flood ( register struct GfxBase * GfxBase __asm("a6"),
     struct FloodFillInfo fi;
     ULONG bpr, needed_size;
     BOOL success;
+    UBYTE *ras, *mem = NULL;
     
     DPRINTF (LOG_DEBUG, "_graphics: Flood() rp=0x%08lx, mode=%lu, x=%ld, y=%ld\n", 
              (ULONG)rp, _mode, _x, _y);
@@ -6469,13 +7052,7 @@ static BOOL _graphics_Flood ( register struct GfxBase * GfxBase __asm("a6"),
     if (!rp)
         return FALSE;
     
-    /* Require TmpRas for flood fill */
     tmpras = rp->TmpRas;
-    if (!tmpras || !tmpras->RasPtr)
-    {
-        DPRINTF(LOG_ERROR, "_graphics: Flood() requires TmpRas\n");
-        return FALSE;
-    }
     
     /* Get rastport dimensions */
     if (rp->Layer)
@@ -6505,20 +7082,19 @@ static BOOL _graphics_Flood ( register struct GfxBase * GfxBase __asm("a6"),
     bpr = WIDTH_TO_BYTES(fi.rp_width);
     needed_size = bpr * fi.rp_height;
     
-    if (tmpras->Size < needed_size)
-    {
-        DPRINTF(LOG_ERROR, "_graphics: Flood() tmpras too small (%lu < %lu)\n", 
-                tmpras->Size, needed_size);
+    /* AmigaOS 3.1 fills without a TmpRas and with one that is too small as
+     * well, in memory that is not its own (probe graphics/floodtmp; Fish
+     * 474 Imperium Romanum has none): take some */
+    if (tmpras && tmpras->RasPtr && tmpras->Size >= needed_size)
+        ras = (UBYTE *)tmpras->RasPtr;
+    else if (!(ras = mem = (UBYTE *)AllocMem(needed_size, MEMF_PUBLIC)))
         return FALSE;
-    }
-    
-    /* Clear tmpras */
-    lxa_memset(tmpras->RasPtr, 0, needed_size);
+    lxa_memset(ras, 0, needed_size);
     
     /* Setup fill info */
     fi.gfxbase = GfxBase;
     fi.rp = rp;
-    fi.rasptr = tmpras->RasPtr;
+    fi.rasptr = (BYTE *)ras;
     fi.bpr = bpr;
     fi.orig_apen = _graphics_GetAPen(GfxBase, rp);
     
@@ -6571,6 +7147,8 @@ static BOOL _graphics_Flood ( register struct GfxBase * GfxBase __asm("a6"),
         }
     }
     
+    if (mem)
+        FreeMem(mem, needed_size);
     DPRINTF(LOG_DEBUG, "_graphics: Flood() completed %s\n", success ? "successfully" : "with errors");
     
     return success;
@@ -8492,6 +9070,7 @@ static VOID _graphics_ScrollVPort ( register struct GfxBase * GfxBase __asm("a6"
 
     graphics_viewport_set_origin(vp);
     graphics_screen_show_bitmap(graphics_viewport_screen(vp));
+    graphics_vp_patch_planes(vp);
 }
 
 static struct CopList * _graphics_UCopperListInit ( register struct GfxBase * GfxBase __asm("a6"),

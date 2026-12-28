@@ -231,6 +231,68 @@ TEST_F(GraphicsTest, UserCopperListFreed) {
     }, 200);
 }
 
+/* The whole picture as a checksum (FNV-1a over the upper four bits of each
+ * colour) without the mouse pointer's corner; the values are those of
+ * AmigaOS 3.1 on an A4000. */
+static void CheckDisplayPicture(const char *program, const char *mode, int w, int h, uint32_t want) {
+    ASSERT_EQ(lxa_load_program(program, mode), 0);
+    for (int i = 0; i < 1500 && lxa_is_running(); i += 10) {
+        lxa_run_frames(10);
+        char out[256];
+        lxa_get_output(out, sizeof(out));
+        if (std::string(out).find("READY") != std::string::npos)
+            break;
+    }
+    lxa_run_frames(3);
+    lxa_flush_display();
+    int width = 0, height = 0, depth = 0;
+    ASSERT_TRUE(lxa_get_screen_dimensions(&width, &height, &depth));
+    EXPECT_EQ(width, w) << mode;
+    EXPECT_EQ(height, h) << mode;
+    uint32_t sum = 2166136261u;
+    for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++) {
+            uint8_t c[3] = { 0, 0, 0 };
+            if (x < 24 && y < 22)
+                continue;
+            ASSERT_TRUE(lxa_read_pixel_rgb(x, y, &c[0], &c[1], &c[2]));
+            for (int k = 0; k < 3; k++)
+                sum = (sum ^ (uint32_t)(c[k] >> 4)) * 16777619u;
+        }
+    EXPECT_EQ(sum, want) << program << " " << mode;
+}
+
+/* Views of the program's own (tests/graphics/ownview, LoadView()) */
+#define OWNVIEW(name, mode, w, h, sum) \
+    TEST_F(GraphicsTest, OwnView##name) { CheckDisplayPicture("SYS:Tests/Graphics/OwnView", mode, w, h, sum); }
+OWNVIEW(Lores, "0", 320, 200, 0xf383e956u)
+OWNVIEW(Hires, "1", 640, 200, 0x5861be3cu)
+OWNVIEW(Scrolled, "2", 320, 200, 0x86b56606u)
+OWNVIEW(TwoViewPorts, "3", 640, 195, 0x563fe244u)
+OWNVIEW(Interlaced, "4", 320, 400, 0x66785e90u)
+OWNVIEW(Offset, "5", 300, 150, 0x060cc3a8u)
+OWNVIEW(Colours32, "6", 320, 200, 0x7ab4102au)
+OWNVIEW(Colours256, "7", 320, 200, 0x0e250152u)
+OWNVIEW(Ham, "8", 320, 200, 0x5551fa16u)
+OWNVIEW(DualPlayfield, "9", 320, 200, 0x82b3a296u)
+OWNVIEW(UserCopperList, "10", 320, 200, 0x7c2cbb90u)
+
+/* Gels shown by hardware sprites (tests/graphics/vsprites) */
+#define VSPRITES(name, mode, w, h, sum) \
+    TEST_F(GraphicsTest, VSprites##name) { CheckDisplayPicture("SYS:Tests/Graphics/VSprites", mode, w, h, sum); }
+VSPRITES(Lores, "a", 320, 200, 0x5a0b504du)
+VSPRITES(Hires, "b", 640, 200, 0x2b9ed2ddu)
+VSPRITES(TenColoursInALine, "c", 320, 200, 0x66c15fa5u)
+VSPRITES(OneColourInALine, "d", 320, 200, 0xaaf4ca45u)
+VSPRITES(Interlaced, "e", 320, 400, 0x09c87175u)
+VSPRITES(Reused, "f", 320, 200, 0xb2d56a21u)
+VSPRITES(Overlapping, "g", 320, 200, 0xfbb55265u)
+VSPRITES(AllSprites, "h", 320, 200, 0xadc2cdc5u)
+VSPRITES(NotRemade, "i", 320, 200, 0x82dd31c5u)
+VSPRITES(OneSprite, "j", 320, 200, 0x09a6faadu)
+VSPRITES(OnePair, "k", 320, 200, 0x62896885u)
+VSPRITES(AtTheEdges, "l", 320, 200, 0xfead9a99u)
+
 /* Swapped screen bitmaps (tests/graphics/dblbuf), read from AmigaOS 3.1's display */
 TEST_F(GraphicsTest, DoubleBufferShown) {
     CheckDisplayRows("SYS:Tests/Graphics/DblBuf", "a", { { 20, "0:444" }, { 40, "0:444 120:f80 160:444" }, { 80, "0:444" } }, 200);

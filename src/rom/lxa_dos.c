@@ -10711,7 +10711,8 @@ LONG _dos_StrToLong ( register struct DosLibrary * __dos_a6 __asm("a6"),
  *  - ap_Buf receives the directory part of the pattern as typed plus the
  *    names found below it;
  *  - an application that sets APF_DODIR after a directory match makes
- *    MatchNext() enter it (with the last component's pattern); when that
+ *    MatchNext() enter it and report everything in it, also when the
+ *    pattern had no wildcards (probe dos/matchdodir); when that
  *    directory is exhausted it is reported again with APF_DIDDIR set.
  */
 #define MATCH_PATHMAX 256
@@ -10781,7 +10782,8 @@ static struct lxa_match_level *match_push(struct DosLibrary *DOSBase, struct Anc
         lv->path[n++] = *s;
     for (s = (const UBYTE *)name; *s && n < MATCH_PATHMAX - 2; s++)
         lv->path[n++] = *s;
-    lv->path[n++] = '/';
+    if (*name)
+        lv->path[n++] = '/';
     lv->path[n] = '\0';
 
     lv->ac.an_Parent = &parent->ac;
@@ -10855,9 +10857,19 @@ LONG _dos_MatchFirst ( register struct DosLibrary * __dos_a6 __asm("a6"),
     if (!first_wild_comp)
     {
         /* one object, reported as typed */
+        UBYTE typed[MATCH_PATHMAX];
         LONG len = strlen((const char *)pat), dl;
-        const UBYTE *fp = (const UBYTE *)FilePart(pat);
+        const UBYTE *fp;
         BPTR obj = Lock(pat, SHARED_LOCK);
+
+        /* "dir/" is reported as "dir" */
+        if (len > MATCH_PATHMAX - 1)
+            len = MATCH_PATHMAX - 1;
+        CopyMem((APTR)pat, typed, len);
+        typed[len] = 0;
+        if (len > 1 && typed[len - 1] == '/' && typed[len - 2] != '/' && typed[len - 2] != ':')
+            typed[--len] = 0;
+        fp = (const UBYTE *)FilePart((STRPTR)typed);
         if (!obj)
         {
             err = IoErr();
@@ -10875,17 +10887,25 @@ LONG _dos_MatchFirst ( register struct DosLibrary * __dos_a6 __asm("a6"),
             SetIoErr(err);
             return err;
         }
-        root->lv.ac.an_Lock = ParentDir(obj);
-        UnLock(obj);
+        /* an assign, a volume or "" has no name; it is entered through
+         * itself, anything else from its parent */
+        if (*fp)
+        {
+            root->lv.ac.an_Lock = ParentDir(obj);
+            UnLock(obj);
+        }
+        else
+        {
+            root->lv.ac.an_Lock = obj;
+            anchor->ap_Info.fib_FileName[0] = 0;
+        }
         CopyMem(&anchor->ap_Info, &root->lv.ac.an_Info, sizeof(struct FileInfoBlock));
         root->lv.ac.an_Flags = DDF_Single | DDF_Completed;
-        dl = fp - (const UBYTE *)pat;
-        if (dl > MATCH_PATHMAX - 1)
-            dl = MATCH_PATHMAX - 1;
-        CopyMem((APTR)pat, root->lv.path, dl);
+        dl = fp - (const UBYTE *)typed;
+        CopyMem(typed, root->lv.path, dl);
         root->lv.path[dl] = 0;
-        match_set_buf(anchor, (const UBYTE *)"", pat);
-        (void)len;
+        match_set_buf(anchor, (const UBYTE *)"", (CONST_STRPTR)typed);
+        anchor->ap_Flags |= APF_DirChanged;
         SetIoErr(0);
         return 0;
     }
@@ -10935,7 +10955,9 @@ LONG _dos_MatchFirst ( register struct DosLibrary * __dos_a6 __asm("a6"),
     ParsePatternNoCase((CONST_STRPTR)root->comps[0], (STRPTR)root->lv.token, sizeof(root->lv.token));
     anchor->ap_Flags |= APF_ITSWILD;
 
-    return MatchNext(anchor);
+    err = MatchNext(anchor);
+    anchor->ap_Flags |= APF_DirChanged;
+    return err;
 }
 
 LONG _dos_MatchNext ( register struct DosLibrary * __dos_a6 __asm("a6"),
@@ -10957,14 +10979,17 @@ LONG _dos_MatchNext ( register struct DosLibrary * __dos_a6 __asm("a6"),
 
     /* the application asked to enter the directory just reported */
     if ((anchor->ap_Flags & APF_DODIR) && !(anchor->ap_Flags & APF_DIDDIR) &&
-        anchor->ap_Info.fib_DirEntryType > 0 && !(cur->ac.an_Flags & DDF_Single))
+        anchor->ap_Info.fib_DirEntryType > 0)
     {
         struct lxa_match_level *child;
         anchor->ap_Flags &= ~APF_DODIR;
         child = match_push(DOSBase, anchor, cur, (CONST_STRPTR)cur->ac.an_Info.fib_FileName, cur->comp);
         if (child)
         {
+            /* all of it is reported, whatever the pattern was (AmigaOS 3.1,
+             * probe dos/matchdodir) */
             child->entered = TRUE;
+            ParsePatternNoCase((CONST_STRPTR)"#?", (STRPTR)child->token, sizeof(child->token));
             cur = child;
         }
     }

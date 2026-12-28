@@ -87,6 +87,7 @@ struct display_t
     struct cop_color *cop;           /* colour changes of the user copper list, in beam order */
     int           cop_count;
     uint32_t      spr_sum;           /* the sprites shown last (display_sprites_load()) */
+    struct vsp_list *vsp;            /* VSprites of the screen */
     int           aspect_x, aspect_y; /* pixel shape the host window was made for */
 
     /* screen stacking: the screen's TopEdge/LeftEdge (its own pixels), and
@@ -109,6 +110,33 @@ struct cop_color
     uint8_t  index;
     uint32_t argb;
 };
+
+/* VSprites (gels) a ViewPort shows with hardware sprites, as DrawGList()
+ * left them in ViewPort.SprIns when the display was remade */
+#define VSP_MAX 128
+struct vsp_list
+{
+    int count;
+    struct vsp
+    {
+        int      num, x, y, height;     /* lores pixels and lines of the ViewPort */
+        uint32_t image, rgb[3];
+        bool     has_color;
+    } v[VSP_MAX];
+};
+
+/* the display of a View a program loaded itself (display_load_view()) */
+static struct
+{
+    display_t *display;
+    uint32_t   lof, shf;
+    int        x0, y0, x1, y1;  /* what it shows: lores pixels and lines of the beam */
+    int        res;             /* pixels per lores pixel: 1, 2, 4 */
+    bool       lace;
+    uint32_t   pal[256];
+    struct vsp_list vsp;        /* positions relative to its first ViewPort */
+} g_view;
+static void display_view_render(display_t *display);
 
 #define DISPLAY_STACK_MAX 32
 static display_t *g_stack[DISPLAY_STACK_MAX];   /* Intuition's screen order, front first */
@@ -466,6 +494,90 @@ static bool display_sprites_line(int line, uint8_t *cols)
     return any;
 }
 
+/* take over the VSprites of a ViewPort (struct lxa_vsprite in the ROM) */
+static void vsp_load(struct vsp_list *l, uint32_t vp)
+{
+    uint32_t cl = m68k_read_memory_32(vp + 12), e;      /* SprIns */
+    int n;
+
+    l->count = 0;
+    if (!cl || m68k_read_memory_16(cl + 36) != 0x5653)  /* CopList.Flags */
+        return;
+    e = m68k_read_memory_32(cl + 12);                   /* CopIns */
+    n = (int16_t)m68k_read_memory_16(cl + 28);          /* Count */
+    for (int i = 0; e && i < n && l->count < VSP_MAX; i++, e += 20)
+    {
+        struct vsp *v = &l->v[l->count++];
+
+        v->num = (int16_t)m68k_read_memory_16(e) & 7;
+        v->x = (int16_t)m68k_read_memory_16(e + 2);
+        v->y = (int16_t)m68k_read_memory_16(e + 4);
+        v->height = (int16_t)m68k_read_memory_16(e + 6);
+        v->image = m68k_read_memory_32(e + 8);
+        for (int k = 0; k < 3; k++)
+        {
+            uint32_t c = m68k_read_memory_16(e + 12 + (uint32_t)k * 2);
+            v->rgb[k] = (((c >> 8) & 15) << 16 | ((c >> 4) & 15) << 8 | (c & 15)) * 17;
+        }
+        v->has_color = m68k_read_memory_16(e + 18) != 0;
+    }
+}
+
+/* a checksum of what the VSprites show, 0: nothing */
+static uint32_t vsp_sum(const struct vsp_list *l)
+{
+    uint32_t sum = 2166136261u;
+
+    if (!l || !l->count || (g_dmacon & 0x0220) != 0x0220)
+        return 0;
+    for (int i = 0; i < l->count; i++)
+    {
+        const struct vsp *v = &l->v[i];
+        const uint8_t *p = v->height > 0 ? lxa_ram_ptr(v->image, (uint32_t)v->height * 4) : NULL;
+
+        sum = (sum ^ (uint32_t)(v->x * 65536 + v->y)) * 16777619u;
+        sum = (sum ^ (uint32_t)(v->num * 65536 + v->height)) * 16777619u;
+        sum = (((sum ^ v->rgb[0]) * 16777619u ^ v->rgb[1]) * 16777619u ^ v->rgb[2]) * 16777619u;
+        for (int k = 0; p && k < v->height * 4; k++)
+            sum = (sum ^ p[k]) * 16777619u;
+    }
+    return sum | 1;
+}
+
+/* the VSprites on a line of their ViewPort: 0x1000000 | colour, or 0x2000000 |
+ * colour number, for each lores pixel from x = -16 on; the lower sprite number
+ * is in front.  A sprite appears one pixel right of its place, as on 3.1. */
+#define VSP_COLS 1056
+static bool vsp_line(const struct vsp_list *l, int line, uint32_t *cols)
+{
+    bool any = false;
+
+    for (int num = 7; l && num > 0; num--)
+        for (int i = 0; i < l->count; i++)
+        {
+            const struct vsp *v = &l->v[i];
+            const uint8_t *p;
+
+            if (v->num != num || line < v->y || line >= v->y + v->height ||
+                !(p = lxa_ram_ptr(v->image + (uint32_t)(line - v->y) * 4, 4)))
+                continue;
+            if (!any)
+                memset(cols, 0, VSP_COLS * sizeof(*cols));
+            any = true;
+            for (int k = 0; k < 16; k++)
+            {
+                int bit = 7 - (k & 7);
+                int c = ((p[k >> 3] >> bit) & 1) | (((p[2 + (k >> 3)] >> bit) & 1) << 1);
+                int x = v->x + 1 + k + 16;
+
+                if (c && x >= 0 && x < VSP_COLS)
+                    cols[x] = v->has_color ? 0x1000000u | v->rgb[c - 1]
+                                           : 0x2000000u | (uint32_t)(16 + (num >> 1) * 4 + c);
+            }
+        }
+    return any;
+}
+
 /*
  * In HAM and Extra-Halfbrite screens a pen is not a palette index: compute the
  * colours of all pixels into display->rgb. The mode is read from the ViewPort
@@ -481,14 +593,14 @@ static void display_apply_viewmode(display_t *display)
     uint32_t sprites;
     int xshift;
 
-    if (!display || !display->pixels || display_rtg_bitmap(display, &rb))
+    if (!display || !display->pixels || display == g_view.display || display_rtg_bitmap(display, &rb))
         return;
 
     modes = display->amiga_modes_ptr ? (uint16_t)m68k_read_memory_16(display->amiga_modes_ptr) : 0;
     ham = (modes & VIEWMODE_HAM) && display->depth >= 5;
     ehb = !ham && (modes & VIEWMODE_EXTRA_HALFBRITE) && display->depth == 6;
 
-    sprites = display_sprites_load();
+    sprites = display_sprites_load() ^ vsp_sum(display->vsp);
     if (sprites != display->spr_sum)
     {
         display->spr_sum = sprites;
@@ -532,6 +644,8 @@ static void display_apply_viewmode(display_t *display)
         int cop = cops[y & laced], line = y >> laced;
         uint32_t c = display_palette_argb(pal, 0) & 0xffffff;
         uint8_t spr[SPRITE_COLS];
+        uint32_t vspr[VSP_COLS];
+        bool vsp_here = sprites && display->vsp && vsp_sum(display->vsp) && vsp_line(display->vsp, line, vspr);
         bool spr_line = sprites && display_sprites_line(display_floor_div(y + display->scr_top, 1 + laced) + SPRITE_TOP, spr);
 
         for (int x = 0; x < display->width; x++)
@@ -582,6 +696,12 @@ static void display_apply_viewmode(display_t *display)
                 if (col >= 0 && col < SPRITE_COLS && spr[col])
                     dst[x] = display_palette_argb(pal, spr[col]) & 0xffffff;
             }
+            if (vsp_here && (x >> xshift) + 16 < VSP_COLS && vspr[(x >> xshift) + 16])
+            {
+                uint32_t v = vspr[(x >> xshift) + 16];
+
+                dst[x] = (v & 0x2000000u) ? display_palette_argb(pal, (uint8_t)v) & 0xffffff : v & 0xffffff;
+            }
         }
         cops[y & laced] = cop;
     }
@@ -616,7 +736,15 @@ void display_load_ucoplist(uint32_t vp)
         if (g_stack[i]->amiga_modes_ptr == vp + 32)
             display = g_stack[i];
     if (!display)
+    {
+        /* a View of the program's own */
+        vsp_load(&g_view.vsp, vp);
         return;
+    }
+    if (!display->vsp && m68k_read_memory_32(vp + 12))
+        display->vsp = calloc(1, sizeof(*display->vsp));
+    if (display->vsp)
+        vsp_load(display->vsp, vp);
     if (display->cop_count)
     {
         display->dirty = true;
@@ -724,6 +852,12 @@ static void display_pixel_aspect(display_t *display, int *ax, int *ay)
 
     *ax = 1;
     *ay = 1;
+    if (display && display == g_view.display)
+    {
+        *ax = g_view.lace && g_view.res == 1 ? 2 : 1;
+        *ay = g_view.res == 4 ? (g_view.lace ? 2 : 4) : g_view.res == 2 && !g_view.lace ? 2 : 1;
+        return;
+    }
     if (!display || !display->amiga_modes_ptr || display_rtg_bitmap(display, &rb))
         return;
 
@@ -896,6 +1030,11 @@ bool display_sync_from_amiga(display_t *display)
     const uint8_t *planes[8] = {0};
     rtg_bitmap_t b;
 
+    if (display && display == g_view.display)
+    {
+        display_view_render(display);
+        return true;
+    }
     if (!display || !display->amiga_planes_ptr)
         return false;
 
@@ -917,6 +1056,401 @@ bool display_sync_from_amiga(display_t *display)
     display_apply_viewmode(display);
     return true;
 }
+
+/*
+ * A View of the program's own (LoadView()): the picture its copper list
+ * makes, as the chips would draw it.  The list is a real one in emulated
+ * memory (graphics.library MrgCop()), so programs may also swap lists or
+ * write into them.  Positions are those of the beam: lines, and lores pixels
+ * of which the display normally starts at 0x81.
+ */
+struct view_regs
+{
+    uint16_t con0, con1, con2, con3, con4, ddfstrt, ddfstop, diwstrt, diwstop, diwhigh;
+    bool     high;              /* diwhigh was written after diwstrt/diwstop */
+    int16_t  mod[2];
+    uint32_t ptr[8];
+};
+
+static void view_reg_write(struct view_regs *r, uint16_t reg, uint16_t v)
+{
+    switch (reg)
+    {
+        case 0x08e: r->diwstrt = v; r->high = false; break;
+        case 0x090: r->diwstop = v; r->high = false; break;
+        case 0x092: r->ddfstrt = v & 0xfe; break;
+        case 0x094: r->ddfstop = v & 0xfe; break;
+        case 0x100: r->con0 = v; break;
+        case 0x102: r->con1 = v; break;
+        case 0x104: r->con2 = v; break;
+        case 0x106: r->con3 = v; break;
+        case 0x108: r->mod[0] = (int16_t)(v & 0xfffe); break;
+        case 0x10a: r->mod[1] = (int16_t)(v & 0xfffe); break;
+        case 0x10c: r->con4 = v; break;
+        case 0x1e4: r->diwhigh = v; r->high = true; break;
+        default:
+            if (reg >= 0x0e0 && reg < 0x100)
+            {
+                uint32_t *p = &r->ptr[(reg - 0x0e0) >> 2];
+
+                *p = (reg & 2) ? (*p & 0xffff0000u) | (v & 0xfffeu) : (*p & 0xffffu) | ((uint32_t)v << 16);
+            }
+            break;
+    }
+}
+
+static int view_res(const struct view_regs *r)
+{
+    return (r->con0 & 0x8000) ? 2 : (r->con0 & 0x0040) ? 4 : 1;
+}
+
+static int view_depth(const struct view_regs *r)
+{
+    int d = ((r->con0 >> 12) & 7) | ((r->con0 & 0x10) ? 8 : 0);
+    return d > 8 ? 8 : d;
+}
+
+/* one colour register changing at a place in a line */
+struct view_color { int x; uint8_t index; uint32_t rgb; };
+#define VIEW_COLORS_LINE 64
+
+/*
+ * Run the copper list for one field.  scan: only find out what is shown
+ * (g_view.x0 ... lace); else draw into display->rgb and pixels.
+ */
+static void display_view_field(display_t *display, uint32_t pc, int field, bool scan)
+{
+    static uint8_t pens[1024 * 4 + 64], pens2[1024 * 4 + 64];
+    struct view_regs r;
+    int lines = g_ntsc ? 262 : 312, h = 0, budget = 60000;
+    bool sprites = !scan && display_sprites_load() != 0;
+
+    memset(&r, 0, sizeof(r));
+    r.con3 = 0x0c00;
+    r.con4 = 0x0011;
+    for (int line = 0; line < lines; line++)
+    {
+        struct view_color change[VIEW_COLORS_LINE];
+        struct { uint16_t reg, v; } late[64];
+        uint32_t *pal = g_view.pal;
+        uint32_t startpal[256];
+        int nchange = 0, nlate = 0, res, depth, v0, v1, h0, h1, row, w;
+        uint8_t spr[SPRITE_COLS];
+        uint32_t vspr[VSP_COLS];
+        bool spr_line, vsp_here;
+
+        if (!scan)
+            memcpy(startpal, pal, sizeof(startpal));
+        while (pc && budget-- > 0)
+        {
+            const uint8_t *ins = lxa_ram_ptr(pc, 4);
+            uint16_t a, b;
+
+            if (!ins)
+            {
+                pc = 0;
+                break;
+            }
+            a = (uint16_t)(ins[0] << 8 | ins[1]);
+            b = (uint16_t)(ins[2] << 8 | ins[3]);
+            if (!(a & 1))                               /* MOVE */
+            {
+                uint16_t reg = a & 0x1fe;
+
+                if (h > 0xe2)
+                    break;                              /* on the next line */
+                if (reg >= 0x180 && reg < 0x1c0)
+                {
+                    int i = ((r.con3 >> 13) << 5) | ((reg - 0x180) >> 1);
+                    uint32_t c = ((uint32_t)(b & 0xf00) << 8) | ((uint32_t)(b & 0x0f0) << 4) | (b & 15);
+
+                    c = (r.con3 & 0x0200) ? (pal[i] & 0xf0f0f0) | c : c * 17;
+                    pal[i] = c;
+                    if (!scan && nchange < VIEW_COLORS_LINE)
+                    {
+                        change[nchange].x = 0x81 + 2 * h - 124;
+                        change[nchange].index = (uint8_t)i;
+                        change[nchange++].rgb = c;
+                    }
+                }
+                else if (h <= 0x34 || reg == 0x106)
+                    view_reg_write(&r, reg, b);
+                else if (nlate < 64)
+                {
+                    late[nlate].reg = reg;              /* this line is fetched already */
+                    late[nlate++].v = b;
+                }
+                h += 4;
+            }
+            else if (!(b & 1))                          /* WAIT */
+            {
+                int vm = ((b >> 8) & 0x7f) | 0x80, hm = b & 0xfe;
+                int wv = (a >> 8) & vm, wh = a & hm, now = line & vm & 0xff;
+
+                if (now < wv)
+                    break;
+                if (now == wv)
+                    while (h <= 0xe2 && (h & hm) < wh)
+                        h += 2;
+                if (h > 0xe2)
+                {
+                    h = 0xe3;
+                    break;
+                }
+            }
+            pc += 4;
+        }
+        h = h > 0xe2 ? h - 0xe3 : 0;
+
+        res = view_res(&r);
+        depth = view_depth(&r);
+        v0 = r.diwstrt >> 8;
+        h0 = r.diwstrt & 255;
+        v1 = r.diwstop >> 8;
+        h1 = r.diwstop & 255;
+        if (r.high)
+        {
+            v0 |= (r.diwhigh & 7) << 8;
+            h0 |= (r.diwhigh & 0x20) << 3;
+            v1 |= (r.diwhigh & 0x700);
+            h1 |= (r.diwhigh & 0x2000) >> 5;
+        }
+        else
+        {
+            v1 |= (v1 & 0x80) ? 0 : 0x100;
+            h1 |= 0x100;
+        }
+        if (!(g_dmacon & 0x0100))
+            depth = 0;                                  /* OFF_DISPLAY */
+
+        if (scan)
+        {
+            if (depth && line >= v0 && line < v1 && h0 < h1)
+            {
+                if (g_view.x1 == 0)
+                {
+                    g_view.x0 = h0;
+                    g_view.y0 = line;
+                    g_view.x1 = h1;
+                }
+                if (h0 < g_view.x0) g_view.x0 = h0;
+                if (h1 > g_view.x1) g_view.x1 = h1;
+                g_view.y1 = line + 1;
+                if (res > g_view.res) g_view.res = res;
+                if (r.con0 & 4) g_view.lace = true;
+            }
+            goto next;
+        }
+
+        w = (h1 - h0) * res;
+        if (depth && line >= v0 && line < v1)
+        {
+            int base = res == 2 ? 0x3c : 0x38;
+            int cc = r.ddfstop - r.ddfstrt;
+            int words = res == 1 ? cc / 8 + 1 : res == 2 ? cc / 4 + 2 : (cc / 4 + 1) * 2;
+            int start = (0x81 + (r.ddfstrt - base) * 2 - h0) * 4;   /* quarter lores pixels from h0 */
+            int hm = 4 / res;
+            bool dual = (r.con0 & 0x0400) != 0;
+
+            if (words < 0 || words > 256)
+                words = 0;
+            if (w > (int)sizeof(pens))
+                w = (int)sizeof(pens);
+            memset(pens, 0, sizeof(pens));
+            if (dual)
+                memset(pens2, 0, sizeof(pens2));
+            for (int p = 0; p < depth; p++)
+            {
+                uint16_t c = (p & 1) ? r.con1 >> 4 : r.con1;
+                int delay = ((c & 15) << 2) | ((c >> 8) & 3) | ((c & 0x0c00) >> 4);
+                const uint8_t *src = lxa_ram_ptr(r.ptr[p], (uint32_t)words * 2);
+                int x = (start + delay) / hm;
+                uint8_t *dst = dual && (p & 1) ? pens2 : pens;
+                uint8_t bit = (uint8_t)(1 << (dual ? p >> 1 : p));
+
+                if (start + delay < 0)
+                    x = -((hm - 1 - (start + delay)) / hm);
+                for (int i = 0; src && i < words * 16; i++, x++)
+                    if (x >= 0 && x < w && (src[i >> 3] & (0x80 >> (i & 7))))
+                        dst[x] |= bit;
+                r.ptr[p] += (uint32_t)(words * 2 + r.mod[p & 1]);
+            }
+            if (dual)
+            {
+                static const uint8_t pf2of[8] = { 0, 2, 4, 8, 16, 32, 64, 128 };
+                uint8_t off = pf2of[(r.con3 >> 10) & 7];
+
+                for (int x = 0; x < w; x++)
+                {
+                    uint8_t p2 = pens2[x] ? (uint8_t)(pens2[x] + off) : 0;
+
+                    if ((r.con2 & 0x40) ? p2 != 0 : pens[x] == 0)
+                        pens[x] = p2;
+                }
+            }
+        }
+        else
+            depth = 0;
+
+        row = line - g_view.y0;
+        if (line < g_view.y0 || line >= g_view.y1)
+            goto next;
+        if (g_view.lace)
+            row = row * 2 + field;
+        if (row >= display->height)
+            goto next;
+        spr_line = sprites && display_sprites_line(line, spr);
+        vsp_here = vsp_sum(&g_view.vsp) && vsp_line(&g_view.vsp, line - g_view.y0, vspr);
+        {
+            uint32_t *dst = display->rgb + (size_t)row * display->width;
+            uint8_t *pix = display->pixels + (size_t)row * display->width;
+            bool ham = depth >= 5 && (r.con0 & 0x0800), ham8 = ham && depth == 8;
+            bool ehb = depth == 6 && !ham && !(r.con0 & 0x0400) && !(r.con2 & 0x0200);
+            uint32_t *lp = startpal, last = startpal[0];
+            int n = 0;
+
+            for (int x = 0; x < display->width; x++)
+            {
+                int lx = g_view.x0 + x / g_view.res;    /* the beam */
+                int sx = (lx - h0) * res + (x % g_view.res) * res / g_view.res;
+                uint8_t pen = 0;
+                uint32_t c;
+
+                while (n < nchange && change[n].x <= lx)
+                {
+                    lp[change[n].index] = change[n].rgb;
+                    n++;
+                }
+                if (depth && sx >= 0 && sx < w)
+                    pen = pens[sx];
+                if (!depth || sx < 0 || sx >= w)
+                    last = c = lp[0];
+                else if (ham)
+                {
+                    static const int shifts[4] = { 0, 0, 16, 8 };
+                    int op = ham8 ? pen & 3 : pen >> 4, val = ham8 ? pen >> 2 : (pen & 15) * 17;
+                    int sh = shifts[op];
+
+                    if (op == 0)
+                        c = lp[ham8 ? pen >> 2 : pen & 15];
+                    else
+                    {
+                        if (ham8)
+                            val = (val << 2) | ((last >> sh) & 3);
+                        c = (last & ~(0xffu << sh)) | ((uint32_t)val << sh);
+                    }
+                    last = c;
+                }
+                else if (ehb)
+                    c = (pen & 32) ? (lp[pen & 31] >> 1) & 0x7f7f7f : lp[pen];
+                else
+                    c = lp[(uint8_t)(pen ^ (r.con4 >> 8))];
+                if (spr_line)
+                {
+                    int col = (lx - 1) * 4 + (x % g_view.res) * 4 / g_view.res;
+
+                    if (col >= 0 && col < SPRITE_COLS && spr[col])
+                        c = lp[spr[col]];
+                }
+                if (vsp_here)
+                {
+                    int col = lx - g_view.x0 + 16;
+
+                    if (col >= 0 && col < VSP_COLS && vspr[col])
+                        c = (vspr[col] & 0x2000000u) ? lp[(uint8_t)vspr[col]] : vspr[col];
+                }
+                dst[x] = c & 0xffffff;
+                pix[x] = pen;
+            }
+        }
+next:
+        for (int i = 0; i < nlate; i++)
+            view_reg_write(&r, late[i].reg, late[i].v);
+    }
+}
+
+static void display_view_render(display_t *display)
+{
+    if (!display->rgb)
+        display->rgb = calloc((size_t)display->width * (size_t)display->height, sizeof(uint32_t));
+    if (!display->rgb)
+        return;
+    if (g_view.x1 == 0)
+    {
+        for (int i = 0; i < display->width * display->height; i++)
+            display->rgb[i] = 0;
+        memset(display->pixels, 0, (size_t)display->width * (size_t)display->height);
+        /* no bitplanes: the background colour the list sets last */
+        display_view_field(display, g_view.lof, 0, true);
+        for (int i = 0; g_view.lof && i < display->width * display->height; i++)
+            display->rgb[i] = g_view.pal[0] & 0xffffff;
+        g_view.x1 = 0;
+    }
+    else
+    {
+        display_view_field(display, g_view.lof, 0, false);
+        if (g_view.lace)
+            display_view_field(display, g_view.shf ? g_view.shf : g_view.lof, 1, false);
+    }
+    display->rgb_valid = true;
+    for (int i = 0; i < 256; i++)
+        display->palette[i] = 0xFF000000u | g_view.pal[i];
+    display->dirty = true;
+    display->dirty_row_min = 0;
+    display->dirty_row_max = display->height - 1;
+}
+
+void display_load_view(bool on, uint32_t lof, uint32_t shf)
+{
+    display_t *display = g_view.display;
+    int width = 320, height = g_ntsc ? 200 : 256;
+
+    if (!on)
+    {
+        g_view.display = NULL;
+        if (display)
+        {
+            display_close(display);
+            g_active_display = g_stack_count ? g_stack[0] : NULL;
+            if (g_active_display)
+            {
+                g_active_display->dirty = true;
+                g_active_display->dirty_row_min = 0;
+                g_active_display->dirty_row_max = g_active_display->height - 1;
+            }
+        }
+        return;
+    }
+
+    if (!display)
+        for (int i = 0; i < 256; i++)
+            g_view.pal[i] = g_active_display ? g_active_display->palette[i] & 0xffffff : 0;
+    g_view.lof = lof;
+    g_view.shf = shf;
+    g_view.x0 = g_view.y0 = g_view.x1 = g_view.y1 = 0;
+    g_view.res = 1;
+    g_view.lace = false;
+    display_view_field(NULL, lof, 0, true);
+    if (g_view.x1)
+    {
+        width = (g_view.x1 - g_view.x0) * g_view.res;
+        height = (g_view.y1 - g_view.y0) << (g_view.lace ? 1 : 0);
+    }
+    else if (display)
+        return;                 /* nothing in it: the size stays */
+    if (display && display->width == width && display->height == height)
+        return;
+    if (display)
+    {
+        g_view.display = NULL;
+        display_close(display);
+    }
+    display = display_open_ex(width, height, 8, "Amiga display", true);
+    g_view.display = display;
+    if (display)
+        g_active_display = display;
+}
+
 
 #define DISPLAY_NODE_SUCC_OFFSET 0
 #define DISPLAY_SCREEN_FIRSTWINDOW_OFFSET 4
@@ -1332,6 +1866,10 @@ bool display_init(void)
     /* Initialize rootless window slots */
     memset(g_windows, 0, sizeof(g_windows));
     g_active_display = NULL;
+    /* a session starts with no screens and no loaded View */
+    memset(&g_view, 0, sizeof(g_view));
+    g_stack_count = 0;
+    g_stack_grab = NULL;
     memset(g_event_queue, 0, sizeof(g_event_queue));
     g_event_queue_head = 0;
     g_event_queue_tail = 0;
@@ -1381,6 +1919,10 @@ void display_shutdown(void)
     g_display_initialized = false;
     g_sdl_available = false;
     g_active_display = NULL;
+    /* a session starts with no screens and no loaded View */
+    memset(&g_view, 0, sizeof(g_view));
+    g_stack_count = 0;
+    g_stack_grab = NULL;
     memset(g_event_queue, 0, sizeof(g_event_queue));
     g_event_queue_head = 0;
     g_event_queue_tail = 0;
@@ -1419,6 +1961,8 @@ display_t *display_open_ex(int width, int height, int depth,
         LPRINTF(LOG_ERROR, "display: display_open called before display_init\n");
         return NULL;
     }
+    if (g_view.display)
+        display_load_view(false, 0, 0);     /* a screen opens over it */
 
     if (width <= 0 || width > DISPLAY_MAX_WIDTH ||
         height <= 0 || height > DISPLAY_MAX_HEIGHT ||
@@ -1578,6 +2122,8 @@ void display_close(display_t *display)
         return;
     }
     display_handle_release(display);
+    if (g_view.display == display)
+        g_view.display = NULL;
 #if HAS_SDL2
     if (g_sdl_available && display->composed)
         display_stack_hide_others(display, false);
@@ -1613,6 +2159,7 @@ void display_close(display_t *display)
     free(display->pixels);
     free(display->rgb);
     free(display->cop);
+    free(display->vsp);
     free(display->cbuf);
     free(display);
 }
@@ -2590,6 +3137,8 @@ void display_set_active(display_t *display)
 
 void display_to_front(display_t *display, bool raise_window)
 {
+    if (g_view.display && g_view.display != display)
+        display_load_view(false, 0, 0);     /* as Intuition's RethinkDisplay() */
     if (g_active_display != display)
     {
         g_active_display = display;

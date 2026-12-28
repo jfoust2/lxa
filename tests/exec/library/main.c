@@ -2163,7 +2163,7 @@ static int test_graphics_addanimob_stub_closed(void)
     int errors = 0;
     struct VSprite head;
     struct VSprite tail;
-    struct GelsInfo gels_info;
+    struct GelsInfo gels_info = { 0 };  /* InitGels() follows collHandler (probe graphics/gelcoll) */
     struct RastPort rp;
     struct VSprite anim_vs_a;
     struct VSprite anim_vs_b;
@@ -2303,7 +2303,7 @@ static int test_graphics_remibob_stub_closed(void)
     struct VSprite tail;
     struct VSprite base_vs;
     struct VSprite cover_vs;
-    struct GelsInfo gels_info;
+    struct GelsInfo gels_info = { 0 };  /* InitGels() follows collHandler (probe graphics/gelcoll) */
     struct RastPort rp;
     struct ViewPort vp;
     struct Bob base_bob;
@@ -2396,7 +2396,7 @@ static int test_graphics_docollision_stub_closed(void)
     struct VSprite head;
     struct VSprite tail;
     struct VSprite probe;
-    struct GelsInfo gels_info;
+    struct GelsInfo gels_info = { 0 };  /* InitGels() follows collHandler (probe graphics/gelcoll) */
     struct collTable coll_table;
     struct RastPort rp;
     WORD image_data[4] = { 0x8000, 0x0000, 0x0000, 0x0000 };  /* VSprite: 2 words/line */
@@ -2482,7 +2482,7 @@ static int test_graphics_animate_stub_closed(void)
     struct VSprite seq_vs;
     struct VSprite next_vs;
     struct VSprite static_vs;
-    struct GelsInfo gels_info;
+    struct GelsInfo gels_info = { 0 };  /* InitGels() follows collHandler (probe graphics/gelcoll) */
     struct RastPort rp;
     struct Bob seq_bob;
     struct Bob next_bob;

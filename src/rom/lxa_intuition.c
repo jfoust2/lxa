@@ -14064,6 +14064,8 @@ LONG _intuition_RethinkDisplay ( register struct IntuitionBase * IntuitionBase _
         /* the user copper lists join the display now */
         emucall1(EMU_CALL_VP_UCOPLIST, (ULONG)&screen->ViewPort);
     }
+    /* and Intuition's View is on the display again */
+    LoadView(&IntuitionBase->ViewLord);
 
     WaitTOF();
     
@@ -15069,6 +15071,10 @@ VOID _intuition_RefreshGList ( register struct IntuitionBase * IntuitionBase __a
              (ULONG)gadgets, (ULONG)window, (ULONG)requester, numGad);
              
     if (!window || !gadgets) return;
+    /* 0 and any negative count mean all (AmigaOS 3.1, probe
+     * intuition/zerocounts; Fish 853 MapTrix), here and below */
+    if (numGad <= 0)
+        numGad = -1;
 
     _gadtools_RefreshPass(TRUE);
     _render_gadget_range_reverse(window, requester, gad, numGad, FALSE, TRUE);
@@ -15091,8 +15097,10 @@ UWORD _intuition_AddGList ( register struct IntuitionBase * IntuitionBase __asm(
     DPRINTF (LOG_DEBUG, "_intuition: AddGList() window=0x%08lx gadget=0x%08lx pos=%d numGad=%d req=0x%08lx\n",
              (ULONG)window, (ULONG)gadget, position, numGad, (ULONG)requester);
 
-    if (!window || !gadget || numGad == 0)
+    if (!window || !gadget)
         return (UWORD)-1;
+    if (numGad <= 0)
+        numGad = -1;
 
     last = gadget;
     remaining = numGad;
@@ -15171,8 +15179,10 @@ UWORD _intuition_RemoveGList ( register struct IntuitionBase * IntuitionBase __a
     DPRINTF (LOG_DEBUG, "_intuition: RemoveGList() window=0x%08lx gadget=0x%08lx numGad=%d\n",
              (ULONG)remPtr, (ULONG)gadget, numGad);
 
-    if (!remPtr || !gadget || numGad == 0)
+    if (!remPtr || !gadget)
         return (UWORD)-1;
+    if (numGad <= 0)
+        numGad = -1;
 
     link = &remPtr->FirstGadget;
     position = 0;
@@ -16894,8 +16904,8 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
     struct NewWindow nw;
     struct TagItem *tstate;
     struct TagItem *tag;
-    LONG inner_width = -1;
-    LONG inner_height = -1;
+    LONG inner_width = 0, inner_height = 0;
+    BOOL has_inner_width = FALSE, has_inner_height = FALSE;
     WORD *zoom_coords = NULL;  /* WA_Zoom: pointer to WORD[4] {left,top,w,h} */
     UBYTE *screen_title = NULL;    /* WA_ScreenTitle */
     BOOL have_screen_title = FALSE;
@@ -17103,9 +17113,11 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
                     break;
                 case WA_InnerWidth:
                     inner_width = (LONG)tag->ti_Data;
+                    has_inner_width = TRUE;
                     break;
                 case WA_InnerHeight:
                     inner_height = (LONG)tag->ti_Data;
+                    has_inner_height = TRUE;
                     break;
                 case WA_Zoom:
                     zoom_coords = (WORD *)tag->ti_Data;
@@ -17232,8 +17244,10 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
     /* Handle WA_InnerWidth / WA_InnerHeight:
      * Convert inner dimensions to outer dimensions by adding border sizes.
      * We pre-compute borders using the same logic as _intuition_OpenWindow().
+     * A negative inner size is fine: -2 gives a window that is only its
+     * title bar (Fish 948 VirusZ; probe intuition/zerocounts).
      */
-    if (inner_width >= 0 || inner_height >= 0)
+    if (has_inner_width || has_inner_height)
     {
         struct Screen *screen;
         WORD border_left, border_right, border_top, border_bottom;
@@ -17268,13 +17282,13 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
             _window_compute_borders(screen, _window_effective_flags(nw.Flags), nw.Title,
                                     &border_left, &border_top, &border_right, &border_bottom);
 
-            if (inner_width >= 0)
+            if (has_inner_width)
             {
                 nw.Width = (WORD)(inner_width + border_left + border_right);
                 DPRINTF(LOG_DEBUG, "_intuition: OpenWindowTagList() WA_InnerWidth=%ld -> Width=%d (borders: %d+%d)\n",
                         inner_width, (int)nw.Width, (int)border_left, (int)border_right);
             }
-            if (inner_height >= 0)
+            if (has_inner_height)
             {
                 nw.Height = (WORD)(inner_height + border_top + border_bottom);
                 DPRINTF(LOG_DEBUG, "_intuition: OpenWindowTagList() WA_InnerHeight=%ld -> Height=%d (borders: %d+%d)\n",

@@ -1,0 +1,42 @@
+-- first window, ACTIVATE
+  after OpenWindow: active a a.flag 1
+  messages a: ACTIVE
+  later: active a a.flag 1
+  messages a:
+-- second window, ACTIVATE
+  after OpenWindow: active b a.flag 0 b.flag 1
+  messages a: INACTIVE
+  messages b: ACTIVE
+  later: active b a.flag 0 b.flag 1
+  messages a:
+  messages b:
+-- ActivateWindow(a)
+  after: active a a.flag 1 b.flag 0
+  later: active a a.flag 1 b.flag 0
+  messages a: ACTIVE
+  messages b: INACTIVE
+-- ActivateWindow(b), then CloseWindow(b)
+  after: active a a.flag 1
+  later: active a a.flag 1
+  messages a: INACTIVE ACTIVE
+-- window without ACTIVATE
+  after OpenWindow: active a a.flag 1 b.flag 0
+  later: active a a.flag 1 b.flag 0
+  messages b:
+-- IDCMP set after OpenWindow
+  later: active b a.flag 0 b.flag 1
+  messages b:
+  closed: active a a.flag 1
+-- ACTIVATE inside Forbid()
+  after OpenWindow: active a a.flag 1
+  after Permit: active a a.flag 1
+  later: active a a.flag 1
+  messages a: ACTIVE
+-- on a new custom screen, backdrop and borderless
+  after OpenWindow: active a a.flag 1
+  later: active a a.flag 1
+  messages a: ACTIVE
+  a window on the screen behind: active b a.flag 0 b.flag 1
+  later: active b a.flag 0 b.flag 1
+  messages a: INACTIVE
+  messages b: ACTIVE

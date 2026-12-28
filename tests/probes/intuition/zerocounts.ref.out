@@ -1,0 +1,28 @@
+-- RefreshGList count
+  -1: drawn 1111 removed 1
+  0: drawn 1111 removed 1
+  1: drawn 1000 removed 1
+  2: drawn 1100 removed 1
+  9: drawn 1111 removed 1
+  65535: drawn 1111 removed 1
+  65536: drawn 1111 removed 1
+  -2: drawn 1111 removed 1
+-- AddGList and RemoveGList count
+  -1: add 1 chain 1234 remove 0 left 0
+  0: add 0 chain 1234 remove 0 left 0
+  1: add 0 chain 1 remove 0 left 234
+  2: add 0 chain 12 remove 0 left 34
+  9: add 0 chain 1234 remove 0 left 0
+  65535: add 0 chain 1234 remove 0 left 0
+  65536: add 0 chain 1234 remove 0 left 0
+  -2: add 0 chain 1234 remove 0 left 0
+-- odd window sizes
+  inner 100,-2 flags 0x000e: 108x11 borders 4 11 4 2
+  inner 100,0 flags 0x000e: 108x13 borders 4 11 4 2
+  inner -2,20 flags 0x000e: 6x33 borders 4 11 4 2
+  inner 0,0 flags 0x000e: 8x13 borders 4 11 4 2
+  inner 100,-2 flags 0x0000: 108x11 borders 4 11 4 2
+  inner 100,-2 flags 0x0800: 100x7 borders 0 9 0 0
+  size 100,5 flags 0x000e: 100x5 borders 4 11 4 2
+  size 100,1 flags 0x000e: 100x1 borders 4 11 4 2
+  size 5,50 flags 0x000e: 5x50 borders 4 11 4 2

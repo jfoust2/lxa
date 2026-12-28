@@ -523,25 +523,9 @@
   "lib": "graphics",
   "function": "MrgCop",
   "kind": "partial",
-  "detail": "partial: builds empty placeholder copper lists, of UCopLists only colours are shown (Phase 256)",
+  "detail": "partial: Intuition's own View gets an empty copper list (Phase 256)",
   "file": "src/rom/lxa_graphics.c",
   "symbol": "_graphics_MrgCop"
- },
- {
-  "lib": "graphics",
-  "function": "MakeVPort",
-  "kind": "partial",
-  "detail": "partial: builds empty placeholder copper list (Phase 256)",
-  "file": "src/rom/lxa_graphics.c",
-  "symbol": "_graphics_MakeVPort"
- },
- {
-  "lib": "graphics",
-  "function": "LoadView",
-  "kind": "partial",
-  "detail": "partial: only updates GfxBase->ActiView (Phase 256)",
-  "file": "src/rom/lxa_graphics.c",
-  "symbol": "_graphics_LoadView"
  },
  {
   "lib": "graphics",

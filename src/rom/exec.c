@@ -2644,11 +2644,12 @@ void _exec_RemTask ( register struct ExecBase * SysBase __asm("a6"),
         return;
     }
 
-    /* Additional validation: check if this looks like a valid Task structure */
-    if (task->tc_Node.ln_Type != NT_TASK && task->tc_Node.ln_Type != NT_PROCESS)
+    /* a task that is not running, ready or waiting (freed or never added);
+     * its ln_Type may be anything (probe exec/tasktype) */
+    if (task->tc_State < TS_RUN || task->tc_State > TS_EXCEPT)
     {
-        LPRINTF (LOG_ERROR, "_exec: RemTask() task 0x%08lx has invalid type %d - ignoring\n", 
-                 task, task->tc_Node.ln_Type);
+        LPRINTF (LOG_ERROR, "_exec: RemTask() task 0x%08lx has invalid state %d - ignoring\n",
+                 task, task->tc_State);
         return;
     }
 
@@ -3164,15 +3165,8 @@ void _exec_Signal ( register struct ExecBase * SysBase __asm("a6"),
         return;
     }
     
-    /* Check if this looks like a valid task structure */
-    UBYTE nodeType = ___task->tc_Node.ln_Type;
-    if (nodeType != NT_TASK && nodeType != NT_PROCESS)
-    {
-        LPRINTF (LOG_ERROR, "_exec: Signal() task 0x%08lx has invalid type %d (expected NT_TASK=%d or NT_PROCESS=%d) - ignoring\n",
-                 ___task, nodeType, NT_TASK, NT_PROCESS);
-        return;
-    }
-    
+    /* ln_Type is not checked: programs leave it 0 (AmigaOS 3.1, probe
+     * exec/tasktype; HandShake's serial task never woke) */
     /* Check if task has been removed (freed) - its state would be TS_REMOVED or garbage */
     if (___task->tc_State == TS_REMOVED)
     {
@@ -4206,6 +4200,9 @@ asm(".text\n\t.even\n"
     "movem.l d2-d7,-(sp)\n\t"
     "move.l sp,d1\n\t"
     "jsr __exec_RawDoFmt\n\t"
+    /* D7 comes back as the PutChProc left it, the others as they were
+     * (probe exec/rdfcount; PhxAss reads its character count there) */
+    "move.l 20(sp),d7\n\t"
     "lea 24(sp),sp\n\t"
     "rts\n");
 

@@ -246,6 +246,17 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.17** (2026-12-27) - Fred Fish rounds 41 to 43 (36 disks, 337 programs; 513 disks and 4,704 programs in all; 193 of them compared with AmigaOS 3.1 side by side). Each fix has a test whose expected output comes from AmigaOS 3.1.
+- graphics: programs that build a display of their own with `MakeVPort()`, `MrgCop()` and `LoadView()` are shown: every screen mode, several ViewPorts, HAM, two playfields, 256 colours, scrolling, user copper lists, swapped lists (Fish 32 Spin3, Fish 33 bigmap and memview, Fish 835 SuperDark; `graphics_gtest` `OwnView*`).
+- graphics: gels as on 3.1: VSprites are shown by the hardware sprites, Bobs with a `DBufPacket` can be double buffered, overlapping Bobs keep their background when their order changes, `InitGels()` leaves the program's settings alone (programs made with the RKM's geltools lost their collisions), `DoCollision()` and `SortGList()` follow 3.1's rules (Fish 33 dbuf.gels; `graphics_gtest` `VSprites*`, probes `graphics/bobdbuf`, `graphics/gelcoll`, `graphics/initgels`).
+- graphics: `Flood()` works without a TmpRas (Fish 474 Imperium Romanum; probe `graphics/floodtmp`); `AreaEnd()` is several times faster.
+- exec: a task whose `ln_Type` was never set gets its signals (Fish 449 HandShake hung at the start; probe `exec/tasktype`); a PutChProc of `RawDoFmt()` can count in D7 (Fish 853 PhxAss; probe `exec/rdfcount`).
+- dos: `MatchFirst()` on the plain name of a directory, a volume or an assign can enter it with `APF_DODIR`, as directory walkers do (Fish 701 Du found nothing; probe `dos/matchdodir`).
+- console.device draws with a RastPort of its own and leaves the window's alone (HandShake's banner; probe `console/rastport`).
+- Intuition: `RefreshGList()`, `AddGList()` and `RemoveGList()` take 0 and negative counts as "all" (Fish 853 MapTrix); negative `WA_InnerWidth`/`WA_InnerHeight` (Fish 948 VirusZ; probe `intuition/zerocounts`); frames and system images do not depend on the pattern, draw mode or Mask of the RastPort (Fish 812 PPMC; probe `gadtools/bevelport`).
+- GadTools: no underline under labels that have no underscore (Fish 879 WatcherPrefs).
+- `less` 1.1 to 1.3 (on many Fish disks) stops on machines with memory above 16 MB, on AmigaOS 3.1 too; it runs with `--classic`.
+
 **Version 0.17.16** (2026-12-26) - Fast disk option, and Workbench colours set with `SetPrefs()`.
 - `lxa --fast-disk` (or `LXA_FAST_DISK=1`): file operations cost a fiftieth of the emulated time measured on AmigaOS 3.1, for programs that read files byte by byte. Fish 90 PrtDrvGen has its index after 6.5 seconds instead of 80. Without the option nothing changes (`ntsc_gtest` `FastDiskTest`).
 - Intuition: `SetPrefs()` gives the Workbench its four colours and the pointer colours at once, as the colour tools of the 1.x days expect, and screens opened later start with them (Fish 90 PrtDrvGen; probe `intuition/setprefs`).

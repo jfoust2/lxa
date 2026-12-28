@@ -220,7 +220,7 @@ int main(void)
     struct SimpleSprite simple_sprite;
     struct SimpleSprite sprite_pool[8];
     struct ViewPort vp;
-    struct GelsInfo gels_info;
+    struct GelsInfo gels_info = { 0 };  /* InitGels() follows collHandler (probe graphics/gelcoll) */
     struct VSprite head;
     struct VSprite tail;
     struct VSprite vs_a;

@@ -1,0 +1,4 @@
+type 0: after AddTask 0 step 1 found 1 | signalled: step 2 0x1000 | message: step 3 taken 1 | old pri 1 type now 0
+type 1: after AddTask 1 step 1 found 1 | signalled: step 2 0x1000 | message: step 3 taken 1 | old pri 1 type now 1
+type 13: after AddTask 13 step 1 found 1 | signalled: step 2 0x1000 | message: step 3 taken 1 | old pri 1 type now 13
+type 77: after AddTask 77 step 1 found 1 | signalled: step 2 0x1000 | message: step 3 taken 1 | old pri 1 type now 77

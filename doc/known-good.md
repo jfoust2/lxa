@@ -140,18 +140,18 @@ runs.
 
 ### Fred Fish
 
-Forty random samples of twelve disks each were run on the Windows build between 2026-12-20 and
-2026-12-26: 477 disks, 4,367 programs, each started without arguments and left alone for about 12
+Forty-three random samples of twelve disks each were run on the Windows build between 2026-12-20 and
+2026-12-27: 513 disks, 4,704 programs, each started without arguments and left alone for about 12
 emulated seconds.
 
 | status | programs |
 |---|---|
-| window open | 1,715 |
-| exit 0 | 1,439 |
-| running without a window | 265 |
-| exit 1-20 (usage message, missing argument or file) | 554 |
-| other exit code | 275 |
-| CPU exception | 116 |
+| window open | 1,840 |
+| exit 0 | 1,557 |
+| running without a window | 302 |
+| exit 1-20 (usage message, missing argument or file) | 592 |
+| other exit code | 289 |
+| CPU exception | 121 |
 | load error | 3 |
 
 The full list, disk by disk, is in [sweeps/2026-12-23-fish-programs.md](sweeps/2026-12-23-fish-programs.md).
@@ -163,6 +163,13 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 
 | program | Fish disk | notes |
 |---|---|---|
+| RainBench | 90 | pixel-identical since 0.17.17 |
+| dbuf.gels, bigmap, memview | 33 | *fixed*: sprites and double-buffered moving objects; a display of the program's own |
+| Spin3 | 32 | *fixed*: the same; slower than on 3.1 |
+| HandShake 2.20c | 449 | *fixed*: hung at the start; opening screen as on 3.1 |
+| PPMC, WatcherPrefs, Imperium Romanum | 812, 879, 474 | *fixed*: frames, underlines, filled boxes; pixel-identical |
+| MapTrix, VirusZ II 1.00 | 853, 948 | *fixed*: missing gadgets; window size |
+| Du, PhxAss 3.00 (its usage text) | 701, 853 | *fixed*: walking directories; formatted output |
 | Knit | 937 | *fixed*: trap handlers of Blitz Basic 2 programs; pixel-identical |
 | Designer, AllKindsDemo, ToggleDemo, ButtonDemo, MenuDemo | 922 | *fixed*: string gadget text, small arrows, highlighted gadgets; pixel-identical |
 | Sizzlers, YatZ, JEd, ColorTEST, Kpri | 90, 498, 776, 257, 563 | *fixed*: replaced colour map; text at address 0; window frame; backdrop window; list without a selection |
@@ -285,7 +292,7 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 | LightWave 3D 3.5 Layout via LightRAVE 3.1 | Layout opens; every top panel button quits it. LightWave needs the Video Toaster's libraries. |
 | Caligari 2.4 (AGA) | "error initializing Caligari ... Bad input": it reads a configuration file no disk has. |
 | Aladdin 4D 3.0 | "Cannot Locate Hardware Site License" (dongle). |
-| `less` (Fish 20, 23, 119, 120 ...) | Software Failure after it opens its window. |
+| `less` (Fish 20, 23, 119, 120 ...) | Needs `--classic`, where versions 1.1 to 1.3 run. With memory above 16 MB they stop with a Software Failure, as on AmigaOS 3.1 on an A4000: the window name overflows its buffer by one byte. |
 | HPMan (Fish 153) | Its detached child never opens a window. |
 | Labeler (Fish 435) | Stops with a runtime error. |
 | CRC (Fish 682) | Reads uninitialised memory; the output changes from run to run. |

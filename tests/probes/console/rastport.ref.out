@@ -1,0 +1,40 @@
+-- unit 0
+  new window: fg 255 bg 0 ol 255 dm 1 mask 0xff cp 0,0 minterms 0xca 0xca font 8 style 0 ptrn 0
+  open 0
+  opened: fg 255 bg 0 ol 255 dm 1 mask 0xff cp 0,0 minterms 0xca 0xca font 8 style 0 ptrn 0
+  text: fg 255 bg 0 ol 255 dm 1 mask 0xff cp 0,0 minterms 0xca 0xca font 8 style 0 ptrn 0
+  set by hand: fg 2 bg 3 ol 255 dm 4 mask 0xff cp 50,60 minterms 0x8a 0xba font 8 style 0 ptrn 0
+  a bit later: fg 2 bg 3 ol 255 dm 4 mask 0xff cp 50,60 minterms 0x8a 0xba font 8 style 0 ptrn 0
+  text: fg 2 bg 3 ol 255 dm 4 mask 0xff cp 50,60 minterms 0x8a 0xba font 8 style 0 ptrn 0
+  read sent: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  read waiting: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  pens 3 on 2 and text: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  inverse bold text: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  plain, no text: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  line feed: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  form feed: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  cursor on: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  cursor off: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  nothing: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  read aborted: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  closed: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+-- unit 1 (character map)
+  new window: fg 255 bg 0 ol 255 dm 1 mask 0xff cp 0,0 minterms 0xca 0xca font 8 style 0 ptrn 0
+  open 0
+  opened: fg 255 bg 0 ol 255 dm 1 mask 0xff cp 0,0 minterms 0xca 0xca font 8 style 0 ptrn 0
+  text: fg 255 bg 0 ol 255 dm 1 mask 0xff cp 0,0 minterms 0xca 0xca font 8 style 0 ptrn 0
+  set by hand: fg 2 bg 3 ol 255 dm 4 mask 0xff cp 50,60 minterms 0x8a 0xba font 8 style 0 ptrn 0
+  a bit later: fg 2 bg 3 ol 255 dm 4 mask 0xff cp 50,60 minterms 0x8a 0xba font 8 style 0 ptrn 0
+  text: fg 2 bg 3 ol 255 dm 4 mask 0xff cp 50,60 minterms 0x8a 0xba font 8 style 0 ptrn 0
+  read sent: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  read waiting: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  pens 3 on 2 and text: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  inverse bold text: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  plain, no text: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  line feed: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  form feed: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  cursor on: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  cursor off: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  nothing: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  read aborted: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0
+  closed: fg 2 bg 3 ol 255 dm 5 mask 0xff cp 50,60 minterms 0xca 0xfa font 8 style 0 ptrn 0

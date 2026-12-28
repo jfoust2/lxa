@@ -1330,6 +1330,9 @@ static struct IntuiText * gt_create_label(CONST_STRPTR text, ULONG flags,
     gt_label_pos(gt_label_place(flags, defaultPlace), gadWidth, gadHeight, textWidth, fh,
                  &it->LeftEdge, &it->TopEdge);
 
+    if (ul)
+        *ul = (ul_pos >= 0 && displayText[ul_pos]) ? ul_pos : -1;
+
     /* GT_Underscore: AmigaOS 3.1 chains a second IntuiText with the
      * underlined character in an underlined copy of the font - an empty
      * one at the label's start when the label has no underscore (probe
@@ -1365,8 +1368,6 @@ static struct IntuiText * gt_create_label(CONST_STRPTR text, ULONG flags,
         }
     }
 
-    if (ul)
-        *ul = (ul_pos >= 0 && displayText[ul_pos]) ? ul_pos : -1;
     return it;
 }
 

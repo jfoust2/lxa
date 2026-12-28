@@ -407,6 +407,21 @@ static void button_edge(struct RastPort *rp, WORD x, WORD y, WORD w, WORD h, UWO
     vline(rp, x + w - 2, y + 1, y + h - 2);
 }
 
+/* frames and system images are drawn with a RastPort of their own: whatever
+ * pattern, draw mode or Mask the program left in its RastPort does not
+ * matter (AmigaOS 3.1, probe gadtools/bevelport) */
+static struct RastPort *image_rp(struct RastPort *own, const struct RastPort *rp)
+{
+    *own = *rp;
+    own->Mask = 0xff;
+    own->AreaPtrn = NULL;
+    own->AreaPtSz = 0;
+    own->Flags &= ~AREAOUTLINE;
+    own->LinePtrn = 0xffff;
+    SetDrMd(own, JAM2);
+    return own;
+}
+
 void lxa_draw_frame(struct RastPort *rp, ULONG type, BOOL recessed, WORD x, WORD y,
                     WORD w, WORD h, ULONG state, BOOL edges_only, const UWORD *pens)
 {
@@ -414,9 +429,11 @@ void lxa_draw_frame(struct RastPort *rp, ULONG type, BOOL recessed, WORD x, WORD
     BOOL selected = (state == IDS_SELECTED || state == IDS_INACTIVESELECTED ||
                      state == IDS_SELECTEDDISABLED);
     UBYTE oldpen;
+    struct RastPort own;
 
     if (!rp || w <= 0 || h <= 0)
         return;
+    rp = image_rp(&own, rp);
     if (!pens)
         pens = g_default_pens;
     oldpen = rp->FgPen;
@@ -902,20 +919,24 @@ ULONG lxa_sysiclass_dispatch(register struct IClass *cl __asm("a0"),
         {
             struct impDraw *id = (struct impDraw *)msg;
             const struct DrawInfo *dri = id->imp_DrInfo ? id->imp_DrInfo : NULL;
+            struct RastPort own;
 
+            if (!id->imp_RPort)
+                return 0;
+            image_rp(&own, id->imp_RPort);
             sd = INST_DATA(cl, obj);
             im = (struct Image *)obj;
             if (!dri)
                 dri = sd->dri;
             if (sd->mw)
             {
-                lxa_sysi_menu_draw(id->imp_RPort, sd->which, sd->mw, sd->mh,
+                lxa_sysi_menu_draw(&own, sd->which, sd->mw, sd->mh,
                                    id->imp_Offset.X + im->LeftEdge, id->imp_Offset.Y + im->TopEdge,
                                    pens_of(dri));
                 return 1;
             }
             /* lxa_sysi_draw() adds the image's own offset again */
-            lxa_sysi_draw_h(id->imp_RPort, sd->which, sd->size,
+            lxa_sysi_draw_h(&own, sd->which, sd->size,
                             id->imp_Offset.X + im->LeftEdge - sysi_entry(sd->which, sd->size)->dx,
                             id->imp_Offset.Y + im->TopEdge - sysi_entry(sd->which, sd->size)->dy,
                             im->Height, id->imp_State, pens_of(dri));
