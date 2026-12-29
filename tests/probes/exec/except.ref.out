@@ -1,0 +1,26 @@
+tc_ExceptCode at first set, tc_SigExcept 0x00000000
+SetExcept returned none
+one signal: calls 1, depth 1, left in recvd none, except +0+1
+  got +0 recvd none except +1 data 0x12345678 nest -1
+two of three signals: calls 1, depth 1, left in recvd +2, except +0+1
+  got +0+1 recvd +2 except none data 0x12345678 nest -1
+in Forbid: calls 0
+after Permit: calls 1, depth 1, left in recvd none, except +0+1
+  got +0 recvd none except +1 data 0x12345678 nest -1
+in Disable: calls 0
+after Enable: calls 1, depth 1, left in recvd none, except +0+1
+  got +0 recvd none except +1 data 0x12345678 nest -1
+SetSignal: calls 1, depth 1, left in recvd none, except +0+1
+  got +0 recvd none except +1 data 0x12345678 nest -1
+signals in the handler: calls 2, depth 2, left in recvd +0, except +0+1
+  got +0 recvd none except +1 data 0x12345678 nest -1
+  got +1 recvd none except none data 0x12345678 nest -1
+handler returns 0: calls 1, depth 1, left in recvd none, except +1
+  got +0 recvd none except +1 data 0x12345678 nest -1
+again: calls 0, depth 0, left in recvd +0, except +1
+SetExcept with the signal pending: calls 1, depth 1, left in recvd none, except +1
+  got +1 recvd none except none data 0x12345678 nest -1
+returned none
+Wait returned +3
+while waiting: calls 1, depth 1, left in recvd none, except +0
+  got +0 recvd none except none data 0x12345678 nest -1

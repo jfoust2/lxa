@@ -10107,8 +10107,8 @@ ULONG _graphics_TextFit ( register struct GfxBase * GfxBase __asm("a6"),
         textExtent->te_Height = 0;
         textExtent->te_Extent.MinX = 0;
         textExtent->te_Extent.MinY = 0;
-        textExtent->te_Extent.MaxX = 0;
-        textExtent->te_Extent.MaxY = 0;
+        textExtent->te_Extent.MaxX = -1;    /* (3.1, probe graphics/gfxext) */
+        textExtent->te_Extent.MaxY = -1;
         return 0;
     }
 
@@ -11207,9 +11207,69 @@ static LONG _graphics_ModeNotAvailable ( register struct GfxBase * GfxBase __asm
     return (LONG)graphics_display_id_not_available(modeID);
 }
 
-static VOID _graphics_private5 ( register struct GfxBase * GfxBase __asm("a6"))
+/*
+ * WeighTAMatch - how well a font fits a request, 0 to MAXFONTMATCHWEIGHT.
+ * Weights measured on AmigaOS 3.1 (probe graphics/gfxext): each line too
+ * high costs 128, too low 32; a style the font has but was not asked for
+ * costs far more than one that can be added by algorithm; a request with
+ * TA_DeviceDPI (FSF_TAGGED) loses up to 32 for another pixel aspect than the
+ * font's (targetTags, 1:1 without the tag); the writing direction must be
+ * the same, and FPF_DESIGNED in the request is obligatory.
+ */
+static WORD _graphics_WeighTAMatch ( register struct GfxBase * GfxBase __asm("a6"),
+                                     register struct TTextAttr * req __asm("a0"),
+                                     register struct TextAttr * target __asm("a1"),
+                                     register struct TagItem * targetTags __asm("a2"))
 {
-    PRIVATE_FUNCTION_ERROR("_graphics", "private5");
+    LONG w = MAXFONTMATCHWEIGHT, d;
+    UBYTE want, has;
+
+    if (!req || !target)
+        return 0;
+    if (((req->tta_Flags ^ target->ta_Flags) & FPF_REVPATH) ||
+        (req->tta_Flags & ~target->ta_Flags & FPF_DESIGNED))
+        return 0;
+
+    d = (LONG)target->ta_YSize - (LONG)req->tta_YSize;
+    w -= d > 0 ? d * 128 : -d * 32;
+
+    want = req->tta_Style & ~target->ta_Style;
+    has = target->ta_Style & ~req->tta_Style;
+    if (want & FSF_UNDERLINED) w -= 4;
+    if (want & FSF_BOLD) w -= 8;
+    if (want & FSF_ITALIC) w -= 16;
+    if (has & FSF_BOLD) w -= 512;
+    if (has & FSF_ITALIC) w -= 1024;
+    if (has & FSF_UNDERLINED) w -= 2048;
+
+    if ((req->tta_Style & FSF_TAGGED) && req->tta_Tags)
+    {
+        ULONG rd = GetTagData(TA_DeviceDPI, 0, req->tta_Tags);
+        ULONG td = targetTags ? GetTagData(TA_DeviceDPI, 0, targetTags) : 0;
+
+        if (rd >> 16 && (rd & 0xFFFF))
+        {
+            ULONG a, b;
+
+            if (!(td >> 16) || !(td & 0xFFFF))
+                td = 0x00010001;
+            a = (rd >> 16) * (td & 0xFFFF);
+            b = (rd & 0xFFFF) * (td >> 16);
+            if (a > b)
+            {
+                ULONG t = a;
+                a = b;
+                b = t;
+            }
+            while (b >= 0x04000000)
+            {
+                a >>= 1;
+                b >>= 1;
+            }
+            w -= 32 - (LONG)(a * 32 / b);
+        }
+    }
+    return w > 0 ? (WORD)w : 0;
 }
 
 static VOID _graphics_EraseRect ( register struct GfxBase * GfxBase __asm("a6"),
@@ -12330,7 +12390,7 @@ static ULONG _graphics_SetWriteMask ( register struct GfxBase * GfxBase __asm("a
     if (!rp)
         return 0;
 
-    oldMask = (ULONG)rp->Mask;
+    oldMask = (ULONG)(LONG)(BYTE)rp->Mask;  /* sign-extended on 3.1 */
     rp->Mask = (UBYTE)msk;
     return oldMask;
 }
@@ -12343,8 +12403,13 @@ static VOID _graphics_SetMaxPen ( register struct GfxBase * GfxBase __asm("a6"),
 
     (void)GfxBase;
 
-    if (!rp || maxpen == 0)
+    if (!rp)
         return;
+    if (!maxpen)
+    {
+        rp->Mask = 0xFF;            /* (3.1, probe graphics/gfxext) */
+        return;
+    }
 
     mask = 0;
     while ((UBYTE)maxpen != 0)
@@ -12957,7 +13022,7 @@ static VOID _graphics_SetRPAttrsA ( register struct GfxBase * GfxBase __asm("a6"
                 break;
 
             case 0x80000007: /* RPTAG_MaxPen */
-                /* Read-only, ignore */
+                _graphics_SetMaxPen(GfxBase, rp, (ULONG)tag->ti_Data);
                 break;
 
             case 0x80000008: /* RPTAG_DrawBounds */
@@ -13507,7 +13572,7 @@ APTR __g_lxa_graphics_FuncTab [] =
     _graphics_WritePixelArray8, // offset = -786
     _graphics_GetVPModeID, // offset = -792
     _graphics_ModeNotAvailable, // offset = -798
-    _graphics_private5, // offset = -804
+    _graphics_WeighTAMatch, // offset = -804
     _graphics_EraseRect, // offset = -810
     _graphics_ExtendFont, // offset = -816
     _graphics_StripFont, // offset = -822

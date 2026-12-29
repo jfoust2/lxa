@@ -1,0 +1,33 @@
+OpenLibrary graphics.library opened, A0 base, A1 name
+OldOpenLibrary graphics.library opened, A0 base, A1 name
+OpenLibrary 99 graphics.library NULL, A1 name
+OpenLibrary intuition.library opened, A0 base, A1 name
+OldOpenLibrary intuition.library opened, A0 base, A1 name
+OpenLibrary 99 intuition.library NULL, A1 name
+OpenLibrary dos.library opened, A0 base, A1 name
+OldOpenLibrary dos.library opened, A0 base, A1 name
+OpenLibrary 99 dos.library NULL, A1 name
+OpenLibrary exec.library opened, A0 base, A1 name
+OldOpenLibrary exec.library opened, A0 base, A1 name
+OpenLibrary 99 exec.library NULL, A1 name
+OpenLibrary utility.library opened, A0 base, A1 name
+OldOpenLibrary utility.library opened, A0 base, A1 name
+OpenLibrary 99 utility.library NULL, A1 name
+OpenLibrary layers.library opened, A0 base, A1 name
+OldOpenLibrary layers.library opened, A0 base, A1 name
+OpenLibrary 99 layers.library NULL, A1 name
+OpenLibrary gadtools.library opened, A0 base, A1 name
+OldOpenLibrary gadtools.library opened, A0 base, A1 name
+OpenLibrary 99 gadtools.library NULL, A1 name
+OpenLibrary expansion.library opened, A0 base, A1 name
+OldOpenLibrary expansion.library opened, A0 base, A1 name
+OpenLibrary 99 expansion.library NULL, A1 name
+OpenLibrary icon.library opened, A0 base, A1 name
+OldOpenLibrary icon.library opened, A0 base, A1 name
+OpenLibrary 99 icon.library NULL, A1 name
+OpenLibrary diskfont.library opened, A0 base, A1 name
+OldOpenLibrary diskfont.library opened, A0 base, A1 name
+OpenLibrary 99 diskfont.library NULL, A1 name
+OpenLibrary nosuch.library NULL, A1 name
+OldOpenLibrary nosuch.library NULL, A1 name
+OpenLibrary 99 nosuch.library NULL, A1 name

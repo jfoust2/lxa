@@ -254,7 +254,27 @@ __dispatch:
     /* Handle TF_EXCEPT: if exception flag is set, call Exception() */
     btst.b   #TB_EXCEPT, tc_Flags(a3)               | ThisTask->tc_Flags & TF_EXCEPT?
     beq.s    5f                                     | no -> skip
-    jsr      _LVOException(a6)                      | call Exception() (LVO -66)
+
+    /* Exception() (LVO -66) and the task's handler run in user mode on the
+     * task's own stack, below its saved context (probe exec/except) */
+    move.l   54(a3), a2                             | ThisTask->tc_SPReg -> a2
+    move.l   a2, -(a2)                              | remember the context
+    move.l   a2, usp
+    move.l   #__exec_task_exception, -(sp)
+    move.w   #0, -(sp)
+    rte
+
+__exec_task_exception:
+    move.l   4, a6
+    jsr      _LVOException(a6)
+    move.l   (sp)+, a2                              | the saved context
+    move.l   4, a6
+    move.l   #1f, a5
+    jsr      -30(a6)                                | Supervisor()
+1:  addq.l   #6, sp                                 | drop its exception frame
+    move.l   4, a6
+    move.l   ThisTask(a6), a3
+    move.l   a2, 54(a3)                             | -> ThisTask->tc_SPReg
 5:
 
     move.l   54(a3), a5                             | ThisTask->tc_SPReg -> a5

@@ -822,21 +822,6 @@ static void exec_remove_interrupt_server(struct ExecBase *SysBase,
     interrupt->is_Node.ln_Pred = NULL;
 }
 
-static BOOL exec_begin_interrupt_dispatch(struct Interrupt *interrupt)
-{
-    if (!interrupt || interrupt->is_Node.ln_Type == NT_SOFTINT)
-        return FALSE;
-
-    interrupt->is_Node.ln_Type = NT_SOFTINT;
-    return TRUE;
-}
-
-static void exec_finish_interrupt_dispatch(struct Interrupt *interrupt)
-{
-    if (interrupt)
-        interrupt->is_Node.ln_Type = NT_INTERRUPT;
-}
-
 static struct Resident *g_ResidentModules[37];
 
 /* exec's own RomTag: FindResident("exec.library") finds it on AmigaOS
@@ -1263,7 +1248,7 @@ void _exec_InitStruct ( register struct ExecBase * SysBase __asm("a6"),
     DPRINTF (LOG_DEBUG, "_exec: InitStruct done.\n");
 }
 
-void _makeLibrary ( struct Library *library,
+static struct Library *_makeLibrary ( struct Library *library,
                     const APTR ___funcInit,
                     const APTR ___structInit,
                     libInitFn_t ___libInitFn,
@@ -1298,6 +1283,7 @@ void _makeLibrary ( struct Library *library,
         DPRINTF (LOG_DEBUG, "_exec: ___libInitFn returned library=0x%08lx\n", library);
     }
     DPRINTF (LOG_DEBUG, "_exec: _makeLibrary done.\n");
+    return library;     /* NULL when the init function refused (3.1, probe exec/builders) */
 }
 
 struct Library * _exec_MakeLibrary ( register struct ExecBase * SysBase __asm("a6"),
@@ -1339,7 +1325,7 @@ struct Library * _exec_MakeLibrary ( register struct ExecBase * SysBase __asm("a
 
         DPRINTF (LOG_DEBUG, "_exec: MakeLibrary mem=0x%08lx, library=0x%08lx\n", mem, library);
 
-        _makeLibrary (library, ___funcInit, ___structInit, ___libInitFn, negsize, ___dataSize, ___segList);
+        library = _makeLibrary (library, ___funcInit, ___structInit, ___libInitFn, negsize, ___dataSize, ___segList);
     }
     else
     {
@@ -1511,7 +1497,10 @@ void _exec_Debug ( register struct ExecBase * SysBase __asm("a6"),
 }
 
 #define LXA_SFF_SAR (1 << 15)
+#define LXA_SFF_SINT (1 << 13)      /* a software interrupt waits */
+static void exec_run_softints(struct ExecBase *SysBase);
 static void exec_preempt(struct ExecBase *SysBase);
+static void exec_exception_now(struct ExecBase *SysBase);
 
 void _exec_Disable ( register struct ExecBase * SysBase __asm("a6"))
 {
@@ -1529,8 +1518,13 @@ void _exec_Enable ( register struct ExecBase * SysBase __asm("a6"))
     if (SysBase->IDNestCnt<0)
     {
         custom->intena = 0xc000; // 1100 0000 0000 0000
+        if ((SysBase->SysFlags & LXA_SFF_SINT) && !SysBase->SoftInts[0].sh_Pad)
+            exec_run_softints(SysBase);
         if (SysBase->TDNestCnt < 0 && (SysBase->SysFlags & LXA_SFF_SAR))
+        {
             exec_preempt(SysBase);
+            exec_exception_now(SysBase);
+        }
     }
 }
 
@@ -1547,7 +1541,10 @@ void _exec_Permit ( register struct ExecBase * SysBase __asm("a6"))
     SysBase->TDNestCnt--;
     DPRINTF (LOG_DEBUG, "_exec: Permit() --> SysBase->TDNestCnt=%d\n", SysBase->TDNestCnt);
     if (SysBase->TDNestCnt < 0 && SysBase->IDNestCnt < 0 && (SysBase->SysFlags & LXA_SFF_SAR))
+    {
         exec_preempt(SysBase);
+        exec_exception_now(SysBase);
+    }
 }
 
 /*
@@ -1734,47 +1731,87 @@ void _exec_RemIntServer ( register struct ExecBase * SysBase __asm("a6"),
  * In our simplified implementation, we execute it immediately
  * since we don't have a real interrupt system.
  */
+/*
+ * Software interrupts wait in SysBase->SoftInts[], one list for each of the
+ * five priorities, until interrupts are enabled; the highest runs first, and
+ * none interrupts another (AmigaOS 3.1, probe exec/builders).  sh_Pad of the
+ * first list is set while one runs.
+ */
+static void exec_run_softints(struct ExecBase *SysBase)
+{
+    int i;
+
+    Disable();
+    if (SysBase->SoftInts[0].sh_Pad)
+    {
+        Enable();
+        return;
+    }
+    SysBase->SoftInts[0].sh_Pad = 1;
+    SysBase->TDNestCnt++;           /* no task switch inside a handler */
+
+    for (;;)
+    {
+        struct Interrupt *irq = NULL;
+
+        for (i = 4; i >= 0 && !irq; i--)
+            irq = (struct Interrupt *)RemHead((struct List *)&SysBase->SoftInts[i]);
+        if (!irq)
+            break;
+
+        APTR handler = irq->is_Code;
+        APTR data = irq->is_Data;
+
+        irq->is_Node.ln_Type = NT_INTERRUPT;    /* may be caused again now */
+        Enable();
+        if (handler)
+        {
+            /* A1 = is_Data, A5 = is_Code; A5 is the compiler's frame pointer */
+            __asm volatile (
+                "move.l  a5,-(sp)\n\t"
+                "move.l  %0,a5\n\t"
+                "move.l  %1,a1\n\t"
+                "jsr     (a5)\n\t"
+                "move.l  (sp)+,a5"
+                :
+                : "r" (handler), "r" (data)
+                : "a0", "a1", "d0", "d1", "memory"
+            );
+        }
+        Disable();
+    }
+
+    SysBase->SysFlags &= ~LXA_SFF_SINT;
+    SysBase->SoftInts[0].sh_Pad = 0;
+    Enable();
+    Permit();
+}
+
 void _exec_Cause ( register struct ExecBase * SysBase __asm("a6"),
                    register struct Interrupt * ___interrupt  __asm("a1"))
 {
-    LXA_UNIMPLEMENTED("exec", "Cause", "partial: runs the handler immediately in caller context, no softint queue/priority (Phase 255)");
+    LONG pri;
 
     DPRINTF (LOG_DEBUG, "_exec: Cause called, interrupt=0x%08lx\n", ___interrupt);
 
-    if (!exec_begin_interrupt_dispatch(___interrupt))
+    if (!___interrupt)
         return;
 
-    /* Save interrupt pointer before inline asm — the asm block clobbers a0
-     * and a1, which are registers the compiler may use to hold ___interrupt.
-     * Without this explicit save, GCC may keep the pointer in a clobbered
-     * register and exec_finish_interrupt_dispatch() receives garbage. */
-    struct Interrupt *saved_interrupt = ___interrupt;
-
-    APTR handler = ___interrupt->is_Code;
-    APTR data = ___interrupt->is_Data;
-
-    if (handler)
+    Disable();
+    if (___interrupt->is_Node.ln_Type == NT_SOFTINT)
     {
-        /* Use inline assembly to call the handler with proper register setup.
-         * We need to save/restore A5 since the compiler uses it as frame pointer,
-         * and the AmigaOS interrupt convention requires A5 = is_Code.
-         *
-         * The clobber list must include a0 because the called handler is a
-         * normal C function that may freely modify a0 (caller-saved).
-         */
-        __asm volatile (
-            "move.l  a5,-(sp)\n\t"      /* save frame pointer */
-            "move.l  %0,a5\n\t"         /* A5 = is_Code */
-            "move.l  %1,a1\n\t"         /* A1 = is_Data */
-            "jsr     (a5)\n\t"          /* call handler */
-            "move.l  (sp)+,a5"          /* restore frame pointer */
-            :
-            : "r" (handler), "r" (data)
-            : "a0", "a1", "d0", "d1", "memory"
-        );
+        Enable();                   /* waits already */
+        return;
     }
-
-    exec_finish_interrupt_dispatch(saved_interrupt);
+    pri = ((LONG)___interrupt->is_Node.ln_Pri + 32) >> 4;
+    if (pri < 0)
+        pri = 0;
+    if (pri > 4)
+        pri = 4;
+    ___interrupt->is_Node.ln_Type = NT_SOFTINT;
+    AddTail((struct List *)&SysBase->SoftInts[pri], &___interrupt->is_Node);
+    SysBase->SysFlags |= LXA_SFF_SINT;
+    Enable();                       /* runs it */
 }
 
 #ifdef ENABLE_DEBUG
@@ -2884,8 +2921,11 @@ ULONG _exec_SetSignal ( register struct ExecBase *SysBase     __asm("a6"),
 
         oldsigs = me->tc_SigRecvd;
         me->tc_SigRecvd = (oldsigs & ~signalSet) | (newSignals & signalSet);
+        if (me->tc_SigRecvd & me->tc_SigExcept)
+            me->tc_Flags |= TF_EXCEPT;
 
         Enable();
+        exec_exception_now(SysBase);
     }
 
     return oldsigs;
@@ -2895,8 +2935,6 @@ ULONG _exec_SetExcept ( register struct ExecBase * SysBase    __asm("a6"),
                                         register ULONG             newSignals __asm("d0"),
                                         register ULONG             signalSet  __asm("d1"))
 {
-    LXA_UNIMPLEMENTED("exec", "SetExcept", "partial: pending exception deferred to next task switch instead of immediate (Phase 255)");
-
     DPRINTF (LOG_DEBUG, "_exec: SetExcept called, newSignals=0x%08lx, signalSet=0x%08lx\n", newSignals, signalSet);
 
     struct Task *me = SysBase->ThisTask;
@@ -2915,12 +2953,10 @@ ULONG _exec_SetExcept ( register struct ExecBase * SysBase    __asm("a6"),
     {
         DPRINTF (LOG_DEBUG, "_exec: SetExcept: exception signals pending, setting TF_EXCEPT\n");
         me->tc_Flags |= TF_EXCEPT;
-        /* Note: Exception processing will occur when the scheduler runs.
-         * We don't call Reschedule() here as it's not implemented and
-         * the exception will be processed on the next context switch. */
     }
 
     Enable();
+    exec_exception_now(SysBase);
 
     return oldsigs;
 }
@@ -2928,13 +2964,16 @@ ULONG _exec_SetExcept ( register struct ExecBase * SysBase    __asm("a6"),
 /*
  * Exception() - LVO -66
  *
- * Process pending task exceptions. Called by the scheduler (from Dispatch
- * in exceptions.s) when TF_EXCEPT is set on a task that is about to resume.
+ * Process pending task exceptions. Called in user mode, by the scheduler
+ * (Dispatch in exceptions.s) when TF_EXCEPT is set on a task that is about to
+ * resume, and by exec_exception_now() for the running task.
  *
  * Behaviour (exec.doc SetExcept(), RKRM "Exec: Exceptions"):
  * 1. Clear TF_EXCEPT flag
- * 2. Save and reset IDNestCnt to -1 (enable interrupts)
- * 3. Loop while there are exception signals (tc_SigRecvd & tc_SigExcept):
+ * 2. Save IDNestCnt; the handler runs with interrupts enabled
+ * 3. Once, for the exception signals received (tc_SigRecvd & tc_SigExcept);
+ *    one that arrives in the handler while its exception is off waits for
+ *    the next Signal() (AmigaOS 3.1, probe exec/except):
  *    a. Clear matching bits from both tc_SigExcept and tc_SigRecvd
  *    b. Enable() interrupts
  *    c. Call tc_ExceptCode with D0=flags, A1=tc_ExceptData, A6=SysBase
@@ -2956,15 +2995,12 @@ void _exec_Exception ( register struct ExecBase *SysBase __asm("a6"))
     /* the handler runs with interrupts enabled, whatever the nesting
      * level of the interrupted task was */
     BYTE savedNest = SysBase->IDNestCnt;
-    SysBase->IDNestCnt = -1;
+    SysBase->IDNestCnt = 0;
 
-    for (;;)
+    ULONG pending = task->tc_SigExcept & task->tc_SigRecvd;
+
+    if (pending)
     {
-        ULONG pending = task->tc_SigExcept & task->tc_SigRecvd;
-
-        if (!pending)
-            break;
-
         /* the signals are consumed and their exceptions switched off
          * until the handler enables them again */
         task->tc_SigExcept &= ~pending;
@@ -3075,6 +3111,35 @@ ULONG _exec_Wait ( register struct ExecBase * SysBase __asm("a6"),
 
     /* All done. */
     return rcvd;
+}
+
+/*
+ * exec_exception_now() - run the pending exception of the running task.
+ *
+ * On AmigaOS Signal(), SetSignal() and SetExcept() of the running task call
+ * its handler before they return, inside Forbid()/Disable() when that ends
+ * (probe exec/except).  In interrupt code the interrupt's exit does it.
+ */
+static void exec_exception_now(struct ExecBase *SysBase)
+{
+    struct Task *me = SysBase->ThisTask;
+
+    if (!me || !(me->tc_Flags & TF_EXCEPT) || me->tc_State != TS_RUN)
+        return;
+    if (SysBase->TDNestCnt >= 0 || SysBase->IDNestCnt >= 0)
+    {
+        SysBase->SysFlags |= LXA_SFF_SAR;
+        return;
+    }
+    if (emucall0(EMU_CALL_SUPERVISOR))
+        return;
+    SysBase->SysFlags &= ~LXA_SFF_SAR;
+    _exec_Exception(SysBase);
+}
+
+/* tc_ExceptCode of a task that sets none */
+static void exec_default_except(void)
+{
 }
 
 /*
@@ -3210,6 +3275,7 @@ void _exec_Signal ( register struct ExecBase * SysBase __asm("a6"),
             /* SFF_QuantumOver is bit 6 of high byte = bit 14 of word */
             SysBase->SysFlags |= (1 << 14); /* SFF_QuantumOver */
             Enable();
+            exec_exception_now(SysBase);
             return;
         }
     }
@@ -3861,7 +3927,7 @@ LONG _exec_OpenDevice ( register struct ExecBase  *SysBase    __asm("a6"),
 
     Forbid();
 
-    ioRequest->io_Unit   = NULL;
+    /* (io_Unit stays as it was when nothing opens: probe exec/builders) */
     ioRequest->io_Device = (struct Device *)FindName (&SysBase->DeviceList, devName);
 
     if (ioRequest->io_Device)
@@ -4909,6 +4975,23 @@ struct Library * _exec_OpenLibrary ( register struct ExecBase *SysBase __asm("a6
 
     return lib;
 }
+
+/* OpenLibrary() and OldOpenLibrary() leave the library's base in A0 as well
+ * and the name in A1 (AmigaOS 3.1, probe exec/openregs): Fish 590 EquiLog
+ * reads GfxBase->DisplayFlags through A0. */
+#define EXEC_OPENLIB_REGS(fn)                                  \
+    extern void fn##_Regs(void);                               \
+    asm(".text\n\t.even\n"                                     \
+        "_" #fn "_Regs:\n\t"                                   \
+        "move.l a1,-(sp)\n\t"                                  \
+        "jsr _" #fn "\n\t"                                     \
+        "move.l d0,a0\n\t"                                     \
+        "move.l (sp)+,a1\n\t"                                  \
+        "tst.l d0\n\t"                                         \
+        "rts\n");
+
+EXEC_OPENLIB_REGS(_exec_OpenLibrary)
+EXEC_OPENLIB_REGS(_exec_OldOpenLibrary)
 
 void _exec_InitSemaphore ( register struct ExecBase * SysBase __asm("a6"),
                                                          register struct SignalSemaphore * ___sigSem  __asm("a0"))
@@ -6837,7 +6920,7 @@ void coldstart (void)
     g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-390)].vec = _exec_FindPort;
     g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-396)].vec = _exec_AddLibrary;
     g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-402)].vec = _exec_RemLibrary;
-    g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-408)].vec = _exec_OldOpenLibrary;
+    g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-408)].vec = _exec_OldOpenLibrary_Regs;
     g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-414)].vec = _exec_CloseLibrary;
     g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-420)].vec = _exec_SetFunction;
     g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-426)].vec = _exec_SumLibrary;
@@ -6858,7 +6941,7 @@ void coldstart (void)
     g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-534)].vec = _exec_TypeOfMem;
     g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-540)].vec = _exec_Procure;
     g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-546)].vec = _exec_Vacate;
-    g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-552)].vec = _exec_OpenLibrary;
+    g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-552)].vec = _exec_OpenLibrary_Regs;
     g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-558)].vec = _exec_InitSemaphore_PreserveAll;
     g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-564)].vec = _exec_ObtainSemaphore_PreserveAll;
     g_ExecJumpTable[EXEC_FUNCTABLE_ENTRY(-570)].vec = _exec_ReleaseSemaphore_PreserveAll;
@@ -6943,6 +7026,9 @@ void coldstart (void)
     SysBase->ChkBase = ~(ULONG)SysBase;
     /* default trap handler: a faulting task is held (exceptions.s) */
     SysBase->TaskTrapCode = (APTR)_exec_DefaultTrapCode;
+    SysBase->TaskExceptCode = (APTR)exec_default_except;
+    for (int i = 0; i < 5; i++)
+        NEWLIST((struct List *)&SysBase->SoftInts[i]);
 
     // Initialize SysBase LibNode (exec.library version info)
     SysBase->LibNode.lib_Node.ln_Type = NT_LIBRARY;

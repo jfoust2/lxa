@@ -1736,8 +1736,6 @@ int main(int argc, char **argv, char **envp)
                 break;
             }
 
-            (void)_dos_notify_poll();
-
             /*
              * Run one pass of the copper list (Phase 114).
              * Done per VBlank, before the planar→chunky conversion, so

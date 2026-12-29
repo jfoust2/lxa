@@ -1,0 +1,36 @@
+InitStruct forms: eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee eeeeeeee
+InitStruct clear 20: 00000000 00000000 00000000 00000000 00000000 eeeeeeee eeeeeeee eeeeeeee
+InitStruct odd size: 000011ee eeeeeeee eeeeeeee eeeeeeee
+first is jmp = 1
+third is jmp = 1
+first at +10 = 1
+second at +20 = 1
+MakeLibrary = 1
+init got the library = 1
+init got the segment = 1
+init got SysBase = 1
+lib_NegSize = 20
+lib_PosSize = 39
+ln_Type = 0
+lib_Flags = 0
+lib_Sum = 0
+after AddLibrary: flags = 4
+  sum set = 1
+after SetFunction: flags = 4
+after SumLibrary: flags = 4
+FindName = 1
+MakeLibrary with a failing init = 0
+OpenDevice of nothing = -1
+  io_Error = -1
+  io_Device = 0
+  io_Unit = 6
+OpenDevice bad unit = 32
+  io_Error = 32
+  io_Device = 0
+Enqueue: fbeacd
+RemHead = 1
+RemTail = 0
+ln_Type of a waiting one = 11
+ln_Type afterwards = 2
+Cause: bdafec
+AddIntServer order: bacd

@@ -1,0 +1,166 @@
+: -1, IoErr 0
+fhlocks: -1, IoErr 0
+*: 0, IoErr 209
+CONSOLE:: 0, IoErr 209
+CON:: 0, IoErr 209
+RAW:: 0, IoErr 209
+PIPE:: 0, IoErr 218
+SYS:: -1, IoErr 0
+SYS:C: -1, IoErr 0
+RAM:: -1, IoErr 0
+T:: -1, IoErr 0
+NIL:: 0, IoErr 209
+SER:: 0, IoErr 0
+PAR:: 0, IoErr 0
+PRT:: 0, IoErr 0
+C:: -1, IoErr 0
+SYS:nosuch: -1, IoErr 0
+nosuch: -1, IoErr 0
+--- RAM disk
+new file
+  NameFromFH: -1, IoErr 0
+  Ram Disk:probe-fhl
+  NameFromFH: 0, IoErr 120
+  ExamineFH: -1, IoErr 0
+  probe-fhl type -3 size 10 blocks 1
+  DupLockFromFH: 0, IoErr 202
+  ParentOfFH: set, IoErr 0
+old file
+  NameFromFH: -1, IoErr 0
+  Ram Disk:probe-fhl
+  NameFromFH: 0, IoErr 120
+  ExamineFH: -1, IoErr 0
+  probe-fhl type -3 size 10 blocks 1
+  DupLockFromFH: set, IoErr 0
+  OpenFromLock of it: set, IoErr 0
+  ParentOfFH: set, IoErr 0
+second MODE_OLDFILE: set, IoErr 0
+MODE_READWRITE while open: set, IoErr 0
+MODE_NEWFILE while open: 0, IoErr 202
+DeleteFile while open: 0, IoErr 202
+write through MODE_OLDFILE: 2
+ChangeMode exclusive: -1, IoErr 0
+Lock then: set, IoErr 0
+ChangeMode shared: -1, IoErr 0
+Lock then: set, IoErr 0
+ChangeMode exclusive with a lock: -1, IoErr 0
+ChangeMode lock exclusive: 0, IoErr 202
+MODE_READWRITE: set, IoErr 0
+Seek 8: 0, IoErr 0
+size 4 from the start: 4, IoErr 0
+    then position: 4, IoErr 0
+size 20 from the start: 20, IoErr 0
+    then position: 20, IoErr 0
+size -5 from the end: 15, IoErr 0
+    then position: 15, IoErr 0
+Seek 3: 15, IoErr 0
+size +2 from here: 5, IoErr 0
+    then position: 3, IoErr 0
+size -9 from here: -1, IoErr 219
+    then position: 3, IoErr 0
+size, bad mode: -1, IoErr 219
+    then position: 3, IoErr 0
+Seek past the end: -1, IoErr 219
+Seek before the start: -1, IoErr 219
+SetFileDate while open: -1, IoErr 0
+SetProtection while open: -1, IoErr 0
+SetComment while open: -1, IoErr 0
+DeleteFile protected: 0, IoErr 222
+open, write protected: set, IoErr 0
+Write: 1, IoErr 0
+MODE_NEWFILE, write protected: set, IoErr 0
+open, read protected: set, IoErr 0
+Read: 0, IoErr 0
+CreateDir again: 0, IoErr 203
+Lock of the created directory: 0, IoErr 202
+OpenFromLock of a directory: 0, IoErr 212
+Open of a directory: 0, IoErr 212
+MODE_NEWFILE of a directory: 0, IoErr 203
+SetFileDate of nothing: 0, IoErr 205
+OpenFromLock of an exclusive lock: set, IoErr 0
+Lock then: 0, IoErr 202
+--- FastFileSystem
+new file
+  NameFromFH: -1, IoErr 0
+  FFS:probe-fhl
+  NameFromFH: 0, IoErr 120
+  ExamineFH: -1, IoErr 0
+  probe-fhl type -3 size 10 blocks 1
+  DupLockFromFH: 0, IoErr 202
+  ParentOfFH: set, IoErr 0
+old file
+  NameFromFH: -1, IoErr 0
+  FFS:probe-fhl
+  NameFromFH: 0, IoErr 120
+  ExamineFH: -1, IoErr 0
+  probe-fhl type -3 size 10 blocks 1
+  DupLockFromFH: set, IoErr 0
+  OpenFromLock of it: set, IoErr 0
+  ParentOfFH: set, IoErr 0
+second MODE_OLDFILE: set, IoErr 0
+MODE_READWRITE while open: set, IoErr 0
+MODE_NEWFILE while open: 0, IoErr 202
+DeleteFile while open: 0, IoErr 202
+write through MODE_OLDFILE: 2
+ChangeMode exclusive: -1, IoErr 0
+Lock then: 0, IoErr 202
+ChangeMode shared: -1, IoErr 0
+Lock then: set, IoErr 0
+ChangeMode exclusive with a lock: 0, IoErr 202
+ChangeMode lock exclusive: 0, IoErr 202
+MODE_READWRITE: set, IoErr 0
+Seek 8: 0, IoErr 0
+size 4 from the start: 4, IoErr 0
+    then position: 4, IoErr 0
+size 20 from the start: 20, IoErr 0
+    then position: 4, IoErr 0
+size -5 from the end: 15, IoErr 0
+    then position: 15, IoErr 0
+Seek 3: 15, IoErr 0
+size +2 from here: 5, IoErr 0
+    then position: 5, IoErr 0
+size -9 from here: -1, IoErr 219
+    then position: 5, IoErr 0
+size, bad mode: 6, IoErr 0
+    then position: 5, IoErr 0
+Seek past the end: -1, IoErr 219
+Seek before the start: -1, IoErr 219
+SetFileDate while open: -1, IoErr 0
+SetProtection while open: -1, IoErr 0
+SetComment while open: -1, IoErr 0
+DeleteFile protected: 0, IoErr 222
+open, write protected: set, IoErr 0
+Write: -1, IoErr 223
+MODE_NEWFILE, write protected: 0, IoErr 223
+open, read protected: set, IoErr 0
+Read: -1, IoErr 224
+CreateDir again: 0, IoErr 202
+Lock of the created directory: 0, IoErr 202
+OpenFromLock of a directory: 0, IoErr 212
+Open of a directory: 0, IoErr 212
+MODE_NEWFILE of a directory: 0, IoErr 203
+SetFileDate of nothing: 0, IoErr 205
+OpenFromLock of an exclusive lock: set, IoErr 0
+Lock then: 0, IoErr 202
+RAM:1005 Open: 0, IoErr 212
+RAM:1006 Open: 0, IoErr 210
+RAM:1004 Open: 0, IoErr 212
+FFS:1005 Open: 0, IoErr 212
+FFS:1004 Open: 0, IoErr 212
+Lock NIL:: 0, IoErr 218
+Open NIL: read/write: set, IoErr 0
+Write: 1, IoErr 0
+Read: 0, IoErr 0
+Seek: 0, IoErr 0
+SetFileSize: 0, IoErr 0
+Flush: -1, IoErr 0
+WaitForChar: 0, IoErr 0
+FGetC: -1, IoErr 0
+  NameFromFH: 0, IoErr 0
+Close: -1, IoErr 0
+Close(0): 0, IoErr 0
+NameFromLock(0): -1, IoErr 0
+SYS:
+DupLock(0): 0, IoErr 0
+SameLock(0,0): 0, IoErr 0
+ParentDir(0): 0, IoErr 211

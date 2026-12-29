@@ -542,13 +542,32 @@ static int exscan_newest_first(const void *a, const void *b)
     return strcmp(x->name, y->name);
 }
 
+static bool path_below(const char *path, const char *dir)
+{
+    size_t n = dir ? strlen(dir) : 0;
+    while (n > 1 && dir[n - 1] == '/')
+        n--;
+    return n && strncmp(path, dir, n) == 0 && (path[n] == '/' || path[n] == 0);
+}
+
 static bool path_in_ram_disk(const char *path)
 {
+    /* the path of an open file has its links resolved (/tmp is a link on
+     * macOS): compare with the RAM disk's directory in both forms */
+    static char given[PATH_MAX], real[PATH_MAX];
     const char *ram = vfs_get_drive_path("RAM");
-    size_t n = ram ? strlen(ram) : 0;
-    while (n > 1 && ram[n - 1] == '/')
-        n--;
-    return n && strncmp(path, ram, n) == 0 && (path[n] == '/' || path[n] == 0);
+
+    if (!ram)
+        return false;
+    if (strcmp(ram, given) != 0)
+    {
+        char *r = realpath(ram, NULL);
+
+        snprintf(given, sizeof(given), "%s", ram);
+        snprintf(real, sizeof(real), "%s", r ? r : ram);
+        free(r);
+    }
+    return path_below(path, ram) || path_below(path, real);
 }
 
 /* the entries of the directory at path, in the order ExNext() returns them */
@@ -793,9 +812,121 @@ typedef struct
     dev_t    dev;
     ino_t    ino;
     bool     exclusive;
+    bool     read_protected;    /* Read() fails (not on the RAM disk) */
+    bool     created;           /* made or emptied by this handle */
+    bool     modified;          /* written to */
 } open_file_entry_t;
 
 static open_file_entry_t g_open_files[MAX_OPEN_FILES];
+static int g_read_protected_files;
+static uint32_t _amiga_protection_fd(int fd, mode_t mode);
+static uint32_t _amiga_protection_path(const char *path, mode_t mode);
+static int _get_path_from_fd(int fd, char *buf, size_t bufsize);
+static bool path_in_ram_disk(const char *path);
+
+/* Opens an existing file for reading and writing, or for reading only when it
+ * is protected from writing (by its Amiga bit, whatever the host's user may
+ * do; not on the RAM disk) or the host refuses. */
+static int _open_existing(const char *path)
+{
+    struct stat st;
+    int fd;
+
+    if (stat(path, &st) == 0 && S_ISREG(st.st_mode) &&
+        (_amiga_protection_path(path, st.st_mode) & FIBF_WRITE) && !path_in_ram_disk(path))
+        return open(path, O_RDONLY);
+    fd = open(path, O_RDWR);
+    if (fd < 0 && (errno == EACCES || errno == EROFS || errno == ETXTBSY || errno == EISDIR || errno == EPERM))
+        fd = open(path, O_RDONLY);
+    return fd;
+}
+
+/* is the file behind fd on the RAM disk?  ram-handler ignores the read and
+ * write protection bits and has its own SetFileSize() (probe dos/fhlocks) */
+static bool _fd_in_ram_disk(int fd)
+{
+    char path[PATH_MAX];
+
+    return _get_path_from_fd(fd, path, sizeof(path)) && path_in_ram_disk(path);
+}
+
+/*
+ * StartNotify(): lxa's own changes to files raise the notifications, at the
+ * moments ram-handler and FastFileSystem do (AmigaOS 3.1, probe dos/notify).
+ * They queue here for the ROM's VBlank hook; bit 0 of an entry says that the
+ * file is not on the RAM disk.
+ */
+#define MAX_NOTIFY_QUEUE 128
+static uint32_t g_notify_queue[MAX_NOTIFY_QUEUE];
+static int g_notify_head, g_notify_count;
+static int g_notify_active;         /* requests in use */
+static void _notify_snapshot(notify_entry_t *entry);
+
+/* do two paths name the same object?  It need not exist any more; one of them
+ * may have its links resolved */
+static bool _same_object(const char *a, size_t alen, const char *b, size_t blen)
+{
+    char dir[PATH_MAX];
+    struct stat sa, sb;
+    size_t i = alen, k = blen;
+
+    if (alen == blen && !strncasecmp(a, b, alen))
+        return true;
+    while (i > 0 && a[i - 1] != '/')
+        i--;
+    while (k > 0 && b[k - 1] != '/')
+        k--;
+    if (!i || !k || i >= sizeof(dir) || k >= sizeof(dir) || alen - i != blen - k ||
+        strncasecmp(a + i, b + k, alen - i))
+        return false;
+    snprintf(dir, sizeof(dir), "%.*s", (int)(i > 1 ? i - 1 : i), a);
+    if (stat(dir, &sa))
+        return false;
+    snprintf(dir, sizeof(dir), "%.*s", (int)(k > 1 ? k - 1 : k), b);
+    return !stat(dir, &sb) && sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino;
+}
+
+/* the first len characters of path are the object of the request */
+static void _notify_object(const char *path, size_t len)
+{
+    while (len > 1 && path[len - 1] == '/')
+        len--;
+    for (int i = 0; i < MAX_NOTIFY_REQUESTS; i++)
+    {
+        notify_entry_t *entry = &g_notify_requests[i];
+        size_t n;
+
+        if (!entry->in_use)
+            continue;
+        n = strlen(entry->linux_path);
+        while (n > 1 && entry->linux_path[n - 1] == '/')
+            n--;
+        if (_same_object(entry->linux_path, n, path, len) && g_notify_count < MAX_NOTIFY_QUEUE)
+            g_notify_queue[(g_notify_head + g_notify_count++) % MAX_NOTIFY_QUEUE] =
+                entry->notify68k | (path_in_ram_disk(path) ? 0 : 1);
+    }
+}
+
+static void _notify_file(const char *path)
+{
+    _notify_object(path, strlen(path));
+}
+
+static void _notify_parent(const char *path)
+{
+    const char *slash = strrchr(path, '/');
+
+    if (slash)
+        _notify_object(path, (size_t)(slash - path));
+}
+
+/* what lxa did itself is no change from outside (_notify_changed()) */
+static void _notify_sync(void)
+{
+    for (int i = 0; g_notify_active && i < MAX_NOTIFY_REQUESTS; i++)
+        if (g_notify_requests[i].in_use)
+            _notify_snapshot(&g_notify_requests[i]);
+}
 
 static void _open_file_register(uint32_t fh68k, int fd, bool exclusive)
 {
@@ -813,6 +944,10 @@ static void _open_file_register(uint32_t fh68k, int fd, bool exclusive)
             g_open_files[i].dev = st.st_dev;
             g_open_files[i].ino = st.st_ino;
             g_open_files[i].exclusive = exclusive;
+            g_open_files[i].created = g_open_files[i].modified = false;
+            g_open_files[i].read_protected =
+                (_amiga_protection_fd(fd, st.st_mode) & FIBF_READ) && !_fd_in_ram_disk(fd);
+            g_read_protected_files += g_open_files[i].read_protected;
             return;
         }
     }
@@ -833,7 +968,10 @@ static void _open_file_unregister(uint32_t fh68k)
     open_file_entry_t *entry = _open_file_find(fh68k);
 
     if (entry)
+    {
         entry->in_use = false;
+        g_read_protected_files -= entry->read_protected;
+    }
 }
 
 /* true when an access of the given kind to (dev, ino) collides with an
@@ -960,6 +1098,15 @@ bool _dos_change_mode(uint32_t type, uint32_t object, int32_t new_mode, uint32_t
             dev = st.st_dev;
             ino = st.st_ino;
         }
+    }
+
+    /* ram-handler accepts any mode for a file handle and changes nothing
+     * (probe dos/fhlocks) */
+    if (type == CHANGE_FH && _fd_in_ram_disk(m68k_read_memory_32(fh68k + 36)))
+    {
+        if (err68k)
+            m68k_write_memory_32(err68k, 0);
+        return true;
     }
 
     if (new_mode == EXCLUSIVE_LOCK &&
@@ -1253,7 +1400,6 @@ void _dos_stdinout_fh (uint32_t fh68k, int is_input)
     m68k_write_memory_32 (fh68k+36, is_input ? STDIN_FILENO : STDOUT_FILENO);     // fh_Args
 }
 
-static uint32_t _amiga_protection_path(const char *linux_path, mode_t mode);
 
 /*
  * PRT: (Phase 237, probe dos/prt): AmigaOS 3.1 opens the printer handler
@@ -1300,6 +1446,8 @@ void lxa_fd_reset(void)
     /* the previous run's open files (exclusive opens, keyed by handle
      * addresses that the next run uses again) */
     memset(g_open_files, 0, sizeof(g_open_files));
+    g_read_protected_files = 0;
+    g_notify_active = g_notify_count = g_notify_head = 0;
 }
 
 bool _dos_fd_interactive(int fd)
@@ -1376,9 +1524,18 @@ int _dos_open (uint32_t path68k, uint32_t accessMode, uint32_t fh68k)
 
             if (stat (lxpath, &st) == 0 && S_ISDIR (st.st_mode))
             {
-                /* a directory cannot be opened as a file (AmigaOS 3.1) */
-                m68k_write_memory_32 (fh68k+40, ERROR_OBJECT_WRONG_TYPE);  // fh_Arg2
-                return ERROR_OBJECT_WRONG_TYPE;
+                /* a directory cannot be opened as a file (AmigaOS 3.1,
+                 * probe dos/fhlocks) */
+                int derr = accessMode == MODE_NEWFILE ? ERROR_OBJECT_EXISTS : ERROR_OBJECT_WRONG_TYPE;
+                size_t n = strlen (amiga_path);
+
+                /* the root of a volume: ram-handler 210; FastFileSystem 203,
+                 * the reference's shared folders 212 */
+                if (accessMode == MODE_NEWFILE && n && amiga_path[n - 1] == ':')
+                    derr = path_in_ram_disk (lxpath) ? 210 /* ERROR_INVALID_COMPONENT_NAME */ : ERROR_OBJECT_WRONG_TYPE;
+
+                m68k_write_memory_32 (fh68k+40, derr);  // fh_Arg2
+                return derr;
             }
 
             if (stat (lxpath, &st) == 0 && S_ISREG (st.st_mode) &&
@@ -1396,12 +1553,17 @@ int _dos_open (uint32_t path68k, uint32_t accessMode, uint32_t fh68k)
                 m68k_write_memory_32 (fh68k+40, ERROR_DELETE_PROTECTED);  // fh_Arg2
                 return ERROR_DELETE_PROTECTED;
             }
+            /* ... or, except on the RAM disk, from writing */
+            if (accessMode == MODE_NEWFILE && stat (lxpath, &st) == 0 && S_ISREG (st.st_mode) &&
+                (_amiga_protection_path (lxpath, st.st_mode) & FIBF_WRITE) && !path_in_ram_disk (lxpath))
+            {
+                m68k_write_memory_32 (fh68k+40, ERROR_WRITE_PROTECTED);  // fh_Arg2
+                return ERROR_WRITE_PROTECTED;
+            }
         }
 
-        int fd = open (lxpath, flags, mode);
-        if (fd < 0 && accessMode == MODE_OLDFILE &&
-            (errno == EACCES || errno == EROFS || errno == ETXTBSY || errno == EISDIR || errno == EPERM))
-            fd = open (lxpath, O_RDONLY, mode);
+        bool is_new = accessMode == MODE_READWRITE && g_notify_active && access (lxpath, F_OK) != 0;
+        int fd = accessMode == MODE_OLDFILE ? _open_existing (lxpath) : open (lxpath, flags, mode);
         int err = errno;
 
         LPRINTF (LOG_DEBUG, "lxa: _dos_open(): open() result: fd=%d, err=%d\n", fd, err);
@@ -1412,6 +1574,19 @@ int _dos_open (uint32_t path68k, uint32_t accessMode, uint32_t fh68k)
             m68k_write_memory_32 (fh68k+36, fd);                // fh_Args
             m68k_write_memory_32 (fh68k+32, FILE_KIND_REGULAR); // fh_Func3
             _open_file_register (fh68k, fd, accessMode == MODE_NEWFILE);
+            if (accessMode == MODE_NEWFILE || is_new)
+            {
+                open_file_entry_t *entry = _open_file_find (fh68k);
+                bool ram = g_notify_active && path_in_ram_disk (lxpath);
+
+                /* FastFileSystem says nothing about a file that
+                 * MODE_READWRITE made until something is written */
+                if (entry)
+                    entry->created = accessMode == MODE_NEWFILE || ram;
+                if (ram)
+                    _notify_parent (lxpath);
+                _notify_sync ();
+            }
             return 0;  // Success
         }
         else
@@ -1485,6 +1660,17 @@ int _dos_read (uint32_t fh68k, uint32_t buf68k, uint32_t len68k)
     if (kind == FILE_KIND_CONSOLE && g_console_stdin_detached)
         return 0;
 
+    if (g_read_protected_files)
+    {
+        open_file_entry_t *entry = _open_file_find(fh68k);
+
+        if (entry && entry->read_protected)
+        {
+            m68k_write_memory_32 (fh68k+40, ERROR_READ_PROTECTED); // fh_Arg2
+            return -1;
+        }
+    }
+
     ssize_t l = read (fd, buf, len68k);
 
     if (l<0)
@@ -1548,47 +1734,37 @@ int _dos_seek (uint32_t fh68k, int32_t position, int32_t mode)
 int _dos_setfilesize(uint32_t fh68k, int32_t offset, int32_t mode)
 {
     int fd = m68k_read_memory_32(fh68k + 36);
-    off_t base;
+    off_t base, old, old_size;
     off_t new_size;
+    struct stat st;
 
     DPRINTF(LOG_DEBUG, "lxa: _dos_setfilesize(): fh=0x%08x, offset=%d, mode=%d\n",
             fh68k, offset, mode);
 
-    switch (mode)
-    {
-        case OFFSET_BEGINNING:
-            base = 0;
-            break;
-
-        case OFFSET_CURRENT:
-            base = lseek(fd, 0, SEEK_CUR);
-            break;
-
-        case OFFSET_END:
-        {
-            /* the size, without moving the file position */
-            struct stat st;
-            base = fstat(fd, &st) == 0 ? st.st_size : -1;
-            break;
-        }
-
-        default:
-            errno = EINVAL;
-            m68k_write_memory_32(fh68k + 40, errno2Amiga());
-            return -1;
-    }
-
-    if (base < 0)
+    old = lseek(fd, 0, SEEK_CUR);
+    if (old < 0 || fstat(fd, &st) != 0)
     {
         m68k_write_memory_32(fh68k + 40, errno2Amiga());
         return -1;
     }
+    old_size = st.st_size;
+    bool ram = _fd_in_ram_disk(fd);
+
+    /* FastFileSystem takes an unknown mode for OFFSET_CURRENT, ram-handler
+     * refuses it (AmigaOS 3.1, probe dos/fhlocks) */
+    if (mode == OFFSET_BEGINNING)
+        base = 0;
+    else if (mode == OFFSET_END)
+        base = old_size;
+    else if (mode == OFFSET_CURRENT || !ram)
+        base = old;
+    else
+        base = -1;
 
     new_size = base + offset;
-    if (new_size < 0)
+    if (base < 0 || new_size < 0)
     {
-        errno = EINVAL;
-        m68k_write_memory_32(fh68k + 40, errno2Amiga());
+        m68k_write_memory_32(fh68k + 40, ERROR_SEEK_ERROR);
         return -1;
     }
 
@@ -1598,9 +1774,19 @@ int _dos_setfilesize(uint32_t fh68k, int32_t offset, int32_t mode)
         return -1;
     }
 
-    /* a position behind the new end moves to the end (autodoc) */
-    if (lseek(fd, 0, SEEK_CUR) > new_size)
-        lseek(fd, new_size, SEEK_SET);
+    /* the position afterwards (AmigaOS 3.1, probe dos/fhlocks): ram-handler
+     * goes to the end of a file it made longer, FastFileSystem to the end of
+     * one it made shorter; a position behind the end always moves to it */
+    if (ram && g_notify_active)
+    {
+        open_file_entry_t *entry = _open_file_find(fh68k);
+
+        if (entry)
+            entry->modified = true;     /* FastFileSystem does not notify */
+    }
+    if (old > new_size || (ram ? new_size > old_size : new_size < old_size))
+        old = new_size;
+    lseek(fd, old, SEEK_SET);
 
     return (int)new_size;
 }
@@ -2243,9 +2429,17 @@ int _dos_write(uint32_t fh68k, uint32_t buf68k, uint32_t len68k)
         case FILE_KIND_REGULAR:
         {
             l = write(fd, buf, len68k);
+            if (g_notify_active && l > 0)
+            {
+                open_file_entry_t *entry = _open_file_find(fh68k);
 
+                if (entry)
+                    entry->modified = true;
+            }
+
+            /* EBADF: opened for reading only, the file is write protected */
             if (l < 0)
-                m68k_write_memory_32(fh68k + 40, errno2Amiga()); // fh_Arg2
+                m68k_write_memory_32(fh68k + 40, errno == EBADF ? ERROR_WRITE_PROTECTED : errno2Amiga()); // fh_Arg2
 
             break;
         }
@@ -2363,6 +2557,11 @@ int _dos_close (uint32_t fh68k)
 
     int fd = m68k_read_memory_32 (fh68k+36);
 
+    char path[PATH_MAX];
+    open_file_entry_t *entry = g_notify_active ? _open_file_find(fh68k) : NULL;
+    bool created = entry && entry->created;
+    bool changed = entry && (created || entry->modified) && _get_path_from_fd(fd, path, sizeof(path));
+
     _record_lock_release_all(fh68k);
     _open_file_unregister(fh68k);
 
@@ -2374,6 +2573,19 @@ int _dos_close (uint32_t fh68k)
             g_fd_interactive[fd] = 0;
         close(fd);
     }
+
+    if (changed)
+    {
+        bool ram = path_in_ram_disk(path);
+
+        if (!ram && created)
+            _notify_parent(path);
+        _notify_file(path);
+        if (!ram && !created)
+            _notify_parent(path);
+    }
+    if (entry)
+        _notify_sync();
 
     DPRINTF (LOG_DEBUG, "lxa: _dos_close(): fh=0x%08x done\n", fh68k);
     return 1;
@@ -3245,7 +3457,16 @@ uint32_t _dos_createdir(uint32_t name68k)
         DPRINTF(LOG_DEBUG, "lxa: _dos_createdir(): mkdir failed: %s\n", strerror(errno));
         /* A plain file in the parent position: the handler reports
          * ERROR_OBJECT_WRONG_TYPE (verified on AmigaOS 3.1). */
-        g_dos_last_error = (errno == ENOTDIR) ? ERROR_OBJECT_WRONG_TYPE : errno2Amiga();
+        int err = errno;
+        struct stat st;
+
+        errno = err;
+        g_dos_last_error = (err == ENOTDIR) ? ERROR_OBJECT_WRONG_TYPE : errno2Amiga();
+        /* FastFileSystem looks at the locks of the existing object first
+         * (probe dos/fhlocks) */
+        if (err == EEXIST && !path_in_ram_disk(linux_path) && stat(linux_path, &st) == 0 &&
+            _lock_collides(st.st_dev, st.st_ino, SHARED_LOCK))
+            g_dos_last_error = ERROR_OBJECT_IN_USE;
         return 0;
     }
     
@@ -3259,6 +3480,12 @@ uint32_t _dos_createdir(uint32_t name68k)
     lock->is_dir = true;
     lock->dir = NULL;
     lock->access_mode = EXCLUSIVE_LOCK;
+
+    if (g_notify_active) {
+        if (path_in_ram_disk(linux_path))
+            _notify_parent(linux_path);
+        _notify_sync();
+    }
     
     DPRINTF(LOG_DEBUG, "lxa: _dos_createdir(): success, lock_id=%d\n", lock_id);
     return _lock_export(lock_id);
@@ -3313,6 +3540,11 @@ int _dos_deletefile(uint32_t name68k)
         if (snprintf(sidecar, sizeof(sidecar), "%s.amiga.readlink", linux_path) < (int)sizeof(sidecar)) {
             unlink(sidecar);
         }
+    }
+
+    if (g_notify_active) {
+        _notify_file(linux_path);
+        _notify_sync();
     }
 
     DPRINTF(LOG_DEBUG, "lxa: _dos_deletefile(): success\n");
@@ -3383,6 +3615,18 @@ int _dos_rename(uint32_t old68k, uint32_t new68k)
         return 0;
     }
     
+    if (g_notify_active) {
+        bool ram = path_in_ram_disk(new_linux);
+
+        if (!ram)
+            _notify_parent(old_linux);
+        _notify_file(old_linux);
+        if (!ram)
+            _notify_parent(new_linux);
+        _notify_file(new_linux);
+        _notify_sync();
+    }
+
     DPRINTF(LOG_DEBUG, "lxa: _dos_rename(): success\n");
     return 1;
 }
@@ -3499,8 +3743,16 @@ int _dos_setprotection(uint32_t name68k, uint32_t protect)
         snprintf(buf, sizeof(buf), "%08x", protect);
         if (protect == 0)
             removexattr(linux_path, "user.amiga.protection");
-        else
-            setxattr(linux_path, "user.amiga.protection", buf, strlen(buf), 0);
+        else if (setxattr(linux_path, "user.amiga.protection", buf, strlen(buf), 0) == 0)
+        {
+            /* The stored bits decide; the host file stays readable (a
+             * read protected file still opens, Read() fails), and on the
+             * RAM disk writable: ram-handler ignores the bit (probe
+             * dos/fhlocks) */
+            mode |= S_IRUSR;
+            if (path_in_ram_disk(linux_path))
+                mode |= S_IWUSR;
+        }
     }
 
     if (chmod(linux_path, mode) != 0) {
@@ -3606,6 +3858,13 @@ int _dos_setfiledate(uint32_t name68k, uint32_t date68k, uint32_t err68k)
     {
         m68k_write_memory_32(err68k, errno2Amiga());
         return 0;
+    }
+
+    if (g_notify_active)
+    {
+        if (path_in_ram_disk(linux_path))
+            _notify_file(linux_path);
+        _notify_sync();
     }
 
     m68k_write_memory_32(err68k, 0);
@@ -4216,6 +4475,10 @@ static bool _notify_changed(notify_entry_t *entry)
         st.st_ino != entry->ino ||
         st.st_dev != entry->dev) {
         _notify_snapshot(entry);
+        /* a file that lxa has open and writes to is announced by Close() */
+        for (int i = 0; i < MAX_OPEN_FILES; i++)
+            if (g_open_files[i].in_use && g_open_files[i].dev == st.st_dev && g_open_files[i].ino == st.st_ino)
+                return false;
         return true;
     }
 
@@ -4246,6 +4509,7 @@ int _dos_notify_start(uint32_t notify68k, uint32_t fullname68k, uint32_t flags)
     for (int i = 0; i < MAX_NOTIFY_REQUESTS; i++) {
         if (!g_notify_requests[i].in_use) {
             g_notify_requests[i].in_use = true;
+            g_notify_active++;
             g_notify_requests[i].notify68k = notify68k;
             g_notify_requests[i].pending = (flags & NRF_NOTIFY_INITIAL) != 0;
             strncpy(g_notify_requests[i].linux_path, linux_path, sizeof(g_notify_requests[i].linux_path) - 1);
@@ -4263,13 +4527,33 @@ void _dos_notify_end(uint32_t notify68k)
     for (int i = 0; i < MAX_NOTIFY_REQUESTS; i++) {
         if (g_notify_requests[i].in_use && g_notify_requests[i].notify68k == notify68k) {
             memset(&g_notify_requests[i], 0, sizeof(g_notify_requests[i]));
+            g_notify_active--;
             break;
         }
     }
+    /* drop its queued notifications */
+    int n = 0;
+    for (int i = 0; i < g_notify_count; i++) {
+        uint32_t q = g_notify_queue[(g_notify_head + i) % MAX_NOTIFY_QUEUE];
+        if ((q & ~1U) != notify68k)
+            g_notify_queue[(g_notify_head + n++) % MAX_NOTIFY_QUEUE] = q;
+    }
+    g_notify_count = n;
 }
 
+/* the next request to notify, or 0; bit 0 set: not on the RAM disk */
 uint32_t _dos_notify_poll(void)
 {
+    if (!g_notify_active)
+        return 0;
+    if (g_notify_count) {
+        uint32_t q = g_notify_queue[g_notify_head];
+
+        g_notify_head = (g_notify_head + 1) % MAX_NOTIFY_QUEUE;
+        g_notify_count--;
+        return q;
+    }
+
     for (int i = 0; i < MAX_NOTIFY_REQUESTS; i++) {
         if (!g_notify_requests[i].in_use) {
             continue;
@@ -4280,7 +4564,7 @@ uint32_t _dos_notify_poll(void)
         }
 
         g_notify_requests[i].pending = false;
-        return g_notify_requests[i].notify68k;
+        return g_notify_requests[i].notify68k | (path_in_ram_disk(g_notify_requests[i].linux_path) ? 0 : 1);
     }
 
     return 0;
@@ -4325,6 +4609,13 @@ uint32_t _dos_duplockfromfh(uint32_t fh68k)
     
     if (kind == FILE_KIND_CONSOLE) {
         /* Console doesn't have a meaningful lock */
+        return 0;
+    }
+
+    /* a handle of a file being written holds it exclusively */
+    open_file_entry_t *open_entry = _open_file_find(fh68k);
+    if (open_entry && open_entry->exclusive) {
+        m68k_write_memory_32(fh68k + 40, ERROR_OBJECT_IN_USE);
         return 0;
     }
     
@@ -4466,6 +4757,7 @@ int _dos_namefromfh(uint32_t fh68k, uint32_t buf68k, uint32_t len)
     /* Write to m68k buffer */
     size_t path_len = strlen(amiga_path);
     if (path_len >= len) {
+        m68k_write_memory_32(fh68k + 40, ERROR_LINE_TOO_LONG);  /* fh_Arg2 */
         return 0;  /* Buffer too small */
     }
     
@@ -4549,11 +4841,12 @@ int _dos_openfromlock(uint32_t lock_id, uint32_t fh68k)
     /* Can only open files, not directories */
     if (lock->is_dir) {
         DPRINTF(LOG_DEBUG, "lxa: _dos_openfromlock(): cannot open directory\n");
+        m68k_write_memory_32(fh68k + 40, ERROR_OBJECT_WRONG_TYPE);  /* fh_Arg2 */
         return 0;
     }
     
-    /* Open the file for reading */
-    int fd = open(lock->linux_path, O_RDONLY);
+    /* like MODE_OLDFILE: for reading and writing where the host allows it */
+    int fd = _open_existing(lock->linux_path);
     if (fd < 0) {
         DPRINTF(LOG_DEBUG, "lxa: _dos_openfromlock(): open failed: %s\n", strerror(errno));
         m68k_write_memory_32(fh68k + 40, errno2Amiga());  /* fh_Arg2 */

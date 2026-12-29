@@ -18,9 +18,9 @@ implementing the function, never by deleting the macro.
 | console | 1 | 0 | 0 |
 | datatypes | 5 | 0 | 0 |
 | dos | 14 | 1 | 10 |
-| exec | 3 | 2 | 0 |
+| exec | 3 | 0 | 0 |
 | gadtools | 0 | 1 | 6 |
-| graphics | 0 | 4 | 7 |
+| graphics | 0 | 4 | 6 |
 | icon | 0 | 2 | 0 |
 | intuition | 3 | 10 | 10 |
 | p96 | 0 | 0 | 1 |
@@ -28,7 +28,7 @@ implementing the function, never by deleting the macro.
 | translator | 1 | 0 | 0 |
 | utility | 0 | 0 | 7 |
 | workbench | 0 | 0 | 3 |
-| **total** | **45** | **20** | **48** |
+| **total** | **45** | **18** | **47** |
 
 ## 68040
 
@@ -102,8 +102,6 @@ implementing the function, never by deleting the macro.
 
 ## exec
 
-- `Cause` — partial: runs the handler immediately in caller context, no softint queue/priority (Phase 255) (`src/rom/exec.c`)
-- `SetExcept` — partial: pending exception deferred to next task switch instead of immediate (Phase 255) (`src/rom/exec.c`)
 - `<lvo_name>` — stub: empty exec.library vector (Phase 255) (`src/rom/exec.c`)
 - `Alert` — stub: no alert display or recovery (Phase 255) (`src/rom/exec.c`)
 - `Debug` — stub: no ROM debugger (`src/rom/exec.c`)
@@ -126,7 +124,6 @@ implementing the function, never by deleting the macro.
 - `UnlockLayerRom` — partial: no-op, layer is not locked (Phase 256) (`src/rom/lxa_graphics.c`)
 - `private2` — private/reserved slot (`src/rom/lxa_graphics.c`)
 - `private3` — private/reserved slot (`src/rom/lxa_graphics.c`)
-- `private5` — private/reserved slot (`src/rom/lxa_graphics.c`)
 - `private6` — private/reserved slot (`src/rom/lxa_graphics.c`)
 - `private7` — private/reserved slot (`src/rom/lxa_graphics.c`)
 - `private8` — private/reserved slot (`src/rom/lxa_graphics.c`)
@@ -207,7 +204,6 @@ libraries lxa does not provide at all are listed in full.
 - **dos**: VolumeRequestHook (-1014), GetCurrentDir (-1026), PutErrStr (-1128), ErrorOutput (-1134), SelectError (-1140), DoShellMethodTagList (-1152), ScanStackToken (-1158)
 - **exec**: ObtainQuickVector (-786)
 - **gadtools**: SetDesignFontA (-138), ScaleGadgetRectA (-144)
-- **graphics**: WeighTAMatch (-804)
 - **intuition**: AlohaWorkbench (-402), ShowWindow (-834), HideWindow (-840), IntuitionControlA (-1212)
 - **lowlevel**: ReadJoyPort (-30), GetLanguageSelection (-36), GetKey (-48), QueryKeys (-54), AddKBInt (-60), RemKBInt (-66), SystemControlA (-72), AddTimerInt (-78), RemTimerInt (-84), StopTimerInt (-90), StartTimerInt (-96), ElapsedTime (-102), AddVBlankInt (-108), RemVBlankInt (-114), SetJoyPortAttrsA (-132)
 - **mathieeesingtrans**: IEEESPAtan (-30), IEEESPSin (-36), IEEESPCos (-42), IEEESPTan (-48), IEEESPSincos (-54), IEEESPSinh (-60), IEEESPCosh (-66), IEEESPTanh (-72), IEEESPExp (-78), IEEESPLog (-84), IEEESPPow (-90), IEEESPSqrt (-96), IEEESPTieee (-102), IEEESPFieee (-108), IEEESPAsin (-114), IEEESPAcos (-120), IEEESPLog10 (-126)

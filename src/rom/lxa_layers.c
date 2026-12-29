@@ -505,6 +505,13 @@ static BOOL IntersectLayerBounds(const struct Layer *layer,
     return IntersectRectangles(&layer->bounds, rect, result);
 }
 
+static struct ClipRect *ApplyLayerClipRegion(struct Layer *layer,
+                                             struct ClipRect *visible);
+static struct ClipRect *CreateObscuredClipRect(struct Layer_Info *li,
+                                                struct BitMap *screen_bm,
+                                                const struct Rectangle *bounds,
+                                                struct Layer *obscurer);
+
 static struct ClipRect *AppendClipRectIntersection(struct Layer_Info *li,
                                                    struct ClipRect **head,
                                                    struct ClipRect **tail,
@@ -575,6 +582,119 @@ static struct ClipRect *ClipClipRectListToRegion(struct Layer_Info *li,
     }
 
     return head;
+}
+
+/*
+ * A user clip region cuts the obscured ClipRects as well as the visible ones
+ * (AmigaOS 3.1, probe layers/hooks: nothing is drawn into the backing store
+ * outside the region).  The parts outside the region wait in
+ * layer->clipped with their backing store, so that the contents are
+ * there when the region goes; AllFirst()/AllNext() walk both lists.
+ */
+static struct ClipRect *AllNext(const struct Layer *l, const struct ClipRect *cr, BOOL *second)
+{
+    if (cr && cr->Next)
+        return cr->Next;
+    if (*second)
+        return NULL;
+    *second = TRUE;
+    return l->clipped;
+}
+
+static struct ClipRect *AllFirst(const struct Layer *l, BOOL *second)
+{
+    *second = FALSE;
+    return l->ClipRect ? l->ClipRect : AllNext(l, NULL, second);
+}
+
+/* the parts of an obscured list inside the region, with their own backing
+ * store (its contents come from ArrangeEnd()) */
+static struct ClipRect *CutObscured(struct Layer *layer, const struct ClipRect *list,
+                                    const struct Region *region, struct BitMap *store_bm)
+{
+    WORD dx = layer->bounds.MinX - layer->Scroll_X + region->bounds.MinX;
+    WORD dy = layer->bounds.MinY - layer->Scroll_Y + region->bounds.MinY;
+    struct ClipRect *head = NULL, *tail = NULL;
+    struct RegionRectangle *rr;
+
+    for (rr = region->RegionRectangle; rr; rr = rr->Next)
+    {
+        const struct ClipRect *cr;
+        struct Rectangle rect;
+
+        rect.MinX = rr->bounds.MinX + dx;
+        rect.MinY = rr->bounds.MinY + dy;
+        rect.MaxX = rr->bounds.MaxX + dx;
+        rect.MaxY = rr->bounds.MaxY + dy;
+        for (cr = list; cr; cr = cr->Next)
+        {
+            struct Rectangle is;
+            struct ClipRect *n;
+
+            if (!IntersectRectangles(&cr->bounds, &rect, &is))
+                continue;
+            n = CreateObscuredClipRect(layer->LayerInfo, cr->BitMap ? store_bm : NULL, &is,
+                                       (struct Layer *)cr->obscured);
+            if (!n)
+                continue;
+            if (tail)
+                tail->Next = n;
+            else
+                head = n;
+            tail = n;
+        }
+    }
+    return head;
+}
+
+static struct ClipRect *JoinClipRects(struct ClipRect *a, struct ClipRect *b)
+{
+    struct ClipRect *cr = a;
+
+    if (!a)
+        return b;
+    while (cr->Next)
+        cr = cr->Next;
+    cr->Next = b;
+    return a;
+}
+
+/* cut both lists with the layer's clip region; the rest -> clipped */
+static void CutToClipRegion(struct Layer *layer, struct ClipRect **visible,
+                            struct ClipRect **obscured, struct BitMap *store_bm)
+{
+    struct Region *rest = NewRegion();
+    struct ClipRect *in_obscured;
+
+    if (rest)
+    {
+        struct Rectangle r = layer->bounds;
+        struct RegionRectangle *rr;
+        WORD ox = layer->bounds.MinX - layer->Scroll_X;
+        WORD oy = layer->bounds.MinY - layer->Scroll_Y;
+
+        r.MinX -= ox;
+        r.MaxX -= ox;
+        r.MinY -= oy;
+        r.MaxY -= oy;
+        OrRectRegion(rest, &r);
+        for (rr = layer->ClipRegion->RegionRectangle; rr; rr = rr->Next)
+        {
+            r.MinX = rr->bounds.MinX + layer->ClipRegion->bounds.MinX;
+            r.MaxX = rr->bounds.MaxX + layer->ClipRegion->bounds.MinX;
+            r.MinY = rr->bounds.MinY + layer->ClipRegion->bounds.MinY;
+            r.MaxY = rr->bounds.MaxY + layer->ClipRegion->bounds.MinY;
+            ClearRectRegion(rest, &r);
+        }
+        layer->clipped =
+            JoinClipRects(ClipClipRectListToRegion(layer->LayerInfo, *visible, rest, ox, oy),
+                          CutObscured(layer, *obscured, rest, store_bm));
+        DisposeRegion(rest);
+    }
+    in_obscured = CutObscured(layer, *obscured, layer->ClipRegion, store_bm);
+    FreeClipRectList(layer->LayerInfo, *obscured);
+    *obscured = in_obscured;
+    *visible = ApplyLayerClipRegion(layer, *visible);
 }
 
 static struct ClipRect *ApplyLayerClipRegion(struct Layer *layer,
@@ -696,6 +816,8 @@ static void RebuildClipRects(struct Layer *layer)
     /* Save old ClipRect list — we need it for backing store restore/save decisions */
     old_list = layer->ClipRect;
     layer->ClipRect = NULL;
+    FreeClipRectList(li, layer->clipped);
+    layer->clipped = NULL;
 
     DPRINTF(LOG_DEBUG, "_layers: RebuildClipRects() layer bounds [%d,%d]-[%d,%d] smart=%d\n",
             layer->bounds.MinX, layer->bounds.MinY,
@@ -832,8 +954,9 @@ static void RebuildClipRects(struct Layer *layer)
         front_layer = front_layer->front;
     }
 
-    /* Apply clip region to visible ClipRects */
-    visible = ApplyLayerClipRegion(layer, visible);
+    /* Apply the user's clip region */
+    if (layer->ClipRegion)
+        CutToClipRegion(layer, &visible, &obscured_head, store_bm);
 
     /* Build final ClipRect list: visible first, then obscured */
     if (visible)
@@ -944,12 +1067,13 @@ static struct LayerVisSnap *LayerVisSnapTake(struct Layer_Info *li, WORD *count)
     for (l = li->top_layer; l && i < n; l = l->back, i++)
     {
         struct ClipRect *cr;
+        BOOL second;
         s[i].layer = l;
         s[i].bounds = l->bounds;
         s[i].vis = NewRegion();
         if (!s[i].vis || (l->Flags & LAYERHIDDEN))
             continue;
-        for (cr = l->ClipRect; cr; cr = cr->Next)
+        for (cr = AllFirst(l, &second); cr; cr = AllNext(l, cr, &second))
             if (!cr->obscured)
                 OrRectRegion(s[i].vis, &cr->bounds);
     }
@@ -988,7 +1112,8 @@ static void LayerVisSnapDamage(struct Layer_Info *li, struct LayerVisSnap *s, WO
         if (simple && !dx && !dy)
         {
             struct ClipRect *cr;
-            for (cr = l->ClipRect; cr; cr = cr->Next)
+            BOOL second;
+            for (cr = AllFirst(l, &second); cr; cr = AllNext(l, cr, &second))
                 if (!cr->obscured)
                     OrRectRegion(dmg, &cr->bounds);
             for (rr = e->vis->RegionRectangle; rr; rr = rr->Next)
@@ -1142,15 +1267,17 @@ struct ArrangeCtx
     WORD                 n;
     struct BitMap      **img;
     struct BitMap       *screen;
+    struct Layer        *changed;       /* the layer moved or sized */
     BOOL                 nodamage;
 };
 
 static void ArrangeSyncSuper(struct Layer *l, const struct Rectangle *bounds, BOOL to_super)
 {
     struct ClipRect *cr;
+    BOOL second;
     if (!l->SuperBitMap || !l->rp || !l->rp->BitMap)
         return;
-    for (cr = l->ClipRect; cr; cr = cr->Next)
+    for (cr = AllFirst(l, &second); cr; cr = AllNext(l, cr, &second))
     {
         WORD sx, sy, w, h, bx, by;
         struct BitMap *bm;
@@ -1197,6 +1324,7 @@ static struct ArrangeCtx *ArrangeBegin(struct Layer_Info *li, struct Layer *chan
     c = (struct ArrangeCtx *)AllocVec(sizeof(struct ArrangeCtx), MEMF_CLEAR);
     if (!c)
         return NULL;
+    c->changed = changed;
     c->snap = LayerVisSnapTake(li, &c->n);
     if (c->n)
         c->img = (struct BitMap **)AllocVec(sizeof(struct BitMap *) * c->n, MEMF_CLEAR);
@@ -1205,6 +1333,7 @@ static struct ArrangeCtx *ArrangeBegin(struct Layer_Info *li, struct Layer *chan
     {
         struct Layer *l = c->snap[i].layer;
         struct ClipRect *cr;
+        BOOL second;
         WORD w, h;
 
         if (l == changed && old_bounds)
@@ -1225,7 +1354,7 @@ static struct ArrangeCtx *ArrangeBegin(struct Layer_Info *li, struct Layer *chan
         c->img[i] = AllocBitMap(w, h, l->rp->BitMap->Depth, 0, LAYER_FRIEND(l->rp->BitMap));
         if (!c->img[i])
             continue;
-        for (cr = l->ClipRect; cr; cr = cr->Next)
+        for (cr = AllFirst(l, &second); cr; cr = AllNext(l, cr, &second))
         {
             WORD x = cr->bounds.MinX - c->snap[i].bounds.MinX;
             WORD y = cr->bounds.MinY - c->snap[i].bounds.MinY;
@@ -1253,6 +1382,7 @@ static void ArrangeEnd(struct Layer_Info *li, struct ArrangeCtx *c, struct Layer
     {
         struct LayerVisSnap *e = NULL;
         struct ClipRect *cr;
+        BOOL second;
         WORD dx, dy, ow, oh;
 
         for (i = 0; i < c->n; i++)
@@ -1271,7 +1401,7 @@ static void ArrangeEnd(struct Layer_Info *li, struct ArrangeCtx *c, struct Layer
         dy = l->bounds.MinY - e->bounds.MinY;
         ow = e->bounds.MaxX - e->bounds.MinX + 1;
         oh = e->bounds.MaxY - e->bounds.MinY + 1;
-        for (cr = l->ClipRect; cr; cr = cr->Next)
+        for (cr = AllFirst(l, &second); cr; cr = AllNext(l, cr, &second))
         {
             struct BitMap *dst;
             WORD bx, by;
@@ -1333,15 +1463,27 @@ static void ArrangeEnd(struct Layer_Info *li, struct ArrangeCtx *c, struct Layer
         if (bg)
         {
             struct RegionRectangle *rr;
+            /* the hook gets the layer that went or moved away and the
+             * offset in it (AmigaOS 3.1, probe layers/hooks) */
+            struct Layer *from = gone ? gone : c->changed;
+            WORD fx = 0, fy = 0;
+
+            for (i = 0; i < c->n; i++)
+                if (from && c->snap[i].layer == from)
+                {
+                    fx = c->snap[i].bounds.MinX;
+                    fy = c->snap[i].bounds.MinY;
+                }
             for (i = 0; i < c->n; i++)
                 if (c->snap[i].vis)
                     OrRegionRegion(c->snap[i].vis, bg);
             for (l = li->top_layer; l; l = l->back)
             {
                 struct ClipRect *cr;
+                BOOL second;
                 if (l->Flags & LAYERHIDDEN)
                     continue;
-                for (cr = l->ClipRect; cr; cr = cr->Next)
+                for (cr = AllFirst(l, &second); cr; cr = AllNext(l, cr, &second))
                     ClearRectRegion(bg, &cr->bounds);
             }
             for (rr = bg->RegionRectangle; rr; rr = rr->Next)
@@ -1351,7 +1493,7 @@ static void ArrangeEnd(struct Layer_Info *li, struct ArrangeCtx *c, struct Layer
                 r.MaxX += bg->bounds.MinX;
                 r.MinY += bg->bounds.MinY;
                 r.MaxY += bg->bounds.MinY;
-                LayerCallHook(li->BlankHook, gone, NULL, c->screen, &r, r.MinX, r.MinY);
+                LayerCallHook(li->BlankHook, from, NULL, c->screen, &r, r.MinX - fx, r.MinY - fy);
             }
             DisposeRegion(bg);
         }
@@ -1752,6 +1894,7 @@ static LONG _layers_DeleteLayer ( register struct LayersBase *LayersBase __asm("
 
     /* Free ClipRects */
     FreeClipRectList(li, layer->ClipRect);
+    FreeClipRectList(li, layer->clipped);
 
     /* Free the layer's RastPort if we allocated it */
     if (layer->rp)

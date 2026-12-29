@@ -1,0 +1,100 @@
+GfxNew 1 ln_Type 18 pri 0 subsys 2 subtype 1 library 1 name 0 lookup 0 after GfxAssociate 1 after GfxFree 0
+GfxNew 2 ln_Type 18 pri 0 subsys 2 subtype 2 library 1 name 0 lookup 0 after GfxAssociate 1 after GfxFree 0
+GfxNew 3 ln_Type 18 pri 0 subsys 2 subtype 3 library 1 name 0 lookup 0 after GfxFree 0
+GfxNew 4 ln_Type 18 pri 0 subsys 2 subtype 4 library 1 name 0 lookup 0 after GfxFree 0
+WeighTAMatch 0 32767
+WeighTAMatch 1 32639
+WeighTAMatch 2 32735
+WeighTAMatch 3 32671
+WeighTAMatch 4 31743
+WeighTAMatch 5 32511
+WeighTAMatch 6 32759
+WeighTAMatch 7 32255
+WeighTAMatch 8 32751
+WeighTAMatch 9 31743
+WeighTAMatch 10 32763
+WeighTAMatch 11 30719
+WeighTAMatch 12 32767
+WeighTAMatch 13 32767
+WeighTAMatch 14 32767
+WeighTAMatch 15 32767
+WeighTAMatch 16 32767
+WeighTAMatch 17 32767
+WeighTAMatch 18 0
+WeighTAMatch 19 0
+WeighTAMatch 20 0
+WeighTAMatch 21 32767
+WeighTAMatch 22 32767
+WeighTAMatch 23 32767
+WeighTAMatch 24 26623
+WeighTAMatch DPI 0x00640064 0x00640064 32767 32767
+WeighTAMatch DPI 0x00640064 0x00320064 32751 32767
+WeighTAMatch DPI 0x00640064 0x00640032 32751 32767
+WeighTAMatch DPI 0x00320064 0x00640064 32751 32751
+WeighTAMatch DPI 0x00640032 0x00640064 32751 32751
+WeighTAMatch DPI 0x00640064 0x00650064 32766 32767
+WeighTAMatch DPI 0x00640064 0x00c80064 32751 32767
+WeighTAMatch DPI 0x00640064 0x00c800c8 32767 32767
+WeighTAMatch DPI 0x00640064 0x00000000 32767 0
+WeighTAMatch DPI 0x00000000 0x00640064 32767 32767
+WeighTAMatch DPI 0x00000000 0x00640032 32767 32767
+WeighTAMatch DPI 0x00640032 0x00000000 32751 0
+WeighTAMatch DPI 0x00640064 0x00210064 32745 32767
+WeighTAMatch DPI 0x00640064 0x00010064 32735 32767
+WeighTAMatch DPI 0x00640064 0x00c80032 32743 32767
+WeighTAMatch DPI 0x00640064 0x03e80064 32738 32767
+WeighTAMatch DPI 0x00640064 0x005a0064 32763 32767
+WeighTAMatch DPI 0x00640064 0x004b0064 32759 32767
+ExtendFont(ROM font) = 1
+ExtendFont(own) = 1
+  tf_Extension = 1
+  FSB_TAGGED = 0
+  tfe_MatchWord = 19995
+  tfe_BackPtr = 1
+  tfe_Tags = 0
+  TE0F_NOREMFONT = 0
+ExtendFont(own) again = 1
+after StripFont: tf_Extension = 0
+  FSB_TAGGED = 0
+0 TextExtent -> 0 w 40 h 8 (0,-6)-(39,1)
+2 TextExtent -> 0 w 40 h 8 (0,-6)-(40,1)
+4 TextExtent -> 0 w 40 h 8 (-1,-6)-(42,1)
+6 TextExtent -> 0 w 40 h 8 (-1,-6)-(43,1)
+1 TextExtent -> 0 w 40 h 8 (0,-6)-(39,1)
+TextExtent empty -> 0 w 0 h 0 (0,0)-(-1,-1)
+TextExtent spacing 3 -> 55 w 55 h 8 (0,-6)-(54,1)
+0x100 TextFit -> 0 w 0 h 8 (0,-6)-(-1,1)
+7x100 TextFit -> 0 w 0 h 8 (0,-6)-(-1,1)
+8x100 TextFit -> 1 w 8 h 8 (0,-6)-(7,1)
+9x100 TextFit -> 1 w 8 h 8 (0,-6)-(7,1)
+33x100 TextFit -> 4 w 32 h 8 (0,-6)-(31,1)
+800x100 TextFit -> 11 w 88 h 8 (0,-6)-(87,1)
+800x7 TextFit -> 0 w 0 h 0 (0,0)-(-1,-1)
+800x8 TextFit -> 11 w 88 h 8 (0,-6)-(87,1)
+-5x100 TextFit -> 11 w 88 h 8 (0,-6)-(87,1)
+TextFit constrained -> 3 w 24 h 8 (0,-6)-(23,1)
+TextFit constrained width -> 2 w 16 h 8 (0,-6)-(15,1)
+TextFit constrained height -> 0 w 0 h 0 (0,0)-(-1,-1)
+TextFit backwards -> 4 w 32 h 8 (0,-6)-(31,1)
+Flags at first = 0
+AOlPen = -1
+SetOutlinePen 2 = 255
+  Flags = 8
+  AOlPen = 2
+  GetOutlinePen = 2
+SetOutlinePen 3 = 2
+BNDRYOFF Flags = 0
+SetWriteMask 5 = -1
+  Mask = 5
+SetMaxPen 0 Mask = 255
+SetMaxPen 1 Mask = 1
+SetMaxPen 2 Mask = 3
+SetMaxPen 3 Mask = 3
+SetMaxPen 9 Mask = 15
+SetMaxPen 255 Mask = 255
+RPTAG_MaxPen 0 Mask 255 get = 256
+RPTAG_MaxPen 1 Mask 1 get = 2
+RPTAG_MaxPen 2 Mask 3 get = 4
+RPTAG_MaxPen 3 Mask 3 get = 4
+RPTAG_MaxPen 9 Mask 15 get = 16
+RPTAG_MaxPen 255 Mask 255 get = 256

@@ -2148,6 +2148,14 @@ static struct lxa_dos_buffer_state *lxa_dos_buffer_state_ensure(struct FileHandl
 
 /* as IsInteractive(): CON:/RAW: windows, and the host console when it is
  * a terminal (liblxa's runner output behaves like RUN >file) */
+/* NIL: has no handler: dos answers for it (probe dos/fhlocks) */
+static BOOL lxa_dos_fh_nil(struct FileHandle *fh)
+{
+    struct lxa_dos_buffer_state *state = lxa_dos_buffer_state_from_fh(fh);
+
+    return state && state->nil;
+}
+
 static BOOL lxa_dos_fh_interactive(struct FileHandle *fh)
 {
     if (!fh)
@@ -3047,9 +3055,10 @@ LONG _dos_Close ( register struct DosLibrary * __libBase __asm("a6"),
     struct FileHandle *fh = (struct FileHandle *) BADDR(file);
 
     /* Close() returns DOSTRUE (-1) on success and DOSFALSE on failure
-     * (verified on AmigaOS 3.1 with the trace-fileio relay trace) */
+     * (verified on AmigaOS 3.1 with the trace-fileio relay trace); without
+     * a handle it returns 0 (probe dos/fhlocks) */
     if (!fh)
-        return DOSTRUE;
+        return DOSFALSE;
 
     int l = 0;
 
@@ -3431,6 +3440,12 @@ BPTR _dos_Lock ( register struct DosLibrary * __libBase __asm("a6"),
         !_strnicmp_prefix((const char *)___name, "RAW:", 4))
     {
         SetIoErr(ERROR_ACTION_NOT_KNOWN);
+        return 0;
+    }
+    /* NIL: has no handler at all (probe dos/fhlocks) */
+    if (!_strnicmp_prefix((const char *)___name, "NIL:", 4))
+    {
+        SetIoErr(ERROR_DEVICE_NOT_MOUNTED);
         return 0;
     }
 
@@ -4603,7 +4618,7 @@ LONG _dos_WaitForChar ( register struct DosLibrary * __libBase __asm("a6"),
     }
     DPRINTF (LOG_DEBUG, "_dos: WaitForChar() called, file=0x%08lx, timeout=%ld\n", ___file, ___timeout);
 
-    if (!___file) {
+    if (!___file || lxa_dos_fh_nil((struct FileHandle *)BADDR(___file))) {
         return DOSFALSE;
     }
 
@@ -4621,7 +4636,7 @@ BPTR _dos_ParentDir ( register struct DosLibrary * __libBase __asm("a6"),
     DPRINTF (LOG_DEBUG, "_dos: ParentDir() called, lock=0x%08lx\n", ___lock);
 
     if (!___lock) {
-        SetIoErr(ERROR_OBJECT_NOT_FOUND);
+        SetIoErr(ERROR_INVALID_LOCK);   /* AmigaOS 3.1, probe dos/fhlocks */
         return 0;
     }
 
@@ -5865,6 +5880,8 @@ LONG _dos_Flush ( register struct DosLibrary * __dos_a6 __asm("a6"),
             if (!lxa_dos_wflush(DOSBase, fh, state))
                 return DOSFALSE;
             lxa_dos_rdiscard(fhp, state, TRUE);
+            if (state->nil)
+                return DOSTRUE;
         }
     }
 
@@ -5902,12 +5919,13 @@ BPTR _dos_DupLockFromFH ( register struct DosLibrary * __dos_a6 __asm("a6"),
     }
 
     struct FileHandle *fhp = (struct FileHandle *) BADDR(fh);
+    fhp->fh_Arg2 = 0;
     ULONG lock_id = emucall1(EMU_CALL_DOS_DUPLOCKFROMFH, (ULONG)fhp);
 
     DPRINTF (LOG_DEBUG, "_dos: DupLockFromFH() result: lock_id=%lu\n", lock_id);
 
     if (!lock_id) {
-        SetIoErr(ERROR_OBJECT_NOT_FOUND);
+        SetIoErr(fhp->fh_Arg2 ? fhp->fh_Arg2 : ERROR_OBJECT_NOT_FOUND);
         return 0;
     }
 
@@ -5937,10 +5955,14 @@ BPTR _dos_OpenFromLock ( register struct DosLibrary * __dos_a6 __asm("a6"),
     DPRINTF (LOG_DEBUG, "_dos: OpenFromLock() result: %ld\n", result);
 
     if (!result) {
+        LONG err = fh->fh_Arg2;
+
         FreeDosObject(DOS_FILEHANDLE, fh);
-        SetIoErr(ERROR_OBJECT_NOT_FOUND);
+        SetIoErr(err ? err : ERROR_OBJECT_NOT_FOUND);
         return 0;
     }
+    if (!fh->fh_Type)
+        fh->fh_Type = lxa_dos_fs_port();
     lxa_dos_fh_set_port(fh);
 
     return MKBADDR(fh);
@@ -5987,10 +6009,10 @@ LONG _dos_ExamineFH ( register struct DosLibrary * __dos_a6 __asm("a6"),
 
     if (!result) {
         SetIoErr(ERROR_OBJECT_NOT_FOUND);
-        return FALSE;
+        return DOSFALSE;
     }
 
-    return TRUE;
+    return DOSTRUE;
 }
 
 LONG _dos_SetFileDate ( register struct DosLibrary * __dos_a6 __asm("a6"),
@@ -6032,7 +6054,16 @@ LONG _dos_NameFromLock ( register struct DosLibrary * __dos_a6 __asm("a6"),
 
     DPRINTF (LOG_DEBUG, "_dos: NameFromLock() called, lock=0x%08lx, buffer=0x%08lx, len=%ld\n", lock, buffer, len);
 
-    if (!lock || !buffer || len <= 0) {
+    /* no lock is the boot volume (AmigaOS 3.1, probe dos/fhlocks) */
+    if (!lock && buffer && len > 0) {
+        if (len < 5) {
+            SetIoErr(ERROR_LINE_TOO_LONG);
+            return DOSFALSE;
+        }
+        CopyMem("SYS:", buffer, 5);
+        return DOSTRUE;
+    }
+    if (!buffer || len <= 0) {
         SetIoErr(ERROR_OBJECT_NOT_FOUND);
         return DOSFALSE;
     }
@@ -6065,12 +6096,17 @@ LONG _dos_NameFromFH ( register struct DosLibrary * __dos_a6 __asm("a6"),
     }
 
     struct FileHandle *fhp = (struct FileHandle *) BADDR(fh);
+
+    if (lxa_dos_fh_nil(fhp))
+        return DOSFALSE;
+
+    fhp->fh_Arg2 = 0;
     LONG result = emucall3(EMU_CALL_DOS_NAMEFROMFH, (ULONG)fhp, (ULONG)buffer, (ULONG)len);
 
     DPRINTF (LOG_DEBUG, "_dos: NameFromFH() result: %ld\n", result);
 
     if (!result) {
-        SetIoErr(ERROR_OBJECT_NOT_FOUND);
+        SetIoErr(fhp->fh_Arg2 ? fhp->fh_Arg2 : ERROR_OBJECT_NOT_FOUND);
         return DOSFALSE;
     }
 
@@ -6516,6 +6552,8 @@ LONG _dos_SetFileSize ( register struct DosLibrary * __dos_a6 __asm("a6"),
         SetIoErr(ERROR_INVALID_LOCK);
         return -1;
     }
+    if (lxa_dos_fh_nil(fhp))
+        return 0;
 
     result = emucall3(EMU_CALL_DOS_SETFILESIZE, (ULONG)fhp, (ULONG)pos, (ULONG)mode);
     if (result < 0)
@@ -8855,7 +8893,7 @@ struct DosList * _dos_FindDosEntry ( register struct DosLibrary * __dos_a6 __asm
 
     if (!dlist || !name)
         return NULL;
-    while (name[len] && name[len] != ':')
+    while (name[len])               /* "NAME:" is not found (AmigaOS 3.1) */
         len++;
     for (dl = (const struct DosList *)BADDR(dlist->dol_Next); dl; dl = (const struct DosList *)BADDR(dl->dol_Next))
     {
@@ -8949,84 +8987,33 @@ VOID _dos_FreeDosEntry ( register struct DosLibrary * __dos_a6 __asm("a6"),
     FreeVec(dlist);
 }
 
+static BOOL lxa_dos_volume_present(const char *n);
+
 LONG _dos_IsFileSystem ( register struct DosLibrary * __dos_a6 __asm("a6"),
                                                         register CONST_STRPTR name __asm("d1"))
 {
-    /*
-     * IsFileSystem - Check if a device name refers to a filesystem
-     *
-     * Returns TRUE for devices that support file operations (like SYS:, DF0:).
-     * Returns FALSE for devices like CON:, RAW:, SER:, PAR:, etc.
-     *
-     * In lxa, all mounted drives are filesystems. Console and other
-     * special devices are not filesystem devices.
-     */
-    DPRINTF(LOG_DEBUG, "_dos: IsFileSystem(name=%s)\n", name ? (char*)name : "NULL");
-    
-    if (!name)
-    {
-        return FALSE;
-    }
-    
-    /* Check for known non-filesystem devices */
+    /* As on AmigaOS 3.1 (probe dos/fhlocks): a name without a device is on
+     * the current file system; the console, NIL: and a volume that is not
+     * there set IoErr(); the serial, parallel and printer handlers do not. */
+    static const char *const no_fs[] = { "SER:", "PAR:", "PRT:", "AUX:" };
+    static const char *const no_action[] = { "CON:", "RAW:", "NIL:", "CONSOLE:" };
     const char *n = (const char *)name;
-    
-    /* Skip any leading path components to get device name */
-    const char *colon = NULL;
-    for (const char *p = n; *p; p++)
-    {
-        if (*p == ':')
+    int i;
+
+    if (!n)
+        return DOSFALSE;
+
+    for (i = 0; i < 4; i++)
+        if (!_strnicmp_prefix(n, no_fs[i], 4))
+            return DOSFALSE;
+    for (i = 0; i < 4; i++)
+        if (n[0] == '*' || !_strnicmp_prefix(n, no_action[i], i == 3 ? 8 : 4))
         {
-            colon = p;
-            break;
+            SetIoErr(ERROR_ACTION_NOT_KNOWN);
+            return DOSFALSE;
         }
-    }
-    
-    /* Get device name length */
-    int len = colon ? (int)(colon - n) : 0;
-    for (const char *p = n; *p && *p != ':'; p++) {
-        if (!colon) len++;
-    }
-    if (colon) len = (int)(colon - n);
-    
-    /* Check for console devices */
-    if (len == 3)
-    {
-        /* CON: RAW: SER: PAR: PRT: AUX: NIL: */
-        char d0 = n[0], d1 = n[1], d2 = n[2];
-        if (d0 >= 'a' && d0 <= 'z') d0 -= 32;
-        if (d1 >= 'a' && d1 <= 'z') d1 -= 32;
-        if (d2 >= 'a' && d2 <= 'z') d2 -= 32;
-        
-        if ((d0 == 'C' && d1 == 'O' && d2 == 'N') ||  /* CON: */
-            (d0 == 'R' && d1 == 'A' && d2 == 'W') ||  /* RAW: */
-            (d0 == 'S' && d1 == 'E' && d2 == 'R') ||  /* SER: */
-            (d0 == 'P' && d1 == 'A' && d2 == 'R') ||  /* PAR: */
-            (d0 == 'P' && d1 == 'R' && d2 == 'T') ||  /* PRT: */
-            (d0 == 'A' && d1 == 'U' && d2 == 'X') ||  /* AUX: */
-            (d0 == 'N' && d1 == 'I' && d2 == 'L'))    /* NIL: */
-        {
-            return FALSE;
-        }
-    }
-    
-    /* Check for PIPE: */
-    if (len == 4)
-    {
-        char d0 = n[0], d1 = n[1], d2 = n[2], d3 = n[3];
-        if (d0 >= 'a' && d0 <= 'z') d0 -= 32;
-        if (d1 >= 'a' && d1 <= 'z') d1 -= 32;
-        if (d2 >= 'a' && d2 <= 'z') d2 -= 32;
-        if (d3 >= 'a' && d3 <= 'z') d3 -= 32;
-        
-        if (d0 == 'P' && d1 == 'I' && d2 == 'P' && d3 == 'E')
-        {
-            return FALSE;
-        }
-    }
-    
-    /* Everything else (SYS:, DF0:, DH0:, assigns, etc.) is a filesystem */
-    return TRUE;
+
+    return lxa_dos_volume_present(n) ? DOSTRUE : DOSFALSE;
 }
 
 LONG _dos_Format ( register struct DosLibrary * __dos_a6 __asm("a6"),
@@ -9392,6 +9379,8 @@ static void lxa_dos_strcpy(char *d, const char *s)
 LONG _dos_DateToStr ( register struct DosLibrary * __dos_a6 __asm("a6"),
                                                         register struct DateTime * datetime __asm("d1"))
 {
+    /* (TRUE is 1: locale.library's versions of these functions, which a
+     * started Workbench uses; probe dos/parse) */
     /*
      * The stamp is converted as seconds since 1978 in 32 bits, like
      * utility.library/Amiga2Date (days * 86400 wraps: day -1 prints a
@@ -9484,6 +9473,14 @@ LONG _dos_DateToStr ( register struct DosLibrary * __dos_a6 __asm("a6"),
                     lxa_dos_put2(d + 6, y2);
                     d[8] = 0;
                     break;
+                case 4:                     /* the locale's: mm/dd/yy */
+                    lxa_dos_put2(d, month + 1);
+                    d[2] = '/';
+                    lxa_dos_put2(d + 3, day);
+                    d[5] = '/';
+                    lxa_dos_put2(d + 6, y2);
+                    d[8] = 0;
+                    break;
                 default:                    /* FORMAT_DOS: dd-Mmm-yy */
                     lxa_dos_put2(d, day);
                     d[2] = '-';
@@ -9498,7 +9495,22 @@ LONG _dos_DateToStr ( register struct DosLibrary * __dos_a6 __asm("a6"),
 
     if ((d = (char *)datetime->dat_StrTime) != NULL)
     {
-        lxa_dos_put2(d, (LONG)(rem / 3600));
+        LONG h = (LONG)(rem / 3600);
+
+        if (datetime->dat_Format == 4)      /* hh:mm AM */
+        {
+            LONG h12 = h % 12 ? h % 12 : 12;
+
+            if (h12 > 9)
+                *d++ = '1';
+            *d++ = '0' + h12 % 10;
+            d -= 2;                         /* (the minutes follow) */
+            d[2] = ':';
+            lxa_dos_put2(d + 3, (LONG)(rem / 60 % 60));
+            lxa_dos_strcpy(d + 5, h < 12 ? " AM" : " PM");
+            return TRUE;
+        }
+        lxa_dos_put2(d, h);
         d[2] = ':';
         lxa_dos_put2(d + 3, (LONG)(rem / 60 % 60));
         d[5] = ':';
@@ -9506,7 +9518,7 @@ LONG _dos_DateToStr ( register struct DosLibrary * __dos_a6 __asm("a6"),
         d[8] = 0;
     }
 
-    return DOSTRUE;
+    return TRUE;
 }
 
 static UBYTE lxa_dos_lc(UBYTE c)
@@ -9564,6 +9576,8 @@ static BOOL lxa_dos_word(const UBYTE *s, const char *word)
 LONG _dos_StrToDate ( register struct DosLibrary * __dos_a6 __asm("a6"),
                                                         register struct DateTime * datetime __asm("d1"))
 {
+    /* (TRUE is 1: locale.library's versions of these functions, which a
+     * started Workbench uses; probe dos/parse) */
     /*
      * The time ("h:m" or "h:m:s", 1-2 digits each, leading blanks allowed)
      * is parsed and stored first; a bad time fails without changes, a bad
@@ -9606,25 +9620,27 @@ LONG _dos_StrToDate ( register struct DosLibrary * __dos_a6 __asm("a6"),
         LONG day = 0, month = 0, year = 0, i, total;
 
         DateStamp(&now);
+        while (*s == ' ' || *s == '\t')
+            s++;
         if (lxa_dos_word(s, "Today"))
         {
             datetime->dat_Stamp.ds_Days = now.ds_Days;
-            return DOSTRUE;
+            return TRUE;
         }
         if (lxa_dos_word(s, "Yesterday"))
         {
             datetime->dat_Stamp.ds_Days = now.ds_Days - 1;
-            return DOSTRUE;
+            return TRUE;
         }
         if (lxa_dos_word(s, "Tomorrow"))
         {
             datetime->dat_Stamp.ds_Days = now.ds_Days + 1;
-            return DOSTRUE;
+            return TRUE;
         }
         if (lxa_dos_word(s, "Future"))
         {
             datetime->dat_Stamp.ds_Days = now.ds_Days + 2;
-            return DOSTRUE;
+            return TRUE;
         }
         for (i = 0; i < 7; i++)
         {
@@ -9643,7 +9659,7 @@ LONG _dos_StrToDate ( register struct DosLibrary * __dos_a6 __asm("a6"),
                     d = (ref - i + 7) % 7;
                     datetime->dat_Stamp.ds_Days = now.ds_Days - (d ? d : 7);
                 }
-                return DOSTRUE;
+                return TRUE;
             }
         }
 
@@ -9679,7 +9695,7 @@ LONG _dos_StrToDate ( register struct DosLibrary * __dos_a6 __asm("a6"),
         datetime->dat_Stamp.ds_Days = total + day - 1;
     }
 
-    return DOSTRUE;
+    return TRUE;
 }
 
 BPTR _dos_InternalLoadSeg ( register struct DosLibrary * __dos_a6 __asm("a6"),
@@ -10737,8 +10753,8 @@ LONG _dos_StrToLong ( register struct DosLibrary * __dos_a6 __asm("a6"),
      * blanks and tabs, takes an optional '-' (not '+'), converts digits up
      * to the first non-digit and returns the number of characters used
      * (blanks and sign included), or -1 without digits.  *value is 0 on
-     * failure.  A digit that would carry out of 32 bits ends the number
-     * (left at the partial product value * 8). */
+     * failure.  Digits end where ten times the number leaves 31 bits, which leaves
+     * a part of that product as the value (probe dos/parse). */
     CONST_STRPTR p = string;
     BOOL negative = FALSE;
     ULONG v = 0;
@@ -10758,13 +10774,21 @@ LONG _dos_StrToLong ( register struct DosLibrary * __dos_a6 __asm("a6"),
     }
     while (*p >= '0' && *p <= '9')
     {
-        ULONG v8 = v << 3, v2 = v << 1, sum = v8 + v2, next = sum + (ULONG)(*p - '0');
-        if (v > 0x1FFFFFFFUL || sum < v8 || next < sum)
+        /* v * 8 + v + v */
+        if (v & 0xF0000000UL)
         {
-            v = v8;
+            v <<= 3;
             break;
         }
-        v = next;
+        if (((v << 3) + v) & 0x80000000UL)
+        {
+            v = (v << 3) + v;
+            break;
+        }
+        v = (v << 3) + v + v;
+        if (v & 0x80000000UL)
+            break;
+        v += (ULONG)(*p - '0');
         digits++;
         p++;
     }
@@ -11729,6 +11753,109 @@ LONG _dos_AddPart ( register struct DosLibrary * __dos_a6 __asm("a6"),
     return TRUE;
 }
 
+/* is the volume or device of `name` there?  (IoErr() says why not; a name
+ * without a device is on the current file system) */
+static BOOL lxa_dos_volume_present(const char *n)
+{
+    char volume[40];
+    BPTR lock;
+    int i;
+
+    for (i = 0; n[i] && n[i] != ':'; i++)
+        ;
+    if (!n[i] || i == 0 || i >= (int)sizeof(volume) - 1)
+        return TRUE;
+
+    CopyMem((APTR)n, volume, i + 1);
+    volume[i + 1] = 0;
+    lock = _dos_Lock(DOSBase, (CONST_STRPTR)volume, SHARED_LOCK);
+    if (lock)
+        _dos_UnLock(DOSBase, lock);
+    else if (IoErr() == ERROR_DEVICE_NOT_MOUNTED)
+        return FALSE;
+    SetIoErr(0);
+    return TRUE;
+}
+
+/* The notification messages programs have not replied yet; nm_DoNotTouch is
+ * the request (0 after EndNotify()), nm_DoNotTouch2 the next message. */
+static struct lxa_dos_notify
+{
+    struct MsgPort        port;     /* replies come here */
+    struct Interrupt      softint;
+    struct NotifyMessage *msgs;
+} *g_notify;                        /* from the first StartNotify() on */
+
+static void lxa_dos_notify_free(struct NotifyMessage *msg)
+{
+    struct NotifyMessage **p = &g_notify->msgs;
+
+    while (*p && *p != msg)
+        p = (struct NotifyMessage **)&(*p)->nm_DoNotTouch2;
+    if (*p)
+    {
+        *p = (struct NotifyMessage *)msg->nm_DoNotTouch2;
+        FreeMem(msg, sizeof(*msg));
+    }
+}
+
+static void lxa_dos_notify_send(struct NotifyRequest *notify, UWORD code)
+{
+    struct NotifyMessage *msg;
+
+    if (notify->nr_Flags & NRF_SEND_SIGNAL)
+    {
+        Signal((struct Task *)notify->nr_stuff.nr_Signal.nr_Task,
+               1UL << notify->nr_stuff.nr_Signal.nr_SignalNum);
+        return;
+    }
+    if (!(notify->nr_Flags & NRF_SEND_MESSAGE))
+        return;
+    if ((notify->nr_Flags & NRF_WAIT_REPLY) && notify->nr_MsgCount)
+    {
+        notify->nr_Reserved[0] = 1;     /* one more after the reply */
+        return;
+    }
+
+    msg = (struct NotifyMessage *)AllocMem(sizeof(struct NotifyMessage), MEMF_PUBLIC | MEMF_CLEAR);
+    if (!msg)
+        return;
+    msg->nm_ExecMessage.mn_Length = sizeof(struct NotifyMessage);
+    msg->nm_ExecMessage.mn_ReplyPort = &g_notify->port;
+    msg->nm_Class = NOTIFY_CLASS;
+    msg->nm_Code = code;
+    msg->nm_NReq = notify;
+    msg->nm_DoNotTouch = (ULONG)notify;
+    msg->nm_DoNotTouch2 = (ULONG)g_notify->msgs;
+    g_notify->msgs = msg;
+    notify->nr_MsgCount++;
+    PutMsg(notify->nr_stuff.nr_Msg.nr_Port, (struct Message *)msg);
+}
+
+/* software interrupt of g_notify->port: a program replied a message; with
+ * NRF_WAIT_REPLY it may get the next one at once (probe dos/notify) */
+static void lxa_dos_notify_replied(void)
+{
+    struct NotifyMessage *msg;
+
+    while ((msg = (struct NotifyMessage *)GetMsg(&g_notify->port)))
+    {
+        struct NotifyRequest *notify = (struct NotifyRequest *)msg->nm_DoNotTouch;
+        UWORD code = msg->nm_Code;
+
+        lxa_dos_notify_free(msg);
+        if (!notify)
+            continue;
+        if (notify->nr_MsgCount)
+            notify->nr_MsgCount--;
+        if (notify->nr_Reserved[0])
+        {
+            notify->nr_Reserved[0] = 0;
+            lxa_dos_notify_send(notify, code);
+        }
+    }
+}
+
 LONG _dos_StartNotify ( register struct DosLibrary * __dos_a6 __asm("a6"),
                                                         register struct NotifyRequest * notify __asm("d1"))
 {
@@ -11750,8 +11877,11 @@ LONG _dos_StartNotify ( register struct DosLibrary * __dos_a6 __asm("a6"),
     notify->nr_MsgCount = 0;
     notify->nr_Handler = NULL;
     notify->nr_FullName = NULL;
+    notify->nr_Reserved[0] = 0;     /* a change while NRF_WAIT_REPLY waits */
 
     name_to_use = resolve_amiga_path((const char *)notify->nr_Name, resolved_name);
+    if (!lxa_dos_volume_present(name_to_use))
+        return DOSFALSE;            /* ERROR_DEVICE_NOT_MOUNTED */
 
     if (notify->nr_Flags & NRF_SEND_MESSAGE)
     {
@@ -11767,7 +11897,23 @@ LONG _dos_StartNotify ( register struct DosLibrary * __dos_a6 __asm("a6"),
         return FALSE;
     }
 
-    notify->nr_FullName = AllocVec(strlen(name_to_use) + 1, MEMF_PUBLIC);
+    if (!g_notify)
+    {
+        struct lxa_dos_notify *n = AllocMem(sizeof(*n), MEMF_PUBLIC | MEMF_CLEAR);
+
+        if (n)
+        {
+            NEWLIST(&n->port.mp_MsgList);
+            n->port.mp_Flags = PA_SOFTINT;
+            n->port.mp_Node.ln_Type = NT_MSGPORT;
+            n->port.mp_SigTask = (struct Task *)&n->softint;
+            n->softint.is_Node.ln_Type = NT_INTERRUPT;
+            n->softint.is_Code = (VOID (*)())lxa_dos_notify_replied;
+            g_notify = n;
+        }
+    }
+
+    notify->nr_FullName = g_notify ? AllocVec(strlen(name_to_use) + 1, MEMF_PUBLIC) : NULL;
     if (!notify->nr_FullName)
     {
         SetIoErr(ERROR_NO_FREE_STORE);
@@ -11784,10 +11930,10 @@ LONG _dos_StartNotify ( register struct DosLibrary * __dos_a6 __asm("a6"),
         return FALSE;
     }
 
-    notify->nr_Handler = (struct MsgPort *)DOSBase;
+    notify->nr_Handler = lxa_dos_fs_port();
     notify->nr_Flags |= NRF_MAGIC;
     SetIoErr(0);
-    return TRUE;
+    return DOSTRUE;
 }
 
 VOID _dos_EndNotify ( register struct DosLibrary * __dos_a6 __asm("a6"),
@@ -11797,6 +11943,31 @@ VOID _dos_EndNotify ( register struct DosLibrary * __dos_a6 __asm("a6"),
         return;
 
     emucall1(EMU_CALL_DOS_NOTIFY_END, (ULONG)notify);
+
+    /* messages the program did not fetch yet are taken back, the others
+     * freed when it replies them */
+    Disable();
+    {
+        struct NotifyMessage *msg = g_notify ? g_notify->msgs : NULL, *next, *m;
+
+        for (; msg; msg = next)
+        {
+            next = (struct NotifyMessage *)msg->nm_DoNotTouch2;
+            if (msg->nm_DoNotTouch != (ULONG)notify)
+                continue;
+            msg->nm_DoNotTouch = 0;
+            for (m = (struct NotifyMessage *)notify->nr_stuff.nr_Msg.nr_Port->mp_MsgList.lh_Head;
+                 m->nm_ExecMessage.mn_Node.ln_Succ;
+                 m = (struct NotifyMessage *)m->nm_ExecMessage.mn_Node.ln_Succ)
+                if (m == msg)
+                {
+                    Remove((struct Node *)msg);
+                    lxa_dos_notify_free(msg);
+                    break;
+                }
+        }
+    }
+    Enable();
 
     if (notify->nr_FullName)
     {
@@ -11811,30 +11982,67 @@ VOID _dos_EndNotify ( register struct DosLibrary * __dos_a6 __asm("a6"),
 
 VOID _dos_NotifyVBlankHook(void)
 {
-    struct NotifyRequest *notify;
+    ULONG r;
 
-    while ((notify = (struct NotifyRequest *)emucall0(EMU_CALL_DOS_NOTIFY_POLL)) != NULL)
+    if (!g_notify)
+        return;
+
+    /* (bit 0: not on the RAM disk.  A FastFileSystem disk leaves nm_Code 0
+     * on 3.1, but programs compare it with the documented NOTIFY_CODE) */
+    while ((r = emucall0(EMU_CALL_DOS_NOTIFY_POLL)))
+        lxa_dos_notify_send((struct NotifyRequest *)(r & ~1UL), NOTIFY_CODE);
+}
+
+/* "ENV:" or "ENVARC:" + name */
+static void lxa_dos_env_path(char *path, const char *dir, CONST_STRPTR name)
+{
+    char *p = path;
+
+    while (*dir)
+        *p++ = *dir++;
+    while (*name && p < path + 250)
+        *p++ = *name++;
+    *p = '\0';
+}
+
+/* write a global variable; the directories of a name such as "App/Setting"
+ * are made (AmigaOS 3.1, probe dos/parse) */
+static BOOL lxa_dos_env_write(const char *dir, CONST_STRPTR name, CONST_STRPTR buffer, LONG size)
+{
+    char path[256];
+    BPTR fh;
+    BOOL ok, made = FALSE;
+
+    lxa_dos_env_path(path, dir, name);
+    fh = Open((STRPTR)path, MODE_NEWFILE);
+    if (!fh)
     {
-        if (notify->nr_Flags & NRF_SEND_MESSAGE)
-        {
-            struct NotifyMessage *msg = (struct NotifyMessage *)AllocMem(sizeof(struct NotifyMessage), MEMF_PUBLIC | MEMF_CLEAR);
-            if (!msg)
-                continue;
+        LONG err = IoErr();
+        char *p;
 
-            msg->nm_ExecMessage.mn_Length = sizeof(struct NotifyMessage);
-            msg->nm_ExecMessage.mn_ReplyPort = NULL;
-            msg->nm_Class = NOTIFY_CLASS;
-            msg->nm_Code = NOTIFY_CODE;
-            msg->nm_NReq = notify;
-            notify->nr_MsgCount++;
-            PutMsg(notify->nr_stuff.nr_Msg.nr_Port, (struct Message *)msg);
-        }
-        else if (notify->nr_Flags & NRF_SEND_SIGNAL)
-        {
-            Signal((struct Task *)notify->nr_stuff.nr_Signal.nr_Task,
-                   1UL << notify->nr_stuff.nr_Signal.nr_SignalNum);
-        }
+        if (err != ERROR_OBJECT_NOT_FOUND && err != ERROR_DIR_NOT_FOUND)
+            return FALSE;
+        for (p = path; *p; p++)
+            if (*p == '/')
+            {
+                BPTR l;
+
+                *p = '\0';
+                l = CreateDir((STRPTR)path);
+                if (l)
+                    UnLock(l);
+                *p = '/';
+            }
+        fh = Open((STRPTR)path, MODE_NEWFILE);
+        if (!fh)
+            return FALSE;
+        made = TRUE;
     }
+    ok = size <= 0 || Write(fh, (APTR)buffer, size) == size;
+    Close(fh);
+    if (made && ok)
+        SetIoErr(ERROR_OBJECT_NOT_FOUND);   /* as on 3.1 */
+    return ok;
 }
 
 LONG _dos_SetVar ( register struct DosLibrary * __dos_a6 __asm("a6"),
@@ -11843,7 +12051,6 @@ LONG _dos_SetVar ( register struct DosLibrary * __dos_a6 __asm("a6"),
                                                         register LONG size __asm("d3"),
                                                         register LONG flags __asm("d4"))
 {
-    size = (LONG)(WORD)size; /* sign-extend: GCC m68k move.w workaround */
     flags = (LONG)(WORD)flags;
 
     DPRINTF(LOG_DEBUG, "_dos: SetVar() name='%s', buffer=0x%08lx, size=%ld, flags=0x%lx\n", 
@@ -11863,72 +12070,35 @@ LONG _dos_SetVar ( register struct DosLibrary * __dos_a6 __asm("a6"),
     /* Get the variable type */
     UBYTE varType = flags & 0xFF;  /* LV_VAR or LV_ALIAS */
     
-    /* Handle global variables (ENV:) */
-    if (!(flags & GVF_LOCAL_ONLY))
+    /* no value: the variable goes */
+    if (!buffer)
+        return DeleteVar(name, flags);
+
+    /* a local variable unless GVF_GLOBAL_ONLY is given (AmigaOS 3.1, probe
+     * dos/parse) */
+    if (flags & GVF_GLOBAL_ONLY)
     {
-        /* For global variables, create/update a file in ENV: */
-        char envPath[256];
-        char *p = envPath;
-        const char *src = "ENV:";
-        while (*src) *p++ = *src++;
-        src = (const char *)name;
-        while (*src && p < envPath + 250) *p++ = *src++;
-        *p = '\0';
-        
-        BPTR fh = Open((STRPTR)envPath, MODE_NEWFILE);
-        if (fh)
-        {
-            if (buffer && size > 0)
-            {
-                Write(fh, (APTR)buffer, size);
-            }
-            Close(fh);
-            DPRINTF(LOG_DEBUG, "_dos: SetVar() wrote to %s\n", envPath);
-            
-            /* Also save to ENVARC: if GVF_SAVE_VAR is set */
-            if (flags & GVF_SAVE_VAR)
-            {
-                p = envPath;
-                src = "ENVARC:";
-                while (*src) *p++ = *src++;
-                src = (const char *)name;
-                while (*src && p < envPath + 250) *p++ = *src++;
-                *p = '\0';
-                
-                fh = Open((STRPTR)envPath, MODE_NEWFILE);
-                if (fh)
-                {
-                    if (buffer && size > 0)
-                    {
-                        Write(fh, (APTR)buffer, size);
-                    }
-                    Close(fh);
-                    DPRINTF(LOG_DEBUG, "_dos: SetVar() wrote to %s\n", envPath);
-                }
-            }
-        }
-        else
-        {
-            DPRINTF(LOG_DEBUG, "_dos: SetVar() failed to open %s\n", envPath);
-        }
-        
-        /* If only global, we're done */
-        if (flags & GVF_GLOBAL_ONLY)
-            return TRUE;
+        if (!lxa_dos_env_write("ENV:", name, buffer, size))
+            return DOSFALSE;
+        if (flags & GVF_SAVE_VAR)
+            return lxa_dos_env_write("ENVARC:", name, buffer, size) ? DOSTRUE : DOSFALSE;
+        return DOSTRUE;
     }
-    
+
     /* Handle local variables */
     struct Process *proc = (struct Process *)FindTask(NULL);
     if (!IS_PROCESS(proc))
     {
         DPRINTF(LOG_DEBUG, "_dos: SetVar() not a process\n");
         SetIoErr(ERROR_OBJECT_WRONG_TYPE);
-        return FALSE;
+        return DOSFALSE;
     }
     
     /* Find existing variable */
+    LONG err = IoErr();
     struct LocalVar *lv = _dos_FindVar(DOSBase, name, varType);
     
+    SetIoErr(err);
     if (lv)
     {
         /* Update existing variable - free old value */
@@ -11949,7 +12119,7 @@ LONG _dos_SetVar ( register struct DosLibrary * __dos_a6 __asm("a6"),
         if (!lv)
         {
             SetIoErr(ERROR_NO_FREE_STORE);
-            return FALSE;
+            return DOSFALSE;
         }
         
         lv->lv_Node.ln_Name = (char *)AllocMem(nameLen, MEMF_PUBLIC);
@@ -11957,7 +12127,7 @@ LONG _dos_SetVar ( register struct DosLibrary * __dos_a6 __asm("a6"),
         {
             FreeMem(lv, sizeof(struct LocalVar));
             SetIoErr(ERROR_NO_FREE_STORE);
-            return FALSE;
+            return DOSFALSE;
         }
         
         /* Copy name */
@@ -12016,7 +12186,7 @@ LONG _dos_SetVar ( register struct DosLibrary * __dos_a6 __asm("a6"),
         if (!lv->lv_Value)
         {
             SetIoErr(ERROR_NO_FREE_STORE);
-            return FALSE;
+            return DOSFALSE;
         }
         
         /* Copy value */
@@ -12037,7 +12207,7 @@ LONG _dos_SetVar ( register struct DosLibrary * __dos_a6 __asm("a6"),
     }
     
     DPRINTF(LOG_DEBUG, "_dos: SetVar() success, lv=0x%08lx\n", lv);
-    return TRUE;
+    return DOSTRUE;
 }
 
 LONG _dos_GetVar ( register struct DosLibrary * __dos_a6 __asm("a6"),
@@ -12046,174 +12216,116 @@ LONG _dos_GetVar ( register struct DosLibrary * __dos_a6 __asm("a6"),
                                                         register LONG size __asm("d3"),
                                                         register LONG flags __asm("d4"))
 {
-    size = (LONG)(WORD)size; /* sign-extend: GCC m68k move.w workaround */
-    flags = (LONG)(WORD)flags;
+    /*
+     * AmigaOS 3.1 (probe dos/parse): a local variable first, then the file
+     * in ENV: (aliases are never global); the text ends at the first line
+     * feed unless GVF_BINARY_VAR; IoErr() is the variable's full length.
+     * GVF_DONT_NULL_TERM counts for binary reads only.
+     */
+    char path[256];
+    BOOL binary = (flags & GVF_BINARY_VAR) != 0;
+    BOOL term = !binary || !(flags & GVF_DONT_NULL_TERM);
+    LONG total, len, room, k;
+    BPTR fh;
 
-    DPRINTF(LOG_DEBUG, "_dos: GetVar() name='%s', buffer=0x%08lx, size=%ld, flags=0x%lx\n", 
+    DPRINTF(LOG_DEBUG, "_dos: GetVar() name='%s', buffer=0x%08lx, size=%ld, flags=0x%lx\n",
             name, buffer, size, flags);
-    
-    /* Get the variable type */
-    UBYTE varType = flags & 0xFF;  /* LV_VAR or LV_ALIAS */
-    
-    /* Try local variables first (unless GLOBAL_ONLY) */
+
+    if (size <= 0 || !buffer)
+    {
+        SetIoErr(ERROR_BAD_NUMBER);
+        return -1;
+    }
+    room = term ? size - 1 : size;
+
     if (!(flags & GVF_GLOBAL_ONLY))
     {
-        struct LocalVar *lv = _dos_FindVar(DOSBase, name, varType);
+        struct LocalVar *lv = _dos_FindVar(DOSBase, name, flags & 0xFF);
+
         if (lv)
         {
-            /* Handle empty string case (lv_Value is NULL, lv_Len is 0) */
-            if (!lv->lv_Value || lv->lv_Len == 0)
-            {
-                /* Empty value - just null-terminate and return 0 */
-                if (buffer && size > 0 && !(flags & GVF_DONT_NULL_TERM))
-                    buffer[0] = '\0';
-                DPRINTF(LOG_DEBUG, "_dos: GetVar() found local (empty), len=0\n");
-                return 0;
-            }
-            
-            /* Copy value to buffer */
-            LONG copyLen = lv->lv_Len;
-            if (!(flags & GVF_BINARY_VAR))
-            {
-                /* a text read stops at the first line feed (AmigaOS 3.1,
-                 * reference-verified); binary reads take all lv_Len bytes */
-                LONG k;
-                for (k = 0; k < copyLen; k++)
-                    if (lv->lv_Value[k] == '\n')
-                        break;
-                copyLen = k;
-            }
-            
-            if (copyLen >= size)
-                copyLen = size - 1;
-            
-            STRPTR src = lv->lv_Value;
-            STRPTR dst = buffer;
-            LONG i;
-            for (i = 0; i < copyLen; i++)
-                *dst++ = *src++;
-            
-            /* Null-terminate unless DONT_NULL_TERM */
-            if (!(flags & GVF_DONT_NULL_TERM))
-                *dst = '\0';
-            
-            DPRINTF(LOG_DEBUG, "_dos: GetVar() found local, len=%ld\n", copyLen);
-            return copyLen;
-        }
-        
-        /* If LOCAL_ONLY and not found, return error */
-        if (flags & GVF_LOCAL_ONLY)
-        {
-            SetIoErr(ERROR_OBJECT_NOT_FOUND);
-            return -1;
+            total = lv->lv_Value ? lv->lv_Len : 0;
+            len = total < room ? total : room;
+            for (k = 0; k < len && (binary || lv->lv_Value[k] != '\n'); k++)
+                buffer[k] = lv->lv_Value[k];
+            if (term)
+                buffer[k] = '\0';
+            SetIoErr(total);
+            return k;
         }
     }
-    
-    /* Try global variable (ENV: file) */
-    char envPath[256];
-    char *p = envPath;
-    const char *src = "ENV:";
-    while (*src) *p++ = *src++;
-    src = (const char *)name;
-    while (*src && p < envPath + 250) *p++ = *src++;
-    *p = '\0';
-    
-    BPTR fh = Open((STRPTR)envPath, MODE_OLDFILE);
-    if (fh)
+    if ((flags & GVF_LOCAL_ONLY) || (flags & 0x7F) != LV_VAR)
     {
-        /* Read the file content */
-        LONG bytesRead = Read(fh, buffer, size - 1);
-        Close(fh);
-        
-        if (bytesRead < 0)
-        {
-            DPRINTF(LOG_DEBUG, "_dos: GetVar() read error\n");
-            return -1;
-        }
-        
-        /* Strip trailing newlines for text variables */
-        if (!(flags & GVF_BINARY_VAR))
-        {
-            while (bytesRead > 0 && (buffer[bytesRead - 1] == '\n' || buffer[bytesRead - 1] == '\r'))
-                bytesRead--;
-        }
-        
-        /* Null-terminate unless DONT_NULL_TERM */
-        if (!(flags & GVF_DONT_NULL_TERM))
-            buffer[bytesRead] = '\0';
-        
-        DPRINTF(LOG_DEBUG, "_dos: GetVar() found global in %s, len=%ld\n", envPath, bytesRead);
-        return bytesRead;
+        SetIoErr(ERROR_OBJECT_NOT_FOUND);
+        return -1;
     }
-    
-    DPRINTF(LOG_DEBUG, "_dos: GetVar() not found\n");
-    SetIoErr(ERROR_OBJECT_NOT_FOUND);
-    return -1;
+
+    lxa_dos_env_path(path, "ENV:", name);
+    fh = Open((STRPTR)path, MODE_OLDFILE);
+    if (!fh)
+    {
+        SetIoErr(ERROR_OBJECT_NOT_FOUND);
+        return -1;
+    }
+    len = room > 0 ? Read(fh, buffer, room) : 0;
+    Seek(fh, 0, OFFSET_END);
+    total = Seek(fh, 0, OFFSET_BEGINNING);
+    Close(fh);
+    if (len < 0)
+        return -1;
+    if (term)
+        buffer[len] = '\0';
+    if (!binary)
+    {
+        for (k = 0; k < len && buffer[k] != '\n'; k++)
+            ;
+        buffer[k] = '\0';
+        len = k;
+    }
+    SetIoErr(total);
+    return len;
 }
 
 LONG _dos_DeleteVar ( register struct DosLibrary * __dos_a6 __asm("a6"),
                                                         register CONST_STRPTR name __asm("d1"),
                                                         register ULONG flags __asm("d2"))
 {
+    /*
+     * One variable goes: the local one, or without a local one (or with
+     * GVF_GLOBAL_ONLY) the file in ENV:, and with GVF_SAVE_VAR also the one
+     * in ENVARC: (AmigaOS 3.1, probe dos/parse).
+     */
+    char path[256];
+    LONG ok;
+
     DPRINTF(LOG_DEBUG, "_dos: DeleteVar() name='%s', flags=0x%lx\n", name, flags);
-    
-    BOOL deleted = FALSE;
-    
-    /* Get the variable type */
-    UBYTE varType = flags & 0xFF;  /* LV_VAR or LV_ALIAS */
-    
-    /* Delete local variable (unless GLOBAL_ONLY) */
+
     if (!(flags & GVF_GLOBAL_ONLY))
     {
-        struct LocalVar *lv = _dos_FindVar(DOSBase, name, varType);
+        struct LocalVar *lv = _dos_FindVar(DOSBase, name, flags & 0xFF);
+
         if (lv)
         {
             lxa_dos_free_localvar(DOSBase, lv);
-            deleted = TRUE;
-            DPRINTF(LOG_DEBUG, "_dos: DeleteVar() deleted local var\n");
+            return DOSTRUE;
         }
-    }
-    
-    /* Delete global variable (ENV: file) unless LOCAL_ONLY */
-    if (!(flags & GVF_LOCAL_ONLY))
-    {
-        char envPath[256];
-        char *p = envPath;
-        const char *src = "ENV:";
-        while (*src) *p++ = *src++;
-        src = (const char *)name;
-        while (*src && p < envPath + 250) *p++ = *src++;
-        *p = '\0';
-        
-        if (DeleteFile((STRPTR)envPath))
+        if ((flags & GVF_LOCAL_ONLY) || (flags & 0x7F) != LV_VAR)
         {
-            deleted = TRUE;
-            DPRINTF(LOG_DEBUG, "_dos: DeleteVar() deleted %s\n", envPath);
-        }
-        
-        /* Also delete from ENVARC: if GVF_SAVE_VAR */
-        if (flags & GVF_SAVE_VAR)
-        {
-            p = envPath;
-            src = "ENVARC:";
-            while (*src) *p++ = *src++;
-            src = (const char *)name;
-            while (*src && p < envPath + 250) *p++ = *src++;
-            *p = '\0';
-            
-            if (DeleteFile((STRPTR)envPath))
-            {
-                DPRINTF(LOG_DEBUG, "_dos: DeleteVar() deleted %s\n", envPath);
-            }
+            SetIoErr(ERROR_OBJECT_NOT_FOUND);
+            return DOSFALSE;
         }
     }
-    
-    if (!deleted)
+
+    lxa_dos_env_path(path, "ENV:", name);
+    ok = DeleteFile((STRPTR)path);
+    if (!ok && IoErr() == ERROR_OBJECT_NOT_FOUND)
+        SetIoErr(0);                /* as on 3.1 */
+    if (flags & GVF_SAVE_VAR)
     {
-        SetIoErr(ERROR_OBJECT_NOT_FOUND);
+        lxa_dos_env_path(path, "ENVARC:", name);
+        DeleteFile((STRPTR)path);
     }
-    
-    return deleted ? DOSTRUE : DOSFALSE;
+    return ok ? DOSTRUE : DOSFALSE;
 }
 
 struct LocalVar * _dos_FindVar ( register struct DosLibrary * __dos_a6 __asm("a6"),
@@ -12274,6 +12386,7 @@ struct LocalVar * _dos_FindVar ( register struct DosLibrary * __dos_a6 __asm("a6
     }
     
     DPRINTF(LOG_DEBUG, "_dos: FindVar() not found\n");
+    SetIoErr(ERROR_OBJECT_NOT_FOUND);
     return NULL;
 }
 
@@ -12696,13 +12809,13 @@ struct MyDataInit
 extern APTR              __g_lxa_dos_FuncTab [];
 extern struct MyDataInit __g_lxa_dos_DataTab;
 extern struct InitTable  __g_lxa_dos_InitTab;
-extern APTR              __g_lxa_dos_EndResident;
+extern const APTR        __g_lxa_dos_EndResident;
 
 static struct Resident __aligned ROMTag =
 {                               //                               offset
     RTC_MATCHWORD,              // UWORD rt_MatchWord;                0
     &ROMTag,                    // struct Resident *rt_MatchTag;      2
-    &__g_lxa_dos_EndResident,   // APTR  rt_EndSkip;                  6
+    (APTR)&__g_lxa_dos_EndResident,   // APTR  rt_EndSkip;                  6
     RTF_AUTOINIT,               // UBYTE rt_Flags;                    7
     VERSION,                    // UBYTE rt_Version;                  8
     NT_LIBRARY,                 // UBYTE rt_Type;                     9
@@ -12712,7 +12825,7 @@ static struct Resident __aligned ROMTag =
     &__g_lxa_dos_InitTab        // APTR  rt_Init;                    22
 };
 
-APTR __g_lxa_dos_EndResident;
+const APTR __g_lxa_dos_EndResident = NULL;   /* in the ROM, not in the 3 KB of variables */
 struct Resident *__lxa_dos_ROMTag = &ROMTag;
 
 struct InitTable __g_lxa_dos_InitTab =

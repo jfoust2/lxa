@@ -1,0 +1,212 @@
+"0" -> 0, 1 IoErr 0
+"12" -> 12, 2 IoErr 0
+"-12" -> -12, 3 IoErr 0
+"+12" -> 0, -1 IoErr 0
+" 12" -> 12, 3 IoErr 0
+"^I12" -> 12, 3 IoErr 0
+"12 " -> 12, 2 IoErr 0
+"12a" -> 12, 2 IoErr 0
+"a12" -> 0, -1 IoErr 0
+"" -> 0, -1 IoErr 0
+" " -> 0, -1 IoErr 0
+"-" -> 0, -1 IoErr 0
+"+" -> 0, -1 IoErr 0
+"--1" -> 0, -1 IoErr 0
+"- 1" -> 0, -1 IoErr 0
+"2147483647" -> 2147483647, 10 IoErr 0
+"2147483648" -> -2147483648, 10 IoErr 0
+"2147483650" -> -2147483646, 9 IoErr 0
+"2684354559" -> -1879048201, 9 IoErr 0
+"2684354560" -> -2147483648, 9 IoErr 0
+"2700000000" -> -2134967296, 9 IoErr 0
+"3000000000" -> -1894967296, 9 IoErr 0
+"4000000000" -> -1094967296, 9 IoErr 0
+"4294967279" -> -858993480, 9 IoErr 0
+"4294967280" -> -858993472, 9 IoErr 0
+"4294967289" -> -858993472, 9 IoErr 0
+"4294967290" -> -858993464, 9 IoErr 0
+"4294967291" -> -858993464, 9 IoErr 0
+"4294967294" -> -858993464, 9 IoErr 0
+"4294967295" -> -858993464, 9 IoErr 0
+"4294967296" -> -858993464, 9 IoErr 0
+"-2147483648" -> -2147483648, 11 IoErr 0
+"99999999999" -> -589934600, 9 IoErr 0
+"0x10" -> 0, 1 IoErr 0
+"$10" -> 0, -1 IoErr 0
+"007" -> 7, 3 IoErr 0
+"1.5" -> 1, 1 IoErr 0
+"^J5" -> 0, -1 IoErr 0
+"a b": 1"a"@2 1"b"@2 1"b"@2 1"b"@2
+""a b" c": 2"a b"@5 1"c"@6 1"c"@6 1"c"@6
+""a*"b"": 2"a"b"@6 0""@5
+""a*nb"": 2"a^Jb"@6 0""@5
+""a*eb"": 2"a^[b"@6 0""@5
+""a**b"": 2"a*b"@6 0""@5
+""a*xb"": 2"axb"@6 0""@5
+""open": -1"open"@4
+"a=b": 1"a"@2 1"b"@2 1"b"@2 1"b"@2
+"=b": -2""@1 1"b"@1 1"b"@1 1"b"@1
+"a;c": 1"a"@1 0""@1
+";c": 0""@0
+"a^Jb": 1"a"@1 0""@1
+"  a": 1"a"@2 1"a"@2 1"a"@2 1"a"@2
+"^Ia": 1"a"@1 1"a"@1 1"a"@1 1"a"@1
+"": 0""@0
+"^J": 0""@0
+"toolongitem x": -1"toolong"@8
+"a"b c"": 1"a"b"@4 1"c""@5 -1""@5
+"""": 2""@2 0""@1
+""a"b": 2"a"@3 1"b"@3 1"b"@3 1"b"@3
+"*"a": 1"*"a"@2 1"a"@2 1"a"@2 1"a"@2
+0 "21-Dec-92" "10:20:30" -> 1 5468/620/1500
+0 "1-jan-78" "00:00:00" -> 1 0/0/0
+0 "31-Dec-77" no time -> 1 36524/7/7
+0 "30-Dec-77" no time -> 1 36523/7/7
+0 "31-Dec-45" no time -> 1 24836/7/7
+0 "1-Jan-46" no time -> 1 24837/7/7
+0 "29-Feb-93" no time -> 0
+0 "29-Feb-92" no time -> 1 5172/7/7
+0 "01-Foo-92" no time -> 0
+0 "21-December-92" no time -> 1 5468/7/7
+0 "21-Dec-1992" no time -> 0
+0 "21-Dec-05" no time -> 1 10216/7/7
+0 "Today" no time -> 1 today/7/7
+0 "tomorrow" no time -> 1 today+1/7/7
+0 "Yesterday" no time -> 1 today-1/7/7
+0 "Monday" no time -> 1 today/7/7
+0 "" no time -> 0
+0 no date "10:20" -> 1 7/620/0
+0 no date "10" -> 0
+0 no date "25:00:00" -> 0
+0 no date "10:60:00" -> 0
+0 no date "1:2:3" -> 1 7/62/150
+0 no date "" -> 0
+0 " 21-Dec-92" " 10:20:30" -> 1 5468/620/1500
+1 "92-12-21" no time -> 1 5468/7/7
+2 "12-21-92" no time -> 1 5468/7/7
+3 "21-12-92" no time -> 1 5468/7/7
+2 "21-12-92" no time -> 0
+0 "21 Dec 92" no time -> 0
+0 "21/Dec/92" no time -> 0
+0 "21-12-92" no time -> 1 5468/7/7
+9 "21-Dec-92" no time -> 1 5468/7/7
+0/0/0 format 0 -> 1 "Sunday""01-Jan-78""00:00:00"
+0/0/0 format 1 -> 1 "Sunday""78-Jan-01""00:00:00"
+0/0/0 format 2 -> 1 "Sunday""01-01-78""00:00:00"
+0/0/0 format 3 -> 1 "Sunday""01-01-78""00:00:00"
+0/0/0 format 4 -> 1 "Sunday""01/01/78""12:00 AM"
+5000/600/100 format 0 -> 1 "Tuesday""10-Sep-91""10:00:02"
+5000/600/100 format 1 -> 1 "Tuesday""91-Sep-10""10:00:02"
+5000/600/100 format 2 -> 1 "Tuesday""09-10-91""10:00:02"
+5000/600/100 format 3 -> 1 "Tuesday""10-09-91""10:00:02"
+5000/600/100 format 4 -> 1 "Tuesday""09/10/91""10:00 AM"
+8036/1439/2999 format 0 -> 1 "Sunday""02-Jan-00""23:59:59"
+8036/1439/2999 format 1 -> 1 "Sunday""00-Jan-02""23:59:59"
+8036/1439/2999 format 2 -> 1 "Sunday""01-02-00""23:59:59"
+8036/1439/2999 format 3 -> 1 "Sunday""02-01-00""23:59:59"
+8036/1439/2999 format 4 -> 1 "Sunday""01/02/00""11:59 PM"
+36523/1439/2999 format 0 -> 1 "Thursday""30-Dec-77""23:59:59"
+36523/1439/2999 format 1 -> 1 "Thursday""77-Dec-30""23:59:59"
+36523/1439/2999 format 2 -> 1 "Thursday""12-30-77""23:59:59"
+36523/1439/2999 format 3 -> 1 "Thursday""30-12-77""23:59:59"
+36523/1439/2999 format 4 -> 1 "Thursday""12/30/77""11:59 PM"
+36524/0/0 format 0 -> 1 "Friday""31-Dec-77""00:00:00"
+36524/0/0 format 1 -> 1 "Friday""77-Dec-31""00:00:00"
+36524/0/0 format 2 -> 1 "Friday""12-31-77""00:00:00"
+36524/0/0 format 3 -> 1 "Friday""31-12-77""00:00:00"
+36524/0/0 format 4 -> 1 "Friday""12/31/77""12:00 AM"
+46000/0/0 format 0 -> 1 "Wednesday""12-Dec-03""00:00:00"
+46000/0/0 format 1 -> 1 "Wednesday""03-Dec-12""00:00:00"
+46000/0/0 format 2 -> 1 "Wednesday""12-12-03""00:00:00"
+46000/0/0 format 3 -> 1 "Wednesday""12-12-03""00:00:00"
+46000/0/0 format 4 -> 1 "Wednesday""12/12/03""12:00 AM"
+5000/1440/0 format 0 -> 1 "Wednesday""11-Sep-91""00:00:00"
+5000/1440/0 format 1 -> 1 "Wednesday""91-Sep-11""00:00:00"
+5000/1440/0 format 2 -> 1 "Wednesday""09-11-91""00:00:00"
+5000/1440/0 format 3 -> 1 "Wednesday""11-09-91""00:00:00"
+5000/1440/0 format 4 -> 1 "Wednesday""09/11/91""12:00 AM"
+5000/0/3000 format 0 -> 1 "Tuesday""10-Sep-91""00:01:00"
+5000/0/3000 format 1 -> 1 "Tuesday""91-Sep-10""00:01:00"
+5000/0/3000 format 2 -> 1 "Tuesday""09-10-91""00:01:00"
+5000/0/3000 format 3 -> 1 "Tuesday""10-09-91""00:01:00"
+5000/0/3000 format 4 -> 1 "Tuesday""09/10/91""12:01 AM"
+-1/0/0 format 0 -> 1 "Tuesday""06-Feb-14""06:28:16"
+-1/0/0 format 1 -> 1 "Tuesday""14-Feb-06""06:28:16"
+-1/0/0 format 2 -> 1 "Tuesday""02-06-14""06:28:16"
+-1/0/0 format 3 -> 1 "Tuesday""06-02-14""06:28:16"
+-1/0/0 format 4 -> 1 "Tuesday""02/06/14""6:28 AM"
+SetVar -1 IoErr 0
+SetVar global -1 IoErr 0
+  GetVar pv len 40 flags 0x0000 -> 5 IoErr 10 local0######
+  GetVar pv len 40 flags 0x0100 -> 6 IoErr 6 global0#####
+  GetVar pv len 40 flags 0x0200 -> 5 IoErr 10 local0######
+  GetVar pv len 40 flags 0x0400 -> 10 IoErr 10 local^line0#
+  GetVar pv len 4 flags 0x0000 -> 3 IoErr 10 loc0########
+  GetVar pv len 1 flags 0x0000 -> 0 IoErr 10 0###########
+  GetVar pv len 0 flags 0x0000 -> -1 IoErr 115 ############
+  GetVar PV len 40 flags 0x0000 -> 5 IoErr 10 local0######
+  GetVar pvnone len 40 flags 0x0000 -> -1 IoErr 205 ############
+  GetVar pv len 40 flags 0x0001 -> -1 IoErr 205 ############
+SetVar alias -1 IoErr 0
+  GetVar pv len 40 flags 0x0001 -> 2 IoErr 2 al0#########
+FindVar len 10
+  type 0 flags 0
+FindVar none 0 IoErr 205
+DeleteVar local -1 IoErr 0
+  GetVar pv len 40 flags 0x0000 -> 6 IoErr 6 global0#####
+  GetVar pv len 4 flags 0x0000 -> 3 IoErr 6 glo0########
+DeleteVar again 0 IoErr 205
+DeleteVar global -1 IoErr 0
+DeleteVar global again 0 IoErr 0
+SetVar NULL 0 IoErr 205
+SetVar empty -1 IoErr 0
+  GetVar pvx len 40 flags 0x0000 -> 0 IoErr 0 0###########
+SetVar default -1 IoErr 0
+  GetVar pvd len 40 flags 0x0200 -> 5 IoErr 13 first0######
+  GetVar pvd len 40 flags 0x0100 -> -1 IoErr 205 ############
+SetVar size 0 -1 IoErr 0
+  GetVar pvd len 40 flags 0x0200 -> 0 IoErr 0 0###########
+SetVar global text -1 IoErr 0
+  GetVar pvd len 40 flags 0x0100 -> 5 IoErr 13 first0second
+  GetVar pvd len 40 flags 0x0500 -> 13 IoErr 13 first^second
+  GetVar pvd len 40 flags 0x0d00 -> 13 IoErr 13 first^second
+  GetVar pvd len 8 flags 0x0500 -> 7 IoErr 13 first^s0####
+  GetVar pvd len 8 flags 0x0d00 -> 8 IoErr 13 first^se####
+  GetVar pvd len 0 flags 0x0100 -> -1 IoErr 115 ############
+SetVar 10 bytes -1 IoErr 0
+  GetVar pvd len 4 flags 0x0c00 -> 4 IoErr 10 0123########
+  GetVar pvd len 10 flags 0x0c00 -> 10 IoErr 10 0123456789##
+  GetVar pvd len 40 flags 0x0800 -> 10 IoErr 10 01234567890#
+  GetVar pvd len 4 flags 0x0800 -> 3 IoErr 10 0120########
+DeleteVar default -1 IoErr 0
+  GetVar pvd len 40 flags 0x0200 -> -1 IoErr 205 ############
+  GetVar pvd len 40 flags 0x0100 -> 5 IoErr 13 first0second
+DeleteVar default again -1 IoErr 0
+SetVar NULL global 0 IoErr 0
+  GetVar pvd len 40 flags 0x0100 -> -1 IoErr 205 ############
+SetVar NULL existing -1 IoErr 0
+  GetVar pvd len 40 flags 0x0200 -> -1 IoErr 205 ############
+SetVar in a directory -1 IoErr 205
+  GetVar pvdir/x len 40 flags 0x0100 -> 1 IoErr 1 v0##########
+ExNext with deletion: IoErr 232, seen 9, left 0
+AddSegment -1
+FindSegment 1
+  uc 3
+  seg 0x1234
+  system 0
+  next 0
+  RemSegment in use 0
+  RemSegment -1
+  then 0
+MakeDosEntry 1
+  type 0
+  AddDosEntry -1
+  twice 0 IoErr 203
+  as a volume -1 IoErr 0
+FindDosEntry device 1
+  assign 0
+  with colon 0
+  none 0
+  attempt 1
+  RemDosEntry -1
+  again 0

@@ -1,0 +1,79 @@
+--- RAM:
+StartNotify -> -1
+StartNotify -> -1
+full name set 1, handler set 1
+start:
+create: d
+write:
+close: f
+open to read:
+close after nothing:
+write through MODE_OLDFILE: f
+SetFileSize: f
+SetComment:
+SetProtection:
+SetFileDate: f
+rename away: f
+rename back: f
+another file: d
+delete it:
+delete: f
+make a directory: d
+a file in it:
+delete both:
+create with MODE_READWRITE: d f
+open MODE_NEWFILE again: d
+close: f
+write and Flush:
+EndNotify before Close:
+StartNotify -> -1
+EndNotify with a message waiting: d
+delete unwatched:
+after EndNotify:
+StartNotify -> -1
+NRF_NOTIFY_INITIAL: f
+StartNotify -> -1
+NRF_WAIT_REPLY, three changes: f f
+after the reply:
+end:
+StartNotify by signal -> -1
+signalled 1
+on a missing volume -> 0, IoErr 218
+in a missing directory -> -1
+--- FFS:
+StartNotify -> -1
+StartNotify -> -1
+full name set 1, handler set 1
+start:
+create:
+write:
+close: d f
+open to read:
+close after nothing:
+write through MODE_OLDFILE: f d
+SetFileSize:
+SetComment:
+SetProtection:
+SetFileDate:
+rename away: d f d
+rename back: d d f
+another file: d
+delete it:
+delete: f
+make a directory:
+a file in it:
+delete both:
+create with MODE_READWRITE:
+open MODE_NEWFILE again:
+close: d f
+write and Flush:
+EndNotify before Close: d
+StartNotify -> -1
+delete unwatched:
+after EndNotify:
+StartNotify -> -1
+NRF_NOTIFY_INITIAL: f
+StartNotify -> -1
+NRF_WAIT_REPLY, three changes: f f
+after the reply:
+end:

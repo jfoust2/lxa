@@ -75,6 +75,17 @@ def probe_fonts(src):
         return wb31_fonts_dir() if FONTS_MARKER in f.read() else None
 
 
+VOLUME_MARKER = "rdd: volume FFS"
+
+
+def probe_volume(src):
+    """A probe whose source contains "rdd: volume FFS" gets an empty volume
+    "FFS:" on lxa (its expected output comes from a blank FastFileSystem
+    floppy with that name)."""
+    with open(src, encoding="latin-1") as f:
+        return VOLUME_MARKER in f.read()
+
+
 TIME_MARKER = re.compile(r"rdd: time (\d+)")
 
 
@@ -109,6 +120,7 @@ def programs(build):
                     out.append({"name": rel, "src": "tests/probes/%s" % lib, "host": host, "probe": True,
                                 "expected": os.path.join(pdir, lib, name + ".ref.out"),
                                 "timeout": probe_time(os.path.join(pdir, lib, fn)),
+                                "volume": probe_volume(os.path.join(pdir, lib, fn)),
                                 "fonts": probe_fonts(os.path.join(pdir, lib, fn)),
                                 "profile": probe_profile(os.path.join(pdir, lib, fn))})
     # Shell parity scripts (Phase 221): tests/shell_parity/<name>.script runs
@@ -300,7 +312,7 @@ def run_ref(progs, jobs, timeout_ms, use_cache=True, chunk=12):
 
 # -- lxa --------------------------------------------------------------------------
 
-def run_lxa_one(name, build, timeout_ms, prog=None, args="", fonts=None, profile="aga"):
+def run_lxa_one(name, build, timeout_ms, prog=None, args="", fonts=None, profile="aga", volume=False):
     from rdd.pylxa import Lxa, RTG_WB_MODE
     if profile == "rtg":
         os.environ["LXA_RTG"] = "1"     # the uaegfx-like RTG board (roadmap M4)
@@ -310,7 +322,10 @@ def run_lxa_one(name, build, timeout_ms, prog=None, args="", fonts=None, profile
     # neither is interactive (Phase 237e, probe dos/fhport)
     os.environ.setdefault("LXA_STDIO_FILE", "1")
     lxa = Lxa(build=build)
+    ffs = tempfile.mkdtemp(prefix="suite-ref-ffs-") if volume else None
     try:
+        if ffs:
+            lxa.drive("FFS", ffs)
         if fonts:
             lxa.assign("FONTS", fonts)
         if profile == "rtg":
@@ -324,6 +339,8 @@ def run_lxa_one(name, build, timeout_ms, prog=None, args="", fonts=None, profile
                "rc": lxa.exit_code() if ok else None, "stdout": lxa.output()}
     finally:
         lxa.close()
+        if ffs:
+            shutil.rmtree(ffs, ignore_errors=True)
     return res
 
 
@@ -337,6 +354,8 @@ def run_lxa(progs, build, jobs, timeout_ms):
             extra = ["--prog", p["prog"], "--args", p["args"]] if p.get("prog") else []
             if p.get("fonts"):
                 extra += ["--fonts", p["fonts"]]
+            if p.get("volume"):
+                extra += ["--volume"]
             if p.get("profile", "aga") != "aga":
                 extra += ["--profile", p["profile"]]
             r = subprocess.run([sys.executable, "-m", "rdd.suite_ref", "--lxa-one", p["name"], "--build", build,
@@ -459,6 +478,7 @@ def main(argv=None):
     ap.add_argument("--prog", help="--lxa-one: program to run (default: the name)")
     ap.add_argument("--args", default="", help="--lxa-one: its arguments")
     ap.add_argument("--fonts", help="--lxa-one: host directory to assign as FONTS:")
+    ap.add_argument("--volume", action="store_true", help="--lxa-one: give it an empty volume FFS:")
     ap.add_argument("--profile", default="aga", help="--lxa-one: reference profile (rtg: LXA_RTG=1)")
     ap.add_argument("--lint", action="store_true", help="check tests/ref_suite.yaml")
     ap.add_argument("--ref-only", action="store_true", help="skip the lxa runs")
@@ -476,7 +496,7 @@ def main(argv=None):
     if a.lxa_check:
         return lxa_check(a)
     if a.lxa_one:
-        res = run_lxa_one(a.lxa_one, a.build, a.timeout, a.prog, a.args, a.fonts, a.profile)
+        res = run_lxa_one(a.lxa_one, a.build, a.timeout, a.prog, a.args, a.fonts, a.profile, a.volume)
         if a.result:                 # not stdout: the program writes there too
             with open(a.result, "w") as f:
                 json.dump(res, f)

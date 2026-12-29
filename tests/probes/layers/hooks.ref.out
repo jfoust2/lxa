@@ -1,0 +1,70 @@
+new -> 0, 0 pixels 
+clear in empty -> 1, 0 pixels 
+and with empty -> 0, 0 pixels 
+or -> 1, 1681 pixels (10,10)-(50,50) 0x908c113d
+or the same -> 1, 1681 pixels (10,10)-(50,50) 0x908c113d
+or overlapping -> 1, 2921 pixels (10,10)-(70,70) 0x5d085210
+or across -> 1, 3041 pixels (10,0)-(70,80) 0xf4444aea
+clear -> 1, 2280 pixels (10,0)-(70,80) 0x1aa9b88c
+xor -> 1, 2626 pixels (0,0)-(100,80) 0xad11c55b
+and -> 0, 601 pixels (15,15)-(65,55) 0x93780358
+ClearRegion -> 0, 0 pixels 
+touching -> 1, 200 pixels (0,0)-(19,9) 0x2cbecc61
+touching below -> 1, 400 pixels (0,0)-(19,19) 0xebb27023
+the other -> 0, 325 pixels (5,5)-(30,30) 0x8ecfae73
+AndRegionRegion -> 1, 116 pixels (5,5)-(19,19) 0xc1ddcee0
+XorRegionRegion -> 1, 209 pixels (16,16)-(30,30) 0xb74705cc
+OrRegionRegion -> 1, 623 pixels (0,0)-(30,40) 0x0d54a6a5
+source after -> 0, 325 pixels (5,5)-(30,30) 0x8ecfae73
+random 3 (56,36)-(71,54) -> 1, 0 pixels 
+random 4 (25,9)-(54,19) -> 1, 330 pixels (25,9)-(54,19) 0x55ced62b
+random 2 (52,27)-(87,34) -> 1, 288 pixels (52,27)-(87,34) 0x5dddbe55
+random 4 (28,21)-(52,42) -> 1, 880 pixels (25,9)-(54,42) 0x981136cf
+random 5 (39,25)-(68,41) -> 1, 1160 pixels (25,9)-(87,42) 0xd024418a
+random 4 (24,0)-(58,29) -> 1, 820 pixels (24,0)-(58,42) 0x6d0b1b49
+random 0 (23,30)-(57,41) -> 1, 1255 pixels (23,9)-(87,42) 0x2c691de5
+random 3 (30,11)-(69,17) -> 1, 792 pixels (24,0)-(58,42) 0x003f10c7
+random 5 (32,41)-(57,71) -> 1, 1704 pixels (23,0)-(87,42) 0x1d879d4d
+random 4 (40,3)-(61,24) -> 1, 930 pixels (24,0)-(61,42) 0x9e5c9200
+random 3 (52,33)-(67,50) -> 1, 1629 pixels (23,0)-(87,42) 0xe531f8f4
+random 0 (58,58)-(81,88) -> 1, 1674 pixels (24,0)-(81,88) 0x44588481
+random 3 (24,57)-(59,94) -> 1, 1629 pixels (23,0)-(87,42) 0xe531f8f4
+random 4 (0,36)-(28,53) -> 1, 2182 pixels (0,0)-(81,88) 0xbc7dd717
+random 0 (56,59)-(94,97) -> 1, 3150 pixels (23,0)-(94,97) 0xddb3f741
+random 2 (55,31)-(59,68) -> 1, 2350 pixels (0,0)-(81,88) 0xb265c4d2
+random 3 (0,25)-(9,63) -> 1, 3150 pixels (23,0)-(94,97) 0xddb3f741
+random 2 (31,20)-(59,43) -> 1, 2599 pixels (0,0)-(81,88) 0xbf21360b
+random 3 (32,24)-(54,58) -> 1, 2743 pixels (23,0)-(94,97) 0x3675e63b
+random 2 (29,48)-(31,65) -> 1, 2653 pixels (0,0)-(81,88) 0x1556cdf9
+random 2 (28,1)-(52,7) -> 1, 2743 pixels (23,0)-(94,97) 0x3675e63b
+random 2 (7,47)-(9,67) -> 1, 2695 pixels (0,0)-(81,88) 0x214dc51c
+random 5 (2,29)-(13,56) -> 1, 4043 pixels (0,0)-(94,97) 0x92c2405e
+random 0 (19,1)-(37,11) -> 1, 2789 pixels (0,0)-(81,88) 0xa204de39
+and of both -> 1, 2734 pixels (0,0)-(81,88) 0x811a5399
+first LayerInfo hook 0
+create a: 8000 pixels (0,0)-(99,79) 0xf9fbc4af
+create b over a: 8000 pixels (0,0)-(99,79) 0xf9fbc4af
+create c behind: 1800 pixels (0,0)-(79,59) 0xfc7ad705
+DoHookClipRects a: 2601 pixels (10,10)-(60,60) 0x815a87ea
+DoHookClipRects b: 2601 pixels (10,10)-(60,60) 0x815a87ea
+DoHookClipRects c: 500 pixels (10,10)-(19,59) 0x7756b362
+ScrollLayer b 7,9: 0 pixels 
+DoHookClipRects b scrolled: 2601 pixels (10,10)-(60,60) 0x815a87ea
+larger than the layer: 8000 pixels (0,0)-(99,79) 0xf9fbc4af
+outside: 0 pixels 
+no layer: no layer, 11776 pixels (0,5)-(255,50) 0x7fffd148
+InstallClipRegion returned 0
+a with a clip region: 4176 pixels (5,5)-(90,70) 0xaabf2d96
+EraseRect with a clip region: 4176 pixels (5,5)-(90,70) 0xaabf2d96
+InstallClipRegion returned the region
+EraseRect: 4131 pixels (10,10)-(90,60) 0xbb95a8ed
+InstallLayerHook returned the hook
+EraseRect without backfill: 0 pixels 
+MoveLayer b: 500 pixels (0,0)-(99,79) 0xe1e3c17a
+SizeLayer a: 1900 pixels (0,0)-(109,89) 0x93a1648c
+SizeLayer b: 1232 pixels (0,0)-(105,79) 0xaa4e4d13
+BehindLayer b: 0 pixels 
+UpfrontLayer c: 3000 pixels (20,10)-(79,59) 0x6818b120
+delete c: 1800 pixels (0,0)-(79,59) 0xfc7ad705
+delete b: 4332 pixels (0,0)-(105,71) 0xc304cc5e
+delete a: 9900 pixels (0,0)-(109,89) 0x94f6c185
