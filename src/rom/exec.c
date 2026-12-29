@@ -3917,6 +3917,100 @@ void _exec_RemDevice ( register struct ExecBase * SysBase __asm("a6"),
     DPRINTF (LOG_DEBUG, "_exec: RemDevice complete\n");
 }
 
+/* the first Resident structure in a loaded library or device */
+static struct Resident *exec_find_romtag(BPTR seg)
+{
+    for (; seg; seg = *(BPTR *)BADDR(seg))
+    {
+        ULONG *hunk = BADDR(seg);
+        UWORD *ptr = (UWORD *)(hunk + 1);
+        UWORD *end = (UWORD *)((UBYTE *)ptr + hunk[-1] - 8);   /* without size and link */
+
+        for (; ptr < end; ptr++)
+            if (*ptr == RTC_MATCHWORD && ((struct Resident *)ptr)->rt_MatchTag == (struct Resident *)ptr)
+                return (struct Resident *)ptr;
+    }
+    return NULL;
+}
+
+/* A library or device of the first Amiga system disks (Commodore's
+ * translator.library and narrator.device of 1985/86) has no Resident: its
+ * first hunk is the init routine, called with the segment list in A0 like
+ * that of a Resident, and adds the library itself (probe exec/diskdev). */
+static void exec_init_untagged(BPTR seg)
+{
+    struct Resident r;
+
+    r.rt_MatchWord = RTC_MATCHWORD;
+    r.rt_MatchTag = &r;
+    r.rt_EndSkip = &r + 1;
+    r.rt_Flags = 0;
+    r.rt_Version = 0;
+    r.rt_Type = NT_UNKNOWN;
+    r.rt_Pri = 0;
+    r.rt_Name = r.rt_IdString = (char *)"";
+    r.rt_Init = (APTR)((ULONG *)BADDR(seg) + 1);
+    InitResident(&r, seg);
+}
+
+/*
+ * A device that is not in memory comes from DEVS:, then from the plain name,
+ * as libraries do (probe exec/diskdev).
+ */
+static struct Device *exec_load_device(struct ExecBase *SysBase, CONST_STRPTR devName)
+{
+    char path[256];
+    const char *file = (const char *)devName, *c;
+    struct Resident *res;
+    BPTR seg = 0;
+    BOOL full = FALSE;
+
+    for (c = file; *c; c++)
+        if (*c == ':')
+            full = TRUE;
+    if (c == file || c - file > 200)
+        return NULL;
+    if (!full)
+    {
+        strcpy(path, "DEVS:");
+        strcat(path, file);
+        seg = LoadSeg((STRPTR)path);
+    }
+    if (!seg)
+        seg = LoadSeg((STRPTR)file);
+    if (!seg)
+        return NULL;
+    res = exec_find_romtag(seg);
+    if (res)
+        InitResident(res, seg);
+    else
+        exec_init_untagged(seg);
+    for (c = file; *c; c++)
+        if (*c == ':' || *c == '/')
+            file = c + 1;
+    return (struct Device *)FindName(&SysBase->DeviceList, (STRPTR)file);
+}
+
+/*
+ * lxa's own translator.library and narrator.device are stand-ins: AmigaOS
+ * 3.1 has neither, and a program that comes with Commodore's originals gets
+ * those.  They are kept out of the lists until nothing else is found.
+ */
+static struct Node *exec_standin(CONST_STRPTR name, struct List *list)
+{
+    struct Library *lib = list->lh_Type == NT_DEVICE ? DeviceNarratorBase : (struct Library *)TranslatorBase;
+    const char *a = lib ? lib->lib_Node.ln_Name : NULL, *b = (const char *)name;
+
+    if (!a)
+        return NULL;
+    while (*a && *a == *b)
+        a++, b++;
+    if (*a || *b)
+        return NULL;
+    AddTail(list, &lib->lib_Node);
+    return &lib->lib_Node;
+}
+
 LONG _exec_OpenDevice ( register struct ExecBase  *SysBase    __asm("a6"),
                                         register CONST_STRPTR      devName    __asm("a0"),
                                         register ULONG             unit       __asm("d0"),
@@ -3929,6 +4023,10 @@ LONG _exec_OpenDevice ( register struct ExecBase  *SysBase    __asm("a6"),
 
     /* (io_Unit stays as it was when nothing opens: probe exec/builders) */
     ioRequest->io_Device = (struct Device *)FindName (&SysBase->DeviceList, devName);
+    if (!ioRequest->io_Device)
+        ioRequest->io_Device = exec_load_device(SysBase, devName);
+    if (!ioRequest->io_Device)
+        ioRequest->io_Device = (struct Device *)exec_standin(devName, &SysBase->DeviceList);
 
     if (ioRequest->io_Device)
     {
@@ -4882,45 +4980,18 @@ struct Library * _exec_OpenLibrary ( register struct ExecBase *SysBase __asm("a6
         {
             DPRINTF (LOG_DEBUG, "_exec: OpenLibrary: loaded segList=0x%08lx from %s\n", segList, libPath);
             
-            /* Search the loaded code for a Resident (RomTag) structure */
-            BPTR seg = segList;
-            struct Resident *res = NULL;
-            
-            while (seg && !res)
-            {
-                ULONG *hunk = BADDR(seg);
-                ULONG size = hunk[-1];  /* Size is stored before the hunk pointer */
-                UWORD *ptr = (UWORD *)(hunk + 1);  /* Skip the next-segment pointer */
-                UWORD *end = (UWORD *)((UBYTE *)ptr + size - 8);  /* Subtract header size */
-                
-                DPRINTF (LOG_DEBUG, "_exec: OpenLibrary: scanning hunk at 0x%08lx size=%ld for RomTag\n", hunk, size);
-                
-                /* Search for RTC_MATCHWORD (0x4AFC - the ILLEGAL instruction) */
-                while (ptr < end)
-                {
-                    if (*ptr == RTC_MATCHWORD)
-                    {
-                        struct Resident *r = (struct Resident *)ptr;
-                        /* Verify it's a valid Resident structure */
-                        if (r->rt_MatchTag == r)
-                        {
-                            DPRINTF (LOG_DEBUG, "_exec: OpenLibrary: found RomTag at 0x%08lx, name=%s\n", r, r->rt_Name);
-                            res = r;
-                            break;
-                        }
-                    }
-                    ptr++;
-                }
-                
-                /* Move to next segment */
-                seg = *((BPTR *)BADDR(seg));
-            }
-            
+            struct Resident *res = exec_find_romtag(segList);
+
             miss = LXA_MISS_LIB_REFUSED;
-            if (res)
             {
                 /* Initialize the library using InitResident */
-                lib = (struct Library *)InitResident(res, segList);
+                if (res)
+                    lib = (struct Library *)InitResident(res, segList);
+                else
+                {
+                    miss = LXA_MISS_LIB_BAD;
+                    exec_init_untagged(segList);
+                }
 
                 /* The library is looked up by name once its init routine
                  * has run: AmigaOS 3.1 opens it even when the routine
@@ -4958,14 +5029,11 @@ struct Library * _exec_OpenLibrary ( register struct ExecBase *SysBase __asm("a6
                     lib = NULL;
                 }
             }
-            else
-            {
-                LPRINTF (LOG_ERROR, "_exec: OpenLibrary: no RomTag found in %s\n", libPath);
-                miss = LXA_MISS_LIB_BAD;
-                UnLoadSeg(segList);
-            }
         }
         
+        if (!lib && !segList && exec_standin(libName, &SysBase->LibList))
+            return OpenLibrary(libName, version);
+
         if (!lib)
         {
             LPRINTF (LOG_ERROR, "_exec: OpenLibrary: *** ERROR: requested library %s was not found.\n", libName);
@@ -6277,7 +6345,8 @@ struct Library *registerBuiltInLib (ULONG dSize, struct Resident *romTAG)
         LPRINTF (LOG_WARNING, "_exec: LXA_OVERRIDE: %s comes from LIBS: (diagnostic mode)\n", romTAG->rt_Name);
         return exec_register_resident_node(SysBase, NULL, romTAG, 0);
     }
-    return exec_register_resident_node(SysBase, &SysBase->LibList, romTAG, 0);
+    return exec_register_resident_node(SysBase, romTAG == __lxa_translator_ROMTag ? NULL : &SysBase->LibList,
+                                       romTAG, 0);     /* see exec_standin() */
 }
 
 struct Library *registerBuiltInDev (ULONG dSize, struct Resident *romTAG)
@@ -6290,7 +6359,8 @@ struct Library *registerBuiltInDev (ULONG dSize, struct Resident *romTAG)
     /* Use LibBaseSize from the InitTable for the actual device base size.
      * The 5th parameter (segList) is 0 for ROM-based devices.
      */
-    return exec_register_resident_node(SysBase, &SysBase->DeviceList, romTAG, 0);
+    return exec_register_resident_node(SysBase, romTAG == __lxa_narrator_ROMTag ? NULL : &SysBase->DeviceList,
+                                       romTAG, 0);     /* see exec_standin() */
 }
 
 #if 0

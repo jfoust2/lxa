@@ -6,6 +6,7 @@
 #include "lxa_coverage.h"
 #include "lxa_relay.h"
 #include "lxa_override.h"
+#include "lxa_audio.h"
 #include "lxa_missing.h"
 #include "lxa_unimpl.h"
 #include "lxa_rtg_host.h"
@@ -444,11 +445,6 @@ void lxa_reset_host_state(void)
     memset(g_color_regs, 0, sizeof(g_color_regs));
     copper_reset();
 
-#ifdef SDL2_FOUND
-    memset(g_audio_channels, 0, sizeof(audio_channel_state_t) * AUDIO_HOST_CHANNELS);
-    g_audio_device = 0;
-    g_audio_initialized = false;
-#endif
 }
 
 /* Get current time in microseconds since epoch */
@@ -1759,6 +1755,7 @@ int main(int argc, char **argv, char **envp)
              * for any requests whose wake time has passed.
              */
             _timer_check_expired();
+            lxa_audio_update();
 
             if ((g_intena & INTENA_MASTER) && (g_intena & INTENA_VBLANK))
             {
@@ -1805,7 +1802,7 @@ int main(int argc, char **argv, char **envp)
         setitimer(ITIMER_REAL, &timer, NULL);
     }
 
-    _audio_shutdown();
+    lxa_audio_shutdown();
     lxa_coverage_flush();
     lxa_relay_stop();
     lxa_unimpl_summary();

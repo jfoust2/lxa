@@ -17,6 +17,7 @@
 #include "lxa_coverage.h"
 #include "lxa_relay.h"
 #include "lxa_override.h"
+#include "lxa_audio.h"
 
 void lxa_reset_held_tasks(void);   /* lxa_dos_host.c */
 extern bool g_program_exited;      /* lxa_dispatch.c */
@@ -596,6 +597,8 @@ void lxa_shutdown(void)
     lxa_missing_summary();
     lxa_missing_write_env();
 
+    lxa_audio_shutdown();
+
     /* Shutdown display */
     display_shutdown();
 
@@ -738,6 +741,7 @@ static bool api_process_vblank(void)
 
     /* Check timer queue */
     _timer_check_expired();
+    lxa_audio_update();
 
     /* Trigger interrupt if enabled */
     #define INTENA_MASTER 0x4000

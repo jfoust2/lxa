@@ -7,6 +7,7 @@
  * Phase 125: extracted from lxa.c.
  */
 
+#include "lxa_audio.h"
 #include "lxa_internal.h"
 #include "lxa_memory.h"
 #include "lxa_vclock.h"
@@ -537,7 +538,7 @@ static void _blitter_execute (uint16_t width_words, uint16_t height)
 
 
 /*
- * Paula audio DMA timing (Phase 237c).  No sound is produced, but the
+ * Paula audio DMA timing (Phase 237c; the sound itself: lxa_audio.c).  The
  * channels run: a channel whose DMA is switched on loads AUDxLC/AUDxLEN
  * and requests its interrupt (INTREQ bit 7 + x) at once, and again each
  * time it has played the whole buffer (AUDxLEN words = 2 * AUDxLEN
@@ -567,6 +568,8 @@ static void _aud_dma_changed(uint16_t old_dmacon)
     for (int ch = 0; ch < 4; ch++) {
         bool was = (old_dmacon & 0x0200) && (old_dmacon & (1u << ch));
         bool is = (g_dmacon & 0x0200) && (g_dmacon & (1u << ch));
+        if (is != was)
+            lxa_audio_dma((uint32_t)ch, is);
         if (is && !was) {
             g_aud[ch].on = true;
             g_aud[ch].last = false;
@@ -710,10 +713,17 @@ void _handle_custom_write (uint16_t reg, uint16_t value)
         case CUSTOM_REG_COPCON:
             copper_set_copcon(value);
             break;
+        case 0x0a0: case 0x0b0: case 0x0c0: case 0x0d0:     /* AUDxLC */
+        case 0x0a2: case 0x0b2: case 0x0c2: case 0x0d2:
+        case 0x0a8: case 0x0b8: case 0x0c8: case 0x0d8:     /* AUDxVOL */
+            lxa_audio_register(reg, value);
+            break;
         case 0x0a4: case 0x0b4: case 0x0c4: case 0x0d4:     /* AUDxLEN */
+            lxa_audio_register(reg, value);
             g_aud[(reg - 0x0a0) >> 4].len = value;
             break;
         case 0x0a6: case 0x0b6: case 0x0c6: case 0x0d6:     /* AUDxPER */
+            lxa_audio_register(reg, value);
             g_aud[(reg - 0x0a0) >> 4].per = value;
             break;
         case CUSTOM_REG_ADKCON:

@@ -232,6 +232,10 @@ lxa -r /tmp/test.rom myapp
 
 `0`/`off` mutes, `1`/`on` enables host sound output (see `[audio]`; a `config.ini` setting or `--audio`/`--no-audio` takes precedence).
 
+### LXA_AUDIO_WAV
+
+Records the sound into this WAV file (44.1 kHz, stereo) from the start of the program, on the emulated clock and also when the output is muted.
+
 ### LXA_RTG
 
 `1` adds the RTG graphics board, as `--rtg` does (liblxa: `lxa_config_t.rtg`).

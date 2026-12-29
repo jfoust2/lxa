@@ -246,6 +246,12 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.23** (2026-12-28) - Sound and speech.
+- Sound output is new (`src/lxa/lxa_audio.c`): four voices in stereo at their real pitch, loudness and length, without gaps between queued sounds. Before, every sound was played at one fixed speed, long ones were cut off, and programs that use the sound registers directly were silent. `LXA_AUDIO_WAV=<file>` records it. Checked against a recording of the same program on AmigaOS 3.1 (test `ToneTest`).
+- Commodore's own `translator.library` and `narrator.device` (31 and 33, 1985/86), which many programs have on their disks, are used when they are in `LIBS:` and `DEVS:`, and speak as on AmigaOS 3.1: same phonemes, same length, matching sound. lxa's stand-ins, which make no sound, are used only when there are no originals.
+- exec: `OpenDevice()` loads devices from `DEVS:`, the current directory or a full path; it knew only the built-in ones. Libraries and devices without a RomTag, as the first Amiga disks have them, start (probe `exec/diskdev`).
+- audio.device: queued sounds follow each other without drifting; `ADCMD_PERVOL` changes a sound that is playing; a write without `ADIOF_PERVOL` keeps the channel's period and volume.
+
 **Version 0.17.22** (2026-12-28) - More system calls compared with AmigaOS 3.1. The change log of vamos (amitools, read for ideas only, no code taken) and the rest of the list from the AROS tests showed which ones. Expected output of every new test comes from AmigaOS 3.1.
 - dos: programs that send packets to a file system themselves, as many from before AmigaOS 2.0 do, can open, read, write, close, examine and resize files, lock records, compare locks and ask for the volume; lxa answered most of these packets with "not known" (probe `dos/pktfile`, on RAM: and a FastFileSystem disk). A replied packet carries the handler's port (probe `dos/asyncpkt`).
 - dos: `ReadLink()` looks from the lock it is given and returns 0 for a file that is no link; `ChangeMode()` takes `Open()`'s modes for a file; `LockRecord()` with an unknown mode (probe `dos/links`). `SetPrompt()`, `SetProgramName()`, `GetCurrentDirName()` and `PutStr()` in a process without a CLI or output (probe `dos/clinames`).
@@ -613,7 +619,7 @@ See [roadmap.md](roadmap.md) for detailed status and future plans.
 - Third-party libraries such as `dopus.library` are not shipped and must be installed on disk in `LIBS:`. Stub disk libraries are provided for `amigaguide.library`, `req.library`, `reqtools.library`, `powerpacker.library`, and `arp.library` (apps can OpenLibrary them but all functions return safe failure values).
 - RTG: enabled per run (`--rtg`, `LXA_RTG=1`, `config.rtg`). `Picasso96API.library` and `cybergraphics.library` are lxa's own; menus of windows on the 8-bit RTG Workbench still highlight differently from the reference (Phase 256).
 - Networking: Not implemented.
-- Audio: Hosted `audio.device` playback is available, but Paula chip-level DMA timing/mixing remains approximate rather than cycle-exact.
+- Audio: the four voices are mixed at their real pitch and volume; ADKCON modulation, writes to AUDxDAT and audio interrupts for programs that use the hardware directly are missing.
 
 ## Troubleshooting
 

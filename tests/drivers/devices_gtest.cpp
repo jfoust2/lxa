@@ -121,6 +121,100 @@ TEST_F(DeviceTest, TimerAsync) { RunDeviceTest("TimerAsync"); }
 TEST_F(DeviceTest, Trackdisk) { RunTrackdiskTest(); }
 TEST_F(DeviceTest, Audio) { RunDeviceTest("Audio"); }
 
+/*
+ * The host's mixer: records tests/devices/tone and checks every tone.  The
+ * same program recorded on an emulated A4000 with AmigaOS 3.1 has the same
+ * pitches, sides and lengths.
+ */
+class ToneTest : public LxaTest {
+protected:
+    static constexpr int kRate = 44100;
+    std::string wav_ = "lxa-tone-" + std::to_string(getpid()) + ".wav";
+    std::vector<int16_t> pcm_;
+
+    void SetUp() override {
+        setenv("LXA_AUDIO_WAV", wav_.c_str(), 1);
+        LxaTest::SetUp();
+    }
+    void TearDown() override {
+        LxaTest::TearDown();
+        unsetenv("LXA_AUDIO_WAV");
+        remove(wav_.c_str());
+    }
+
+    /* the first loud sample from `at` on, and the end of that sound */
+    bool Next(size_t &at, size_t &end) const {
+        size_t n = pcm_.size() / 2, last;
+
+        while (at < n && !Loud(at))
+            at++;
+        if (at >= n)
+            return false;
+        for (last = end = at; end < n && end - last < kRate / 50; end++)
+            if (Loud(end))
+                last = end;
+        end = last + 1;
+        return true;
+    }
+    bool Loud(size_t i) const { return abs(pcm_[i * 2]) > 300 || abs(pcm_[i * 2 + 1]) > 300; }
+
+    /* pitch (rising edges a second) and loudness of a part of one side */
+    void Check(const char *what, size_t from, double secs, int side, double hz, int peak) const {
+        size_t n = (size_t)(secs * kRate);
+        int edges = 0, top = 0, other = 0;
+
+        ASSERT_LE((from + n) * 2, pcm_.size()) << what;
+        for (size_t i = from + 1; i < from + n; i++) {
+            int a = pcm_[(i - 1) * 2 + side], b = pcm_[i * 2 + side];
+
+            edges += a < 0 && b >= 0;
+            top = std::max(top, abs(b));
+            other = std::max(other, abs(pcm_[i * 2 + 1 - side]));
+        }
+        EXPECT_NEAR(edges / secs, hz, 1.5 / secs) << what;
+        EXPECT_EQ(top, peak) << what;
+        EXPECT_EQ(other, 0) << what;
+    }
+};
+
+TEST_F(ToneTest, PitchLoudnessSideAndLength) {
+    ASSERT_EQ(lxa_load_program("SYS:Tests/Devices/Tone", ""), 0);
+    ASSERT_EQ(lxa_run_until_exit(20000), 0);
+    RunCyclesWithVBlank(5);
+
+    FILE *f = fopen(wav_.c_str(), "rb");
+    ASSERT_NE(f, nullptr);
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    ASSERT_GT(size, 44);
+    fseek(f, 44, SEEK_SET);
+    pcm_.resize((size_t)(size - 44) / 2);
+    ASSERT_EQ(fread(pcm_.data(), 2, pcm_.size(), f), pcm_.size());
+    fclose(f);
+
+    size_t at = 0, end = 0;
+    ASSERT_TRUE(Next(at, end));
+    EXPECT_NEAR((end - at) / (double)kRate, 0.499, 0.002);
+    Check("one sound", at, 0.45, 0, 494.8, 12800);
+
+    at = end;
+    ASSERT_TRUE(Next(at, end));
+    EXPECT_NEAR((end - at) / (double)kRate, 0.501, 0.002) << "a gap between two queued sounds";
+    Check("queued, first", at, 0.24, 0, 247.4, 12800);
+    Check("queued, second", at + kRate * 26 / 100, 0.23, 0, 494.8, 12800);
+
+    at = end;
+    ASSERT_TRUE(Next(at, end));
+    EXPECT_NEAR((end - at) / (double)kRate, 1.0, 0.06);
+    Check("endless", at, 0.4, 0, 247.4, 12800);
+    Check("after ADCMD_PERVOL", end - kRate * 4 / 10, 0.39, 0, 494.8, 6400);
+
+    at = end;
+    ASSERT_TRUE(Next(at, end));
+    EXPECT_NEAR((end - at) / (double)kRate, 0.5, 0.06);
+    Check("registers", at, 0.4, 1, 329.9, 12800);
+}
+
 int main(int argc, char **argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();

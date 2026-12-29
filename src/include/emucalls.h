@@ -208,7 +208,7 @@
 /*
  * Audio Device emucalls (3600-3699)
  */
-#define EMU_CALL_AUDIO_PLAY        3600  /* Queue hosted audio fragment: d1=(cycles<<8)|channel, d2=data, d3=len, d4=period, d5=volume */
+#define EMU_CALL_AUDIO_PLAY        3600  /* Queue hosted audio fragment: d1=(cycles<<8)|channel, d2=data, d3=len, d4=period, d5=volume; len 0: d2=1 new period/volume, d2=0 stop */
 
 /*
  * Console Device emucalls (4000-4099)

@@ -295,18 +295,6 @@ typedef struct timer_request_s {
     uint64_t wake_time_us;
 } timer_request_t;
 
-#ifdef SDL2_FOUND
-#define AUDIO_HOST_CHANNELS 4
-typedef struct audio_channel_state_s {
-    bool active;
-    uint8_t channel;
-    uint16_t volume;
-    uint16_t period;
-    uint32_t length;
-    uint32_t cycles;
-} audio_channel_state_t;
-#endif
-
 typedef struct notify_entry_s {
     bool in_use;
     uint32_t notify68k;
@@ -363,11 +351,6 @@ extern lock_entry_t        g_locks[];
 extern record_lock_entry_t g_record_locks[];
 extern timer_request_t     g_timer_queue[];
 extern notify_entry_t      g_notify_requests[];
-#ifdef SDL2_FOUND
-extern audio_channel_state_t g_audio_channels[];
-extern SDL_AudioDeviceID     g_audio_device;
-extern bool                  g_audio_initialized;
-#endif
 
 /* Pending-breakpoint type (used by lxa.c debugger + lxa_dispatch.c op_illg) */
 typedef struct pending_bp_s pending_bp_t;
@@ -476,9 +459,6 @@ int _trackdisk_write(uint32_t unit, uint32_t data_ptr, uint32_t length, uint32_t
 int _trackdisk_format(uint32_t unit, uint32_t data_ptr, uint32_t length, uint32_t offset, uint32_t is_ext);
 int _trackdisk_seek(uint32_t unit, uint32_t offset, uint32_t is_ext);
 
-void _audio_queue_fragment(uint32_t packed, uint32_t data_ptr, uint32_t length,
-                            uint32_t period, uint32_t volume);
-
 bool lxa_host_console_enqueue_char(char ch);
 bool lxa_host_console_enqueue_rawkey(int rawkey, int qualifier, bool down);
 
@@ -501,7 +481,5 @@ extern uint64_t g_profile_ns[LXA_PROFILE_MAX_EMUCALL];
 #define CSI_BUF_LEN  64
 #define CSI_MAX_PARAMS 8
 
-/* From lxa_dos_host.c - audio shutdown (called from lxa.c main cleanup) */
-void _audio_shutdown(void);
 
 #endif /* LXA_INTERNAL_H */

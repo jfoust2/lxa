@@ -1,0 +1,7 @@
+library without a Resident = TRUE
+ version = 1
+ open count = 1
+no such device: -1
+device: 0 probedisk.device 1 1
+device, full path: 0 probedisk.device 1 1
+device without a Resident: 0 probedisk.device 1 1

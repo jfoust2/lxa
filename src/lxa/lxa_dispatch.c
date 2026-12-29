@@ -15,6 +15,7 @@
 #include "lxa_missing.h"
 #include "lxa_unimpl.h"
 #include "lxa_override.h"
+#include "lxa_audio.h"
 #include "lxa_rtg_host.h"
 #include "lxa_gfxhost.h"
 #include "amiga_ieee.h"
@@ -3190,7 +3191,12 @@ int op_illg(int level)
             uint32_t period = m68k_get_reg(NULL, M68K_REG_D4);
             uint32_t volume = m68k_get_reg(NULL, M68K_REG_D5);
 
-            _audio_queue_fragment(packed, data_ptr, length, period, volume);
+            if (length)
+                lxa_audio_play(packed & 0xff, data_ptr, length, packed >> 8, period, volume);
+            else if (data_ptr)
+                lxa_audio_pervol(packed & 0xff, period, volume);
+            else
+                lxa_audio_stop(packed & 0xff);
             m68k_set_reg(M68K_REG_D0, 1);
             break;
         }
