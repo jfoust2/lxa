@@ -723,8 +723,7 @@ int op_illg(int level)
                 (g_intena & INTENA_MASTER) && (g_intena & INTENA_VBLANK))
             {
                 g_pending_irq &= ~(1 << 3);
-                m68k_set_irq(0);    /* Musashi edge-trigger: lower first */
-                m68k_set_irq(3);
+                lxa_irq_vblank(true);
             }
             
             /* Phase 201: real-time mode sleeps 1 ms.  On the virtual clock

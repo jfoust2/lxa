@@ -538,6 +538,51 @@ static void _blitter_execute (uint16_t width_words, uint16_t height)
 
 
 /*
+ * The CPU's interrupt line.  The vertical blank (level 3) is latched until
+ * the CPU takes it, which it does not while INTENA forbids it.  The others are the chips': CIA-A (level 2), Paula's
+ * audio channels (level 4) and CIA-B (level 6).  Their line is up as long as
+ * INTREQ and INTENA have a bit in common, so a handler ends the interrupt by
+ * clearing INTREQ, and one that comes during a higher one or a Disable()
+ * waits.
+ */
+#define INTREQ_CHIPS (INTREQ_PORTS | INTREQ_AUDIO | INTREQ_EXTER)
+
+static bool s_irq_vblank;
+
+static unsigned int _irq_level(void)
+{
+    uint16_t on = (g_intena & INTENA_MASTER) ? g_intena & g_intreq : 0;
+
+    if (on & INTREQ_EXTER)
+        return 6;
+    if (on & INTREQ_AUDIO)
+        return 4;
+    if (s_irq_vblank && (g_intena & INTENA_MASTER) && (g_intena & INTENA_VBLANK))
+        return 3;
+    return (on & INTREQ_PORTS) ? 2 : 0;
+}
+
+/* an interrupt of the chips is requested and enabled */
+bool lxa_irq_chips(void)
+{
+    return (g_intena & INTENA_MASTER) && (g_intena & g_intreq & INTREQ_CHIPS);
+}
+
+void lxa_irq_vblank(bool on)
+{
+    s_irq_vblank = on;
+    m68k_set_irq(_irq_level());
+}
+
+/* Musashi took an interrupt: the level that is still requested */
+unsigned int lxa_irq_taken(unsigned int level)
+{
+    if (level == 3)
+        s_irq_vblank = false;
+    return _irq_level();
+}
+
+/*
  * Paula audio DMA timing (Phase 237c; the sound itself: lxa_audio.c).  The
  * channels run: a channel whose DMA is switched on loads AUDxLC/AUDxLEN
  * and requests its interrupt (INTREQ bit 7 + x) at once, and again each
@@ -545,22 +590,81 @@ static void _blitter_execute (uint16_t width_words, uint16_t height)
  * samples of AUDxPER colour clocks each) and restarts it (HRM, Audio
  * Hardware: "the interrupt occurs when the location and length registers
  * have been read").  Fish DeluxeBeep plays its sound by hitting the
- * hardware and busy-waits on INTREQR for the audio interrupt bits.
- * The requests are computed when INTREQR is read.
+ * hardware and busy-waits on INTREQR for the audio interrupt bits; players
+ * have a handler that sets the next buffer (probe exec/audiovec).  Times
+ * are nanoseconds of the emulated clock, or of the host's in real-time mode.
  */
 static struct {
     uint16_t len, per;
     bool     on, last;
-    uint64_t next;          /* cycle of the next interrupt request */
+    uint64_t next;          /* time of the next interrupt request */
 } g_aud[4];
 
-static uint64_t _aud_buffer_cycles(int ch)
+#define AUD_SECOND 1000000000ull
+
+static uint64_t _aud_ns(int ch, uint64_t samples)
 {
-    uint32_t cpf = vclock_cycles_per_frame();
-    uint64_t len = g_aud[ch].len ? g_aud[ch].len : 65536u;
     uint64_t per = g_aud[ch].per < 124 ? 124 : g_aud[ch].per;
-    uint64_t c = len * 2u * per * cpf / (BEAM_LINES * BEAM_HCLOCKS);
-    return c ? c : 1;
+    return samples * per * AUD_SECOND / (g_ntsc ? 3579545u : 3546895u);
+}
+
+void paula_audio_reset(void)
+{
+    memset(g_aud, 0, sizeof(g_aud));
+    cia_reset();
+    s_irq_vblank = false;
+    g_intena = INTENA_BOOT;
+    g_intreq = 0;
+}
+
+/* cycles until the next interrupt the program listens to, at most max */
+static uint32_t _irq_cycles(uint32_t max)
+{
+    uint64_t now, d, next = cia_next(g_intena);
+
+    for (int ch = 0; ch < 4; ch++)
+        if (g_aud[ch].on && (g_intena & (0x0080u << ch)) && g_aud[ch].next < next)
+            next = g_aud[ch].next;
+    if (next == UINT64_MAX)
+        return max;
+    now = vclock_now_us() * 1000u;
+    d = next > now ? next - now : 0;
+    if (d >= AUD_SECOND)
+        return max;
+    /* the clock has microseconds: one more, so that it is due then */
+    d = (d / 1000u + 1u) * vclock_cpu_hz() / 1000000u + 1u;
+    return d < max ? (uint32_t)d : max;
+}
+
+/* before the CPU runs: raise what is due; the cycles to run at most */
+uint32_t paula_audio_slice(uint32_t cycles)
+{
+    paula_audio_update();
+    return _irq_cycles(cycles);
+}
+
+/* a register changed: has the running slice become too long? */
+void lxa_irq_changed(void)
+{
+    uint64_t end = vclock_slice_end(), now = vclock_cycles();
+
+    g_intreq |= cia_update();       /* a CIA holds its line until it is read */
+    m68k_set_irq(_irq_level());
+    if (_irq_level() || (end > now + 200u && _irq_cycles((uint32_t)(end - now)) + 100u < end - now))
+        vclock_end_timeslice();
+}
+
+/* a new period holds for the rest of the buffer too */
+static void _aud_period(int ch, uint16_t per)
+{
+    uint64_t now = vclock_now_us() * 1000u;
+    uint32_t old = g_aud[ch].per < 124 ? 124 : g_aud[ch].per;
+
+    g_aud[ch].per = per;
+    if (g_aud[ch].on && g_aud[ch].next > now && old != per) {
+        g_aud[ch].next = now + (uint64_t)((double)(g_aud[ch].next - now) * (per < 124 ? 124 : per) / old);
+        lxa_irq_changed();
+    }
 }
 
 static void _aud_dma_changed(uint16_t old_dmacon)
@@ -568,39 +672,63 @@ static void _aud_dma_changed(uint16_t old_dmacon)
     for (int ch = 0; ch < 4; ch++) {
         bool was = (old_dmacon & 0x0200) && (old_dmacon & (1u << ch));
         bool is = (g_dmacon & 0x0200) && (g_dmacon & (1u << ch));
-        if (is != was)
-            lxa_audio_dma((uint32_t)ch, is);
-        if (is && !was) {
-            g_aud[ch].on = true;
-            g_aud[ch].last = false;
-            g_aud[ch].next = vclock_cycles();
-        } else if (was && !is) {
-            /* manual mode: one more request when the word being played
-             * (two samples) is done - nobody writes AUDxDAT, so it is
-             * the last (probe exec/audioirq) */
-            uint32_t cpf = vclock_cycles_per_frame();
-            uint64_t per = g_aud[ch].per < 124 ? 124 : g_aud[ch].per;
-            g_aud[ch].on = true;
-            g_aud[ch].last = true;
-            g_aud[ch].next = vclock_cycles() + 2u * per * cpf / (BEAM_LINES * BEAM_HCLOCKS);
-        }
+        if (is == was)
+            continue;
+        paula_audio_update();
+        if (!is)
+            lxa_audio_dma_off((uint32_t)ch);
+        g_aud[ch].on = true;
+        g_aud[ch].last = !is;
+        g_aud[ch].next = vclock_now_us() * 1000u;
+        if (!is)    /* manual mode: requests again after each word (two samples) */
+            g_aud[ch].next += _aud_ns(ch, 2);
+        paula_audio_update();
+        lxa_irq_changed();
     }
 }
 
 void paula_audio_update(void)
 {
-    uint64_t now = vclock_cycles();
-    for (int ch = 0; ch < 4; ch++) {
-        if (!g_aud[ch].on || now < g_aud[ch].next)
-            continue;
-        g_intreq |= (uint16_t)(0x0080u << ch);
-        if (g_aud[ch].last) {
-            g_aud[ch].on = false;
-            continue;
-        }
-        uint64_t step = _aud_buffer_cycles(ch);
-        g_aud[ch].next += ((now - g_aud[ch].next) / step + 1) * step;
+    uint64_t now;
+    uint16_t cia = cia_update();
+    bool changed = false;
+
+    if (cia & ~g_intreq) {
+        g_intreq |= cia;
+        m68k_set_irq(_irq_level());
     }
+    if (!g_aud[0].on && !g_aud[1].on && !g_aud[2].on && !g_aud[3].on)
+        return;
+    now = vclock_now_us() * 1000u;
+    for (;;) {
+        int ch = -1;
+
+        for (int i = 0; i < 4; i++) {
+            if (!g_aud[i].on || g_aud[i].next > now)
+                continue;
+            if (now - g_aud[i].next > AUD_SECOND)   /* the host slept */
+                g_aud[i].next = now;
+            if (ch < 0 || g_aud[i].next < g_aud[ch].next)
+                ch = i;
+        }
+        if (ch < 0)
+            break;
+        if (g_aud[ch].last) {
+            /* the channel stops when nobody answered its last request */
+            if (g_intreq & (0x0080u << ch)) {
+                g_aud[ch].on = false;
+                continue;
+            }
+            g_aud[ch].next += _aud_ns(ch, 2);
+        } else {
+            lxa_audio_reload((uint32_t)ch, g_aud[ch].next);
+            g_aud[ch].next += _aud_ns(ch, (g_aud[ch].len ? g_aud[ch].len : 65536u) * 2u);
+        }
+        g_intreq |= (uint16_t)(0x0080u << ch);
+        changed = true;
+    }
+    if (changed)
+        m68k_set_irq(_irq_level());
 }
 
 void _handle_custom_write (uint16_t reg, uint16_t value);
@@ -640,8 +768,7 @@ void _handle_custom_write (uint16_t reg, uint16_t value)
                     (g_pending_irq & (1 << 3)))
                 {
                     g_pending_irq &= ~(1 << 3);
-                    m68k_set_irq(0);    /* Musashi edge-trigger: lower first */
-                    m68k_set_irq(3);
+                    lxa_irq_vblank(true);
                 }
             }
             else
@@ -651,6 +778,7 @@ void _handle_custom_write (uint16_t reg, uint16_t value)
             }
 
             DPRINTF (LOG_DEBUG, "lxa: _handle_custom_write -> INTENA=0x%04x\n", g_intena);
+            lxa_irq_changed();
 
             break;
         }
@@ -687,6 +815,7 @@ void _handle_custom_write (uint16_t reg, uint16_t value)
                 g_intreq &= ~(value & 0x7fff);
             }
             DPRINTF (LOG_DEBUG, "lxa: _handle_custom_write -> INTREQ=0x%04x\n", g_intreq);
+            lxa_irq_changed();
             break;
         }
         case CUSTOM_REG_COPJMP1:
@@ -716,15 +845,18 @@ void _handle_custom_write (uint16_t reg, uint16_t value)
         case 0x0a0: case 0x0b0: case 0x0c0: case 0x0d0:     /* AUDxLC */
         case 0x0a2: case 0x0b2: case 0x0c2: case 0x0d2:
         case 0x0a8: case 0x0b8: case 0x0c8: case 0x0d8:     /* AUDxVOL */
+            paula_audio_update();
             lxa_audio_register(reg, value);
             break;
         case 0x0a4: case 0x0b4: case 0x0c4: case 0x0d4:     /* AUDxLEN */
+            paula_audio_update();
             lxa_audio_register(reg, value);
             g_aud[(reg - 0x0a0) >> 4].len = value;
             break;
         case 0x0a6: case 0x0b6: case 0x0c6: case 0x0d6:     /* AUDxPER */
+            paula_audio_update();
             lxa_audio_register(reg, value);
-            g_aud[(reg - 0x0a0) >> 4].per = value;
+            _aud_period((reg - 0x0a0) >> 4, value);
             break;
         case CUSTOM_REG_ADKCON:
         case CUSTOM_REG_POTGO:

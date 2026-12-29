@@ -1,0 +1,39 @@
+-- requested by software
+-- one
+ channel = 1
+D1 = 0x00000100
+A0 = 0x00dff000
+A1 is_Data = 1
+A5 is_Code = 1
+A6 ExecBase = 1
+SR = 0x00002400
+served once = 1
+-- all four at once
+while not enabled = 0
+-- order
+ channel = 1
+ channel = 3
+ channel = 0
+ channel = 2
+D1 of channel 0 = 0x00000280
+D1 of channel 1 = 0x00000780
+D1 of channel 2 = 0x00000200
+D1 of channel 3 = 0x00000680
+-- Disable()
+disabled = 0
+-- enabled
+ channel = 2
+-- Signal() and Cause()
+signal came = 1
+soft interrupts = 1
+inside the handler = 0
+-- a playing channel
+16 to 20 in half a second = 1
+woken = 10
+once each buffer = 1
+half the length: 33 to 39 = 1
+half the period: 67 to 75 = 1
+after it was stopped: over 500 = 1
+-- byte writes
+even address = 0x00000180
+odd address = 0x00000280

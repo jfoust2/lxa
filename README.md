@@ -246,6 +246,12 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.24** (2026-12-28) - Music players.
+- Programs get the audio interrupts: a handler set with `SetIntVector()` for AUD0-AUD3 (or put into the vector at $70) runs when a channel starts its buffer. Order of the channels, registers, `Disable()`, `Signal()` and `Cause()` from a handler as on AmigaOS 3.1 (probe `exec/audiovec`).
+- The timers and clocks of the two CIA chips (`src/lxa/lxa_cia.c`), which most music players use for their tempo, with the interrupts of `ciaa.resource` and `ciab.resource`, `AddIntServer()` for PORTS and EXTER, and the vectors at $68 and $78 (probe `exec/ciatimer`). Before, such players loaded their song and stayed silent.
+- A single byte written to a custom chip register works, in both halves of the word as on the machine; such writes were ignored.
+- Tested against recordings from AmigaOS 3.1: OctaMEDPlayer 1.01 and 3.00 (four and eight channels, Fish 533 and 688) and the SMUS player of Fish 269 keep exactly the same tempo, also in real time.
+
 **Version 0.17.23** (2026-12-28) - Sound and speech.
 - Sound output is new (`src/lxa/lxa_audio.c`): four voices in stereo at their real pitch, loudness and length, without gaps between queued sounds. Before, every sound was played at one fixed speed, long ones were cut off, and programs that use the sound registers directly were silent. `LXA_AUDIO_WAV=<file>` records it. Checked against a recording of the same program on AmigaOS 3.1 (test `ToneTest`).
 - Commodore's own `translator.library` and `narrator.device` (31 and 33, 1985/86), which many programs have on their disks, are used when they are in `LIBS:` and `DEVS:`, and speak as on AmigaOS 3.1: same phonemes, same length, matching sound. lxa's stand-ins, which make no sound, are used only when there are no originals.
@@ -619,7 +625,7 @@ See [roadmap.md](roadmap.md) for detailed status and future plans.
 - Third-party libraries such as `dopus.library` are not shipped and must be installed on disk in `LIBS:`. Stub disk libraries are provided for `amigaguide.library`, `req.library`, `reqtools.library`, `powerpacker.library`, and `arp.library` (apps can OpenLibrary them but all functions return safe failure values).
 - RTG: enabled per run (`--rtg`, `LXA_RTG=1`, `config.rtg`). `Picasso96API.library` and `cybergraphics.library` are lxa's own; menus of windows on the 8-bit RTG Workbench still highlight differently from the reference (Phase 256).
 - Networking: Not implemented.
-- Audio: the four voices are mixed at their real pitch and volume; ADKCON modulation, writes to AUDxDAT and audio interrupts for programs that use the hardware directly are missing.
+- Audio: the four voices are mixed at their real pitch and volume; ADKCON modulation and writes to AUDxDAT are missing.
 
 ## Troubleshooting
 

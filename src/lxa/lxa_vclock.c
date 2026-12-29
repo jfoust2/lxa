@@ -9,6 +9,7 @@
 #include <signal.h>
 
 #include "lxa_vclock.h"
+#include "lxa_audio.h"
 #include "m68k.h"
 
 static bool     s_deterministic = false;
@@ -187,7 +188,8 @@ void vclock_idle(bool system_idle)
 #ifdef _WIN32
         lxa_win32_poll_alarm();
 #endif
-        if ((g_pending_irq & (1 << 3)) && s_in_execute)
+        paula_audio_update();
+        if (((g_pending_irq & (1 << 3)) || lxa_irq_chips()) && s_in_execute)
             vclock_end_timeslice();
         return;
     }

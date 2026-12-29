@@ -15,6 +15,8 @@
     .set IDNestCnt      , 294
     .set TDNestCnt      , 295
     .set TaskReady      , 406
+    .set IntVects       , 84
+    .set SoftIntPad     , 448                     | SoftInts[0].sh_Pad
 
     /* Task structure offsets */
     .set tc_Flags       , 14
@@ -384,6 +386,112 @@ _handleIRQ3:
     bset.b      #7, SysFlags(a6)
     movem.l     (sp)+, d0-d2/a0-a2/a6               | restore registers
     rte
+
+/*
+ * Level 4, the audio interrupts.  As exec does it (probe exec/audiovec): the
+ * first of channels 1, 3, 0, 2 that is requested and enabled gets the
+ * interrupt; its handler is called with D1 = INTENAR & INTREQR, A0 = custom
+ * chips, A1 = is_Data, A5 = is_Code, A6 = ExecBase, and clears its request.
+ * What it Cause()s runs after it.
+ */
+    .global _handleIRQ4
+_handleIRQ4:
+    /* a program without the system puts its handler into the table at $70
+     * (compare TRAP_VECTOR) */
+    move.l      0x70, -(sp)
+    beq.s       1f
+    cmp.l       #_handleIRQ4, (sp)
+    beq.s       1f
+    rts
+1:  addq.l      #4, sp
+    movem.l     d0-d2/a0-a2/a5-a6, -(sp)
+    lea         0xdff000, a0
+    move.l      4, a6
+    move.w      0x1c(a0), d1                        | INTENAR
+    btst        #14, d1
+    beq.w       9f
+    and.w       0x1e(a0), d1                        | INTREQR
+    and.l       #0x0780, d1
+    beq.w       9f
+    moveq       #8, d0
+    btst        d0, d1                              | channel 1
+    bne.s       2f
+    moveq       #10, d0
+    btst        d0, d1                              | channel 3
+    bne.s       2f
+    moveq       #7, d0
+    btst        d0, d1                              | channel 0
+    bne.s       2f
+    moveq       #9, d0                              | channel 2
+2:  move.w      d0, d2
+    mulu        #12, d2                             | sizeof(struct IntVector)
+    lea         IntVects(a6, d2.w), a2                    | SysBase->IntVects[d0]
+    move.l      4(a2), d2                           | iv_Code
+    beq.s       3f
+    addq.l      #1, d2
+    bne.s       4f
+3:  moveq       #0, d1                              | no handler: clear the request
+    bset        d0, d1
+    move.w      d1, 0x9c(a0)
+    bra.s       9f
+4:  move.w      SoftIntPad(a6), -(sp)        | Cause() leaves its work to us
+    move.w      #1, SoftIntPad(a6)
+    move.l      (a2), a1
+    move.l      4(a2), a5
+    jsr         (a5)
+irq_done:
+    move.l      4, a6
+    move.w      (sp)+, SoftIntPad(a6)
+    bne.s       9f
+    btst.b      #5, SysFlags(a6)                    | LXA_SFF_SINT
+    beq.s       9f
+    move.w      8*4(sp), d0                         | interrupted another interrupt?
+    and.w       #0x0700, d0
+    bne.s       9f                                  | then the next Enable() runs them
+    move.w      #0x2100, sr
+    move.l      a6, -(sp)
+    jsr         _exec_run_softints
+    addq.l      #4, sp
+    move.l      4, a6
+9:
+    btst.b      #5, 8*4(sp)                         | as handleIRQ3
+    bne.s       3f
+    tst.b       TDNestCnt(a6)
+    bge.s       3f
+    movem.l     (sp)+, d0-d2/a0-a2/a5-a6
+    bra         _exec_Schedule
+3:  bset.b      #7, SysFlags(a6)
+    movem.l     (sp)+, d0-d2/a0-a2/a5-a6
+    rte
+
+/*
+ * Levels 2 and 6: the CIA chips, INTREQ PORTS and EXTER.  exec.c calls the
+ * handlers of ciaa.resource or ciab.resource and the interrupt's servers
+ * (probe exec/ciatimer).
+ */
+    .macro CIA_IRQ vector, handler, int
+    move.l      \vector, -(sp)                      | as in handleIRQ4
+    beq.s       1f
+    cmp.l       #\handler, (sp)
+    beq.s       1f
+    rts
+1:  addq.l      #4, sp
+    movem.l     d0-d2/a0-a2/a5-a6, -(sp)
+    move.l      4, a6
+    move.w      SoftIntPad(a6), -(sp)
+    move.w      #1, SoftIntPad(a6)
+    pea         \int
+    jsr         __exec_CIAInterrupt
+    addq.l      #4, sp
+    bra         irq_done
+    .endm
+
+    .global _handleIRQ2
+_handleIRQ2:
+    CIA_IRQ 0x68, _handleIRQ2, 3
+    .global _handleIRQ6
+_handleIRQ6:
+    CIA_IRQ 0x78, _handleIRQ6, 13
 
     .globl _exec_Supervisor
 _exec_Supervisor:

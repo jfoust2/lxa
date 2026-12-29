@@ -153,7 +153,6 @@ struct ExecIntVectorState
 {
     struct List server_list;
     struct Interrupt *direct_interrupt;
-    APTR direct_data;
 };
 
 static struct ExecIntVectorState g_IntVectorState[16];
@@ -236,6 +235,23 @@ static BOOL exec_interrupt_server_is_linked(struct List *server_chain,
     return FALSE;
 }
 
+/* ciaa.resource and ciab.resource */
+static struct LxaCIAResource *g_cia[2];
+
+/* the interrupt control register of the chip */
+static volatile UBYTE *cia_icr(struct LxaCIAResource *cia)
+{
+    return (volatile UBYTE *)(cia == g_cia[1] ? 0xbfdd00 : 0xbfed01);
+}
+
+/* a request by software interrupts like one of the chip (handlers rely on
+ * running in the interrupt); while interrupts are disabled it waits */
+static void cia_request(struct LxaCIAResource *cia)
+{
+    if (cia->active_mask & cia->enable_mask)
+        *(volatile UWORD *)0xdff09c = 0x8000 | (cia == g_cia[1] ? 0x2000 : 0x0008);
+}
+
 static BOOL cia_icr_bit_valid(LONG iCRBit)
 {
     return iCRBit >= 0 && iCRBit < 5;
@@ -262,6 +278,7 @@ static struct Interrupt *_cia_AddICRVector(register struct Library *resource __a
         cia->iv[iCRBit].iv_Code = interrupt->is_Code;
         cia->iv[iCRBit].iv_Node = &interrupt->is_Node;
         cia->enable_mask |= (1U << iCRBit);
+        *cia_icr(cia) = 0x80 | (1U << iCRBit);
     }
 
     return old;
@@ -286,6 +303,7 @@ static VOID _cia_RemICRVector(register struct Library *resource __asm("a6"),
         cia->iv[iCRBit].iv_Code = NULL;
         cia->iv[iCRBit].iv_Node = NULL;
         cia->enable_mask &= ~(1U << iCRBit);
+        *cia_icr(cia) = 1U << iCRBit;
     }
 }
 
@@ -306,29 +324,26 @@ static WORD _cia_AbleICR(register struct Library *resource __asm("a6"),
     if (mask & 0x80)
     {
         cia->enable_mask |= (UBYTE)(mask & 0x1f);
-        cia_service(cia);   /* enabling a pending request interrupts at once */
     }
     else
     {
         cia->enable_mask &= (UBYTE)~mask;
     }
+    *cia_icr(cia) = (UBYTE)(mask & 0x9f);
+    cia_request(cia);   /* enabling a pending request interrupts at once */
 
     return old_mask;
 }
 
 /*
- * Service pending CIA requests the way the CIA interrupt server does: every
- * bit that is both requested and enabled runs its handler (A1 = is_Data,
- * A5 = is_Code, A6 = SysBase) and is acknowledged.  While interrupts are
- * disabled the request stays pending, as on the hardware.
+ * Service pending CIA requests, called from the CIA's interrupt: every bit
+ * that is both requested and enabled runs its handler (A1 = is_Data, A5 =
+ * is_Code, A6 = SysBase) and is acknowledged.
  */
 static void cia_service(struct LxaCIAResource *cia)
 {
     struct ExecBase *SysBase = *(struct ExecBase **)4;
     LONG bit;
-
-    if (SysBase->IDNestCnt >= 0)
-        return;
 
     for (bit = 0; bit < 5; bit++)
     {
@@ -375,7 +390,7 @@ static WORD _cia_SetICR(register struct Library *resource __asm("a6"),
     if (mask & 0x80)
     {
         cia->active_mask |= (UBYTE)(mask & 0x1f);
-        cia_service(cia);
+        cia_request(cia);
     }
     else
     {
@@ -447,6 +462,7 @@ static struct Library *exec_create_cia_resource(struct ExecBase *SysBase,
         cia_set_owner(cia, CIAICRB_FLG, &g_cia_owners[3]);
     }
 
+    g_cia[name[3] != 'a'] = cia;
     AddTail(&SysBase->ResourceList, (struct Node *)&cia->lib);
     return &cia->lib;
 }
@@ -712,7 +728,6 @@ static void exec_init_int_vector_state(struct ExecBase *SysBase,
     NEWLIST(&state->server_list);
     state->server_list.lh_Type = NT_INTERRUPT;
     state->direct_interrupt = NULL;
-    state->direct_data = (APTR)~0;
 
     SysBase->IntVects[int_number].iv_Data = &state->server_list;
     SysBase->IntVects[int_number].iv_Code = (APTR)~0;
@@ -737,12 +752,10 @@ static struct Interrupt *exec_set_int_vector_state(struct ExecBase *SysBase,
 
     if (interrupt)
     {
-        state->direct_data = interrupt->is_Data;
         SysBase->IntVects[int_number].iv_Code = interrupt->is_Code;
     }
     else
     {
-        state->direct_data = (APTR)~0;
         SysBase->IntVects[int_number].iv_Code = (APTR)~0;
     }
 
@@ -774,12 +787,13 @@ static void exec_add_interrupt_server(struct ExecBase *SysBase,
  * bits) in priority order; a server returning non-zero (Z flag clear) ends
  * the chain.
  */
-VOID _exec_VBlankServers(void)
+static VOID exec_int_servers(LONG int_number)
 {
-    struct List *chain = &g_IntVectorState[INTB_VERTB].server_list;
+    struct List *chain = &g_IntVectorState[int_number].server_list;
     struct Node *node;
     struct Node *next;
     struct ExecBase *sysbase = *(struct ExecBase **)4;
+    ULONG bits = 1UL << int_number;
 
     for (node = chain->lh_Head; node && (next = node->ln_Succ); node = next)
     {
@@ -795,17 +809,39 @@ VOID _exec_VBlankServers(void)
             "move.l  %2,a1\n\t"
             "move.l  %3,a6\n\t"
             "move.l  #0xdff000,a0\n\t"
-            "moveq   #0x20,d1\n\t"
+            "move.l  %4,d1\n\t"
             "jsr     (a5)\n\t"
             "movem.l (sp)+,a5/a6"
             : "=r" (result)
-            : "r" (irq->is_Code), "r" (irq->is_Data), "r" (sysbase)
+            : "r" (irq->is_Code), "r" (irq->is_Data), "r" (sysbase), "r" (bits)
             : "a0", "a1", "d1", "memory", "cc"
         );
 
         if (result)
             break;
     }
+}
+
+VOID _exec_VBlankServers(void)
+{
+    exec_int_servers(INTB_VERTB);
+}
+
+/*
+ * Level 2 (PORTS, CIA-A) and level 6 (EXTER, CIA-B), called from
+ * exceptions.s: the requests are read from the chip, which clears them
+ * there, and their handlers run; then the servers of the interrupt.
+ */
+VOID _exec_CIAInterrupt(LONG int_number)
+{
+    struct LxaCIAResource *cia = g_cia[int_number == INTB_EXTER];
+
+    if (cia)
+        cia->active_mask |= *cia_icr(cia) & 0x1f;
+    *(volatile UWORD *)0xdff09c = 1U << int_number;
+    if (cia)
+        cia_service(cia);
+    exec_int_servers(int_number);
 }
 
 static void exec_remove_interrupt_server(struct ExecBase *SysBase,
@@ -1498,7 +1534,7 @@ void _exec_Debug ( register struct ExecBase * SysBase __asm("a6"),
 
 #define LXA_SFF_SAR (1 << 15)
 #define LXA_SFF_SINT (1 << 13)      /* a software interrupt waits */
-static void exec_run_softints(struct ExecBase *SysBase);
+void exec_run_softints(struct ExecBase *SysBase);   /* also exceptions.s */
 static void exec_preempt(struct ExecBase *SysBase);
 static void exec_exception_now(struct ExecBase *SysBase);
 
@@ -1737,7 +1773,7 @@ void _exec_RemIntServer ( register struct ExecBase * SysBase __asm("a6"),
  * none interrupts another (AmigaOS 3.1, probe exec/builders).  sh_Pad of the
  * first list is set while one runs.
  */
-static void exec_run_softints(struct ExecBase *SysBase)
+void exec_run_softints(struct ExecBase *SysBase)
 {
     int i;
 
@@ -6851,6 +6887,9 @@ void coldstart (void)
     p = (uint32_t*) 0x0000002c; *p = (uint32_t) handleVec11; // line 1111
 
     p = (uint32_t*) 0x0000006c; *p = (uint32_t) handleIRQ3;
+    p = (uint32_t*) 0x00000070; *p = (uint32_t) handleIRQ4;
+    p = (uint32_t*) 0x00000068; *p = (uint32_t) handleIRQ2;
+    p = (uint32_t*) 0x00000078; *p = (uint32_t) handleIRQ6;
 
     /* Setup trap vectors (trap #0 - trap #14)
      * Trap vectors are at 0x80-0xBC (vectors 32-47)

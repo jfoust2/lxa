@@ -229,7 +229,7 @@ pending_bp_t *_g_pending_bps = NULL;
 
 // interrupts
 
-uint16_t g_intena  = INTENA_MASTER | INTENA_VBLANK;
+uint16_t g_intena  = INTENA_BOOT;
 uint16_t g_intreq  = 0;
 
 /* DMA control shadow register.
@@ -435,6 +435,7 @@ void lxa_reset_host_state(void)
     g_console_input_head = 0;
     g_console_input_tail = 0;
     g_pending_irq = 0;
+    paula_audio_reset();
 
     /* Reset chipset shadow state so a previous in-process run does not
      * leak custom-register values (DMACON, COP1LC, palette) into the
@@ -1759,18 +1760,9 @@ int main(int argc, char **argv, char **envp)
 
             if ((g_intena & INTENA_MASTER) && (g_intena & INTENA_VBLANK))
             {
-                /* Clear pending flag and trigger interrupt.
-                 *
-                 * Phase 108c: Pulse the IRQ line (lower then raise) so Musashi
-                 * recognises a fresh edge.  Without this, consecutive VBlanks
-                 * at the same level are silently ignored because Musashi treats
-                 * same-level interrupts as edge-triggered.  This was already
-                 * fixed in lxa_run_cycles() (Phase 105) but the main interactive
-                 * loop was still missing the pulse, causing buttons in apps like
-                 * SysInfo to appear unresponsive in SDL mode. */
+                /* Clear the pending flag and trigger the interrupt. */
                 g_pending_irq &= ~(1 << 3);
-                m68k_set_irq(0);
-                m68k_set_irq(3);
+                lxa_irq_vblank(true);
             }
         }
 
@@ -1782,13 +1774,13 @@ int main(int argc, char **argv, char **envp)
          */
         if (deterministic)
         {
-            vclock_execute((int)vclock_cycles_to_next_frame());
+            vclock_execute((int)paula_audio_slice(vclock_cycles_to_next_frame()));
             if (vclock_frame_due())
                 g_pending_irq |= (1 << 3);
         }
         else
         {
-            vclock_execute(1000);
+            vclock_execute((int)paula_audio_slice(1000));
         }
     }
 

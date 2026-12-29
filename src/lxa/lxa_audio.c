@@ -51,7 +51,7 @@ typedef struct {
 
 static audio_voice_t g_voice[4];
 static uint64_t      g_out;             /* samples mixed so far */
-static uint64_t      g_start_us;
+static uint64_t      g_start_ns;
 static bool          g_started, g_active;
 static FILE         *g_wav;
 static uint32_t      g_wav_bytes;
@@ -107,13 +107,11 @@ static int voice_sample(audio_voice_t *v)
     }
 
     if (v->dma) {
-        out += (int8_t)m68k_read_memory_8(v->ptr + (uint32_t)v->dma_pos) * v->volume;
+        /* the restart of the buffer comes from Paula's clock (lxa_audio_reload) */
+        uint32_t pos = v->dma_pos < v->left ? (uint32_t)v->dma_pos : v->left - 1;
+
+        out += (int8_t)m68k_read_memory_8(v->ptr + pos) * v->volume;
         v->dma_pos += period_step(v->period);
-        while (v->dma_pos >= v->left) {
-            v->dma_pos -= v->left;
-            v->ptr = v->lc;
-            v->left = (v->len ? v->len : 65536u) * 2u;
-        }
     }
     return out;
 }
@@ -188,8 +186,8 @@ static void block_out(const int16_t *mix, uint32_t n, bool sound)
 #endif
 }
 
-/* mix up to the present */
-void lxa_audio_update(void)
+/* mix up to this time */
+static void mix_to(uint64_t ns)
 {
     uint64_t now;
 
@@ -197,7 +195,7 @@ void lxa_audio_update(void)
         const char *path = getenv("LXA_AUDIO_WAV");
 
         g_started = true;
-        g_start_us = vclock_now_us();
+        g_start_ns = ns;
         if (path && *path && (g_wav = fopen(path, "wb")))
             wav_header();
         g_active = g_wav != NULL;
@@ -205,7 +203,9 @@ void lxa_audio_update(void)
         g_active = g_active || config_get_audio_enabled();
 #endif
     }
-    now = (vclock_now_us() - g_start_us) * AUDIO_RATE / 1000000u;
+    if (ns <= g_start_ns)
+        return;
+    now = ((ns - g_start_ns) * AUDIO_RATE + 999999999u) / 1000000000u;
     if (now <= g_out)
         return;
 
@@ -234,7 +234,16 @@ void lxa_audio_update(void)
         }
         block_out(mix, n, sound);
     }
-    if (g_wav)
+}
+
+/* mix up to the present */
+void lxa_audio_update(void)
+{
+    uint64_t before = g_out;
+
+    paula_audio_update();
+    mix_to(vclock_now_us() * 1000u);
+    if (g_wav && g_out - before > AUDIO_RATE / 100)
         wav_header();
 }
 
@@ -302,16 +311,27 @@ void lxa_audio_register(uint16_t reg, uint16_t value)
     }
 }
 
-/* DMACON switched the DMA of a voice on or off */
-void lxa_audio_dma(uint32_t ch, bool on)
+/* Paula starts the buffer of a voice at this time */
+void lxa_audio_reload(uint32_t ch, uint64_t ns)
 {
     audio_voice_t *v = &g_voice[ch & 3];
 
-    lxa_audio_update();
-    v->dma = on;
-    v->dma_pos = 0;
+    mix_to(ns);
+    v->dma = true;
     v->ptr = v->lc;
     v->left = (v->len ? v->len : 65536u) * 2u;
+    /* the next output sample is a little later */
+    v->dma_pos = 0;
+    if (ns >= g_start_ns)
+        v->dma_pos = ((double)g_out / AUDIO_RATE - (double)(ns - g_start_ns) / 1e9) * AUDIO_RATE * period_step(v->period);
+    if (v->dma_pos < 0)
+        v->dma_pos = 0;
+}
+
+void lxa_audio_dma_off(uint32_t ch)
+{
+    lxa_audio_update();
+    g_voice[ch & 3].dma = false;
 }
 
 void lxa_audio_shutdown(void)

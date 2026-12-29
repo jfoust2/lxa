@@ -376,6 +376,11 @@ void _handle_custom_write_ext(uint16_t reg, uint16_t value);
 /* VPOSR / VHPOSR: the beam position derived from the emulated cycles */
 uint16_t custom_read_beam(uint16_t reg);
 void paula_audio_update(void);
+/* master, CIA-A, vertical blank, CIA-B */
+#define INTENA_BOOT  0x6028
+#define INTREQ_AUDIO 0x0780
+#define INTREQ_PORTS 0x0008     /* CIA-A */
+#define INTREQ_EXTER 0x2000     /* CIA-B */
 /* From lxa.c (debugger) */
 void _debug(uint32_t pc);
 void hexdump(int lvl, uint32_t offset, uint32_t len);

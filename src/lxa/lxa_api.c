@@ -487,6 +487,7 @@ int lxa_init(const lxa_config_t *config)
      * AmigaOS 3.1 (tests/probes/exec/lowmem) */
     m68k_write_memory_32(0, 0);
     g_pending_irq = 0;
+    paula_audio_reset();
 
     /* Set headless mode if requested */
     if (config->headless) {
@@ -748,17 +749,7 @@ static bool api_process_vblank(void)
     #define INTENA_VBLANK 0x0020
     if ((g_intena & INTENA_MASTER) && (g_intena & INTENA_VBLANK)) {
         g_pending_irq &= ~(1 << 3);
-        /*
-         * Lower the interrupt line first, then raise it again.
-         * Musashi treats same-level interrupts as edge-triggered:
-         * once the CPU acknowledges a level-3 interrupt, it won't
-         * re-trigger at the same level unless the line is lowered
-         * first.  Without this edge, a VBlank triggered while the
-         * previous ISR is still active (IPL=3) would be lost
-         * because the CPU considers it already acknowledged.
-         */
-        m68k_set_irq(0);
-        m68k_set_irq(3);
+        lxa_irq_vblank(true);
     } else {
         DPRINTF(LOG_DEBUG, "lxa_run_cycles: VBlank pending but INTENA blocked, g_intena=0x%04x\n",
                 g_intena);
@@ -779,13 +770,12 @@ static int api_run_cycles_deterministic(int cycles)
         if (g_pending_irq & (1 << 3)) {
             if (!api_process_vblank())
                 return 1;
-        } else {
-            m68k_set_irq(0);
         }
 
         int chunk = (int)vclock_cycles_to_next_frame();
         if (chunk > remaining)
             chunk = remaining;
+        chunk = (int)paula_audio_slice((uint32_t)chunk);
 
         int used = vclock_execute(chunk);
         remaining -= used > 0 ? used : chunk;
@@ -824,11 +814,16 @@ int lxa_run_cycles(int cycles)
             /* Process will happen on the next lxa_run_cycles call */
         }
 
-        m68k_set_irq(0);
+        lxa_irq_vblank(false);
     }
 
     /* Execute CPU cycles */
-    vclock_execute(cycles);
+    while (cycles > 0 && g_running) {
+        int used = vclock_execute((int)paula_audio_slice((uint32_t)cycles));
+        cycles -= used > 0 ? used : cycles;
+        if (g_pending_irq & (1 << 3))
+            break;
+    }
 
     if (!g_running) {
         DPRINTF(LOG_DEBUG, "lxa_run_cycles: g_running became false during m68k_execute\n");

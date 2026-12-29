@@ -2064,6 +2064,8 @@ m68k_read_memory_8(0x00ffff01);
 
 
 /* Service an interrupt request and start exception processing */
+unsigned int lxa_irq_taken(unsigned int level);
+
 static inline void m68ki_exception_interrupt(uint int_level)
 {
 	uint vector;
@@ -2130,8 +2132,8 @@ static inline void m68ki_exception_interrupt(uint int_level)
 	USE_CYCLES(CYC_EXCEPTION[vector]);
 
 #if !M68K_EMULATE_INT_ACK
-	/* Automatically clear IRQ if we are not using an acknowledge scheme */
-	CPU_INT_LEVEL = 0;
+	/* LXA: what is still requested once this one was taken (lxa_custom.c) */
+	CPU_INT_LEVEL = lxa_irq_taken(int_level) << 8;
 #endif /* M68K_EMULATE_INT_ACK */
 }
 

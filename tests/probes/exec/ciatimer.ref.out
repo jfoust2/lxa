@@ -1,0 +1,37 @@
+-- ciab.resource
+free timer = 1
+control = 0x00000001
+48 to 52 in a second = 1
+A1 is_Data = 1
+A5 is_Code = 1
+SR = 0x00002600
+counter below the latch = 1
+counter runs = 1
+twice as fast: 48 to 52 = 1
+woken each time = 1
+masked = 0
+stopped = 0
+one-shot started by the high byte = 1
+one-shot = 1
+stopped itself = 1
+counter reloaded = 0x00001000
+removed, free again = 1
+-- ciaa.resource
+free timer = 0
+control = 0x00000001
+48 to 52 in a second = 1
+A1 is_Data = 1
+A5 is_Code = 1
+SR = 0x00002200
+counter below the latch = 1
+counter runs = 1
+twice as fast: 48 to 52 = 1
+woken each time = 1
+masked = 0
+unmasked: at once = 1
+stopped = 0
+one-shot started by the high byte = 1
+one-shot = 1
+stopped itself = 1
+counter reloaded = 0x00001000
+removed, free again = 1
