@@ -1,0 +1,8 @@
+new window: none 0 0 0 0
+SetPointer: own 8 16 -3 -4
+SetPointer large: own 20 40 5 44
+SetPointer empty: own 0 0 0 0
+ClearPointer: none 0 0 0 0
+busy: own 8 16 -3 -4
+SetPointer: own 8 16 -1 -1
+SetWindowPointerA none: none 0 0 0 0

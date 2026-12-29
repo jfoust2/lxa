@@ -804,26 +804,6 @@ static struct Preferences *_intuition_copy_prefs(struct Preferences *dst,
     return dst;
 }
 
-static const UWORD _intuition_busy_pointer[] = {
-    0x0000, 0x0000,
-    0x0400, 0x07C0,
-    0x0000, 0x07C0,
-    0x0100, 0x0380,
-    0x0000, 0x07E0,
-    0x07C0, 0x1FF8,
-    0x1FF0, 0x3FEC,
-    0x3FF8, 0x7FDE,
-    0x3FF8, 0x7FBE,
-    0x7FFC, 0xFF7F,
-    0x7EFC, 0xFFFF,
-    0x7FFC, 0xFFFF,
-    0x3FF8, 0x7FFE,
-    0x3FF8, 0x7FFE,
-    0x1FF0, 0x3FFC,
-    0x07C0, 0x1FF8,
-    0x0000, 0x07E0,
-    0x0000, 0x0000
-};
 
 static int _intuition_ascii_casecmp(const char *a, const char *b)
 {
@@ -19019,9 +18999,11 @@ VOID _intuition_SetWindowPointerA ( register struct IntuitionBase * IntuitionBas
         }
     }
 
+    /* the busy pointer leaves the Window's pointer fields alone (AmigaOS
+     * 3.1, probe intuition/pointer) */
     if (busy)
-        _intuition_SetPointer(IntuitionBase, win, (UWORD *)_intuition_busy_pointer, 16, 16, -6, 0);
-    else if (pointer)
+        return;
+    if (pointer)
         _intuition_SetPointer(IntuitionBase, win, pointer, win->PtrHeight, win->PtrWidth, win->XOffset, win->YOffset);
     else
         _intuition_ClearPointer(IntuitionBase, win);

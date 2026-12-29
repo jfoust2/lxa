@@ -282,7 +282,7 @@ typedef struct record_lock_entry_s {
     bool in_use;
     dev_t dev;
     ino_t ino;
-    uint32_t owner_fh68k;
+    uint32_t owner_fd;       /* the handle's fh_Arg1 */
     uint64_t offset;
     uint64_t length;
     bool exclusive;

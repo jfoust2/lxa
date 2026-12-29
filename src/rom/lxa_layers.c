@@ -2718,7 +2718,7 @@ static VOID _layers_SortLayerCR ( register struct LayersBase *LayersBase __asm("
                                   register WORD               dx         __asm("d0"),
                                   register WORD               dy         __asm("d1"))
 {
-    struct ClipRect *sorted_head;
+    struct ClipRect *sorted_head = NULL;
     struct ClipRect *cur;
 
     DPRINTF(LOG_DEBUG, "_layers: SortLayerCR() layer=0x%08lx dx=%d dy=%d\n",
@@ -2727,74 +2727,34 @@ static VOID _layers_SortLayerCR ( register struct LayersBase *LayersBase __asm("
     if (!layer || !layer->ClipRect || !layer->ClipRect->Next)
         return;  /* 0 or 1 element — already sorted */
 
-    /* Insertion sort */
-    sorted_head = NULL;
+    /* An insertion sort that puts a ClipRect in front of its equals, as on
+     * AmigaOS 3.1 (probe layers/locks): by rows first when dy is not 0, then
+     * by columns; without dx rows of equal ClipRects are only reversed. */
     cur = layer->ClipRect;
-
     while (cur)
     {
         struct ClipRect *next = cur->Next;
-        struct ClipRect *prev = NULL;
-        struct ClipRect *scan = sorted_head;
-        BOOL insert_before;
+        struct ClipRect **at = &sorted_head;
 
-        /* Find insertion point */
-        while (scan)
+        while (*at)
         {
-            insert_before = FALSE;
+            struct ClipRect *scan = *at;
+            LONG d = 0;     /* > 0: cur belongs behind scan */
 
             if (dy > 0)
-            {
-                /* Scrolling down: process top ClipRects first (ascending MinY) */
-                if (cur->bounds.MinY < scan->bounds.MinY)
-                    insert_before = TRUE;
-                else if (cur->bounds.MinY == scan->bounds.MinY && dx > 0 &&
-                         cur->bounds.MinX < scan->bounds.MinX)
-                    insert_before = TRUE;
-                else if (cur->bounds.MinY == scan->bounds.MinY && dx < 0 &&
-                         cur->bounds.MaxX > scan->bounds.MaxX)
-                    insert_before = TRUE;
-            }
+                d = cur->bounds.MinY - scan->bounds.MinY;
             else if (dy < 0)
-            {
-                /* Scrolling up: process bottom ClipRects first (descending MaxY) */
-                if (cur->bounds.MaxY > scan->bounds.MaxY)
-                    insert_before = TRUE;
-                else if (cur->bounds.MaxY == scan->bounds.MaxY && dx > 0 &&
-                         cur->bounds.MinX < scan->bounds.MinX)
-                    insert_before = TRUE;
-                else if (cur->bounds.MaxY == scan->bounds.MaxY && dx < 0 &&
-                         cur->bounds.MaxX > scan->bounds.MaxX)
-                    insert_before = TRUE;
-            }
-            else
-            {
-                /* dy == 0: horizontal only */
-                if (dx > 0 && cur->bounds.MinX < scan->bounds.MinX)
-                    insert_before = TRUE;
-                else if (dx < 0 && cur->bounds.MaxX > scan->bounds.MaxX)
-                    insert_before = TRUE;
-            }
-
-            if (insert_before)
+                d = scan->bounds.MaxY - cur->bounds.MaxY;
+            if (!d && dx < 0)
+                d = scan->bounds.MaxX - cur->bounds.MaxX;
+            else if (!d && (dx > 0 || !dy))
+                d = cur->bounds.MinX - scan->bounds.MinX;
+            if (d <= 0)
                 break;
-
-            prev = scan;
-            scan = scan->Next;
+            at = &scan->Next;
         }
-
-        /* Insert cur before scan (after prev) */
-        if (prev)
-        {
-            cur->Next = prev->Next;
-            prev->Next = cur;
-        }
-        else
-        {
-            cur->Next = sorted_head;
-            sorted_head = cur;
-        }
-
+        cur->Next = *at;
+        *at = cur;
         cur = next;
     }
 

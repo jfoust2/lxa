@@ -1,0 +1,90 @@
+--- RAM disk
+FINDINPUT missing: 0, IoErr 205
+FINDOUTPUT: set
+WRITE: 10
+SEEK: 10
+SEEK behind the end: -1, IoErr 219
+SET_FILE_SIZE 5: 5
+EXAMINE_FH: set
+4pf-a 5 -3
+COPY_DIR_FH of a new file: 0, IoErr 202
+PARENT_FH: set
+SAME_LOCK parent, volume: set
+CHANGE_MODE fh shared: set
+END: set
+FINDINPUT: set
+FINDINPUT again: set
+READ: 5
+01234
+LOCK_RECORD: set
+LOCK_RECORD overlapping: 0, IoErr 241
+LOCK_RECORD behind: set
+FREE_RECORD other range: 0, IoErr 240
+FREE_RECORD: set
+FREE_RECORD second: set
+END second: set
+END: set
+FINDUPDATE: set
+END: set
+LOCATE_OBJECT: set
+LOCATE_OBJECT again: set
+SAME_LOCK: set
+SAME_LOCK different: 0, IoErr 0
+CHANGE_MODE lock exclusive: set
+FH_FROM_LOCK: set
+END: set
+INFO: set
+  state 82 bytes 1024 volume 1
+CURRENT_VOLUME: set
+IS_FILESYSTEM: set
+MAKE_LINK hard: set
+DELETE_OBJECT link: set
+unknown packet: 0, IoErr 209
+NIL: 0, IoErr 209
+DELETE_OBJECT: set
+DELETE_OBJECT: set
+--- FastFileSystem
+FINDINPUT missing: 0, IoErr 205
+FINDOUTPUT: set
+WRITE: 10
+SEEK: 10
+SEEK behind the end: -1, IoErr 219
+SET_FILE_SIZE 5: 5
+EXAMINE_FH: set
+4pf-a 5 -3
+COPY_DIR_FH of a new file: 0, IoErr 202
+PARENT_FH: set
+SAME_LOCK parent, volume: set
+CHANGE_MODE fh shared: set
+END: set
+FINDINPUT: set
+FINDINPUT again: set
+READ: 5
+01234
+LOCK_RECORD: set
+LOCK_RECORD overlapping: 0, IoErr 241
+LOCK_RECORD behind: set
+FREE_RECORD other range: 0, IoErr 240
+FREE_RECORD: set
+FREE_RECORD second: set
+END second: set
+END: set
+FINDUPDATE: set
+END: set
+LOCATE_OBJECT: set
+LOCATE_OBJECT again: set
+SAME_LOCK: set
+SAME_LOCK different: 0, IoErr 0
+CHANGE_MODE lock exclusive: set
+FH_FROM_LOCK: set
+END: set
+INFO: set
+  state 82 bytes 512 volume 1
+CURRENT_VOLUME: set
+IS_FILESYSTEM: set
+MAKE_LINK hard: set
+DELETE_OBJECT link: set
+unknown packet: 0, IoErr 209
+NIL: 0, IoErr 209
+DELETE_OBJECT: set
+DELETE_OBJECT: set

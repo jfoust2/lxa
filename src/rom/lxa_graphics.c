@@ -7730,37 +7730,33 @@ static VOID _graphics_MoveSprite ( register struct GfxBase * GfxBase __asm("a6")
  * an internal compiler error in m68k-amigaos-gcc when DPRINTF is optimized out
  * and the function becomes effectively empty with a5/a6 register constraints. */
 
-static VOID __attribute__((optimize("O0"))) _graphics_LockLayerRom ( register struct GfxBase * GfxBase __asm("a6"),
-                                                         register struct Layer * layer __asm("a5"))
-{
-    LXA_UNIMPLEMENTED("graphics", "LockLayerRom", "partial: no-op, layer is not locked (Phase 256)");
-
-    DPRINTF (LOG_DEBUG, "_graphics: LockLayerRom() layer=0x%08lx\n", (ULONG)layer);
-
-    /* LockLayerRom is a compatibility wrapper that calls layers.library LockLayer().
-     * In lxa, layers.library functions are internal and can be called directly via emucall.
-     * For now, we implement a simple no-op since layer locking is handled by layers.library
-     * functions that already lock when needed. */
-
-    (void)GfxBase;
-    (void)layer;
-}
-
-static VOID __attribute__((optimize("O0"))) _graphics_UnlockLayerRom ( register struct GfxBase * GfxBase __asm("a6"),
-                                                         register struct Layer * layer __asm("a5"))
-{
-    LXA_UNIMPLEMENTED("graphics", "UnlockLayerRom", "partial: no-op, layer is not locked (Phase 256)");
-
-    DPRINTF (LOG_DEBUG, "_graphics: UnlockLayerRom() layer=0x%08lx\n", (ULONG)layer);
-
-    /* UnlockLayerRom is a compatibility wrapper that calls layers.library UnlockLayer().
-     * In lxa, layers.library functions are internal and can be called directly via emucall.
-     * For now, we implement a simple no-op since layer locking is handled by layers.library
-     * functions that already lock when needed. */
-
-    (void)GfxBase;
-    (void)layer;
-}
+/*
+ * LockLayerRom() / UnlockLayerRom(): the layer's semaphore, for the layer in
+ * A5 and with every register kept (probe layers/locks).  In assembler: A5 is
+ * GCC's frame pointer.  72 = offsetof(struct Layer, Lock), -564 and -570 =
+ * ObtainSemaphore() and ReleaseSemaphore().
+ */
+_Static_assert(__builtin_offsetof(struct Layer, Lock) == 72, "Layer.Lock offset");
+VOID _graphics_LockLayerRom ( void );
+VOID _graphics_UnlockLayerRom ( void );
+__asm(
+"       .globl  __graphics_LockLayerRom                         \n"
+"__graphics_LockLayerRom:                                       \n"
+"       movem.l d0-d1/a0-a1/a6, -(sp)                           \n"
+"       lea     72(a5), a0                                      \n"
+"       move.l  4.w, a6                                         \n"
+"       jsr     -564(a6)                                        \n"
+"       movem.l (sp)+, d0-d1/a0-a1/a6                           \n"
+"       rts                                                     \n"
+"       .globl  __graphics_UnlockLayerRom                       \n"
+"__graphics_UnlockLayerRom:                                     \n"
+"       movem.l d0-d1/a0-a1/a6, -(sp)                           \n"
+"       lea     72(a5), a0                                      \n"
+"       move.l  4.w, a6                                         \n"
+"       jsr     -570(a6)                                        \n"
+"       movem.l (sp)+, d0-d1/a0-a1/a6                           \n"
+"       rts                                                     \n"
+);
 
 /*
  * SuperBitMap layers keep their obscured parts in backing store ClipRects
@@ -8577,14 +8573,8 @@ static VOID _graphics_ClipBlit ( register struct GfxBase * GfxBase __asm("a6"),
         return;
     }
 
-    /* NOTE: Do NOT call _graphics_LockLayerRom/_graphics_UnlockLayerRom
-     * directly from here.  Those functions take the layer pointer in A5
-     * (per AmigaOS ABI), but GCC uses A5 as the frame pointer.  A direct
-     * call clobbers the frame pointer and corrupts the stack, causing an
-     * RTS to address 0.  Since layer locking is currently a no-op in lxa,
-     * we simply skip the calls.  If real layer locking is ever needed,
-     * use the library-vector LockLayerRom() macro (which goes through
-     * EMU_CALL and properly saves/restores registers). */
+    /* (_graphics_LockLayerRom() takes the layer in A5, GCC's frame
+     * pointer: never call it from C) */
 
     srcLayer = srcRP->Layer;
     destLayer = destRP->Layer;

@@ -1,0 +1,80 @@
+--- RAM disk
+MakeLink hard: -1
+MakeLink hard, exists: 0, IoErr 0
+  lk-a lock: lk-a type -3 size 5 name Ram Disk:lk-a text alpha
+DeleteFile lk-a: -1
+  lk-a no lock, IoErr 205 no open, IoErr 205
+  lk-h lock: lk-h type -3 size 5 name Ram Disk:lk-h text alpha
+DeleteFile lk-h: -1
+LockRecord a 0-3 exclusive: -1
+LockRecord a again: -1
+b 0+4 mode 0: 0, IoErr 242
+b 3+4 mode 0: 0, IoErr 242
+b 3+4 mode 2: 0, IoErr 242
+b 4+4 mode 2: -1
+  UnLockRecord: -1
+b 0+0 mode 1: -1
+  UnLockRecord: -1
+b 100+5 mode 3: -1
+  UnLockRecord: -1
+b 1+1 mode 9: 0, IoErr 241
+UnLockRecord wrong length: 0, IoErr 240
+UnLockRecord by b: 0, IoErr 240
+UnLockRecord: -1
+UnLockRecord again: -1
+LockRecord a shared: -1
+LockRecord b shared: -1
+UnLockRecord: -1
+UnLockRecord: -1
+LockRecords: -1
+UnLockRecords: -1
+LockRecords, conflict: 0, IoErr 0
+LockRecord a after it: -1
+--- FastFileSystem
+MakeLink hard: -1
+MakeLink hard, exists: 0, IoErr 0
+  lk-a lock: lk-a type -3 size 5 name FFS:lk-a text alpha
+ReadLink of a file: 0, IoErr 205
+ReadLink of nothing: 0, IoErr 205
+DeleteFile lk-a: -1
+  lk-a no lock, IoErr 205 no open, IoErr 205
+  lk-h lock: lk-h type -3 size 5 name FFS:lk-h text alpha
+DeleteFile lk-h: -1
+LockRecord a 0-3 exclusive: -1
+LockRecord a again: -1
+b 0+4 mode 0: 0, IoErr 242
+b 3+4 mode 0: 0, IoErr 242
+b 3+4 mode 2: 0, IoErr 242
+b 4+4 mode 2: -1
+  UnLockRecord: -1
+b 0+0 mode 1: -1
+  UnLockRecord: -1
+b 100+5 mode 3: -1
+  UnLockRecord: -1
+b 1+1 mode 9: 0, IoErr 241
+UnLockRecord wrong length: 0, IoErr 240
+UnLockRecord by b: 0, IoErr 240
+UnLockRecord: -1
+UnLockRecord again: -1
+LockRecord a shared: -1
+LockRecord b shared: -1
+UnLockRecord: -1
+UnLockRecord: -1
+LockRecords: -1
+UnLockRecords: -1
+LockRecords, conflict: 0, IoErr 0
+LockRecord a after it: -1
+--- output
+PutStr
+PutStr: 0, IoErr 0
+PutStr empty: 0, IoErr 0
+abc
+WriteChars: 4
+WriteChars 0: 0, IoErr 0
+42 text
+VPrintf: 8
+--- processes
+MaxCli > 0: 1
+FindCliProc(0): 0, IoErr 0
+FindCliProc(99): 0, IoErr 0
+FindCliProc(own): 1

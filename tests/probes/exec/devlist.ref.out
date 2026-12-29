@@ -1,0 +1,16 @@
+AddDevice: 1 4 1 0 000
+0 7 1
+OpenDevice: 1 4 1 1 100
+RemDevice, open: 1 12 1 1 101
+CloseDevice: 1 12 1 0 111
+00
+RemDevice: 0 12 1 0 112
+-1
+AddLibrary: 1 4 1 0 000
+01
+OpenLibrary: 1 4 1 1 100
+
+RemLibrary, open: 1 12 1 1 101
+CloseLibrary: 1 12 1 0 111
+RemLibrary: 0 12 1 0 112
+1 0 0

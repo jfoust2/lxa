@@ -20,7 +20,7 @@ implementing the function, never by deleting the macro.
 | dos | 14 | 1 | 10 |
 | exec | 3 | 0 | 0 |
 | gadtools | 0 | 1 | 6 |
-| graphics | 0 | 4 | 6 |
+| graphics | 0 | 2 | 6 |
 | icon | 0 | 2 | 0 |
 | intuition | 3 | 10 | 10 |
 | p96 | 0 | 0 | 1 |
@@ -28,7 +28,7 @@ implementing the function, never by deleting the macro.
 | translator | 1 | 0 | 0 |
 | utility | 0 | 0 | 7 |
 | workbench | 0 | 0 | 3 |
-| **total** | **45** | **18** | **47** |
+| **total** | **45** | **16** | **47** |
 
 ## 68040
 
@@ -119,9 +119,7 @@ implementing the function, never by deleting the macro.
 ## graphics
 
 - `AttemptLockLayerRom` — partial: always succeeds, layer is not locked (Phase 256) (`src/rom/lxa_graphics.c`)
-- `LockLayerRom` — partial: no-op, layer is not locked (Phase 256) (`src/rom/lxa_graphics.c`)
 - `MrgCop` — partial: Intuition's own View gets an empty copper list (Phase 256) (`src/rom/lxa_graphics.c`)
-- `UnlockLayerRom` — partial: no-op, layer is not locked (Phase 256) (`src/rom/lxa_graphics.c`)
 - `private2` — private/reserved slot (`src/rom/lxa_graphics.c`)
 - `private3` — private/reserved slot (`src/rom/lxa_graphics.c`)
 - `private6` — private/reserved slot (`src/rom/lxa_graphics.c`)

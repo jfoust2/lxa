@@ -1,0 +1,13 @@
+WaitPkt: 1 -1 1 0
+own port: 1 0 209 1
+UnGetC: 97 -1 97 120 120 98 99 -1 0 -1 -1
+match: one T:ap-d/one 66 Ram Disk:T/ap-d
+match: file T:ap-d/one/file 66 Ram Disk:T/ap-d/one
+match: one T:ap-d/one 74 Ram Disk:T/ap-d
+end: 232
+through an AssignPath: 1 1 Ram Disk:T/ap-d 0
+ -1
+OpenDevice units: 0 0 0 0 0 -1 -1
+commands: -3 -3 -3 -3 -3 -3 -3 -3 -3 0 -3 -3
+TR_SETSYSTIME: 0 1 0 0 0
+AbortIO: 0 -2 -2

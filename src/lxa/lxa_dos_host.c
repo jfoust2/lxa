@@ -703,7 +703,7 @@ static int _record_lock_alloc(void)
     return -1;
 }
 
-static int _record_lock_find_conflict(dev_t dev, ino_t ino, uint32_t owner_fh68k,
+static int _record_lock_find_conflict(dev_t dev, ino_t ino, uint32_t owner_fd,
                                       uint64_t offset, uint64_t length, bool exclusive)
 {
     for (int i = 0; i < MAX_RECORD_LOCKS; i++)
@@ -720,7 +720,7 @@ static int _record_lock_find_conflict(dev_t dev, ino_t ino, uint32_t owner_fh68k
             continue;
         }
 
-        if (entry->owner_fh68k == owner_fh68k)
+        if (entry->owner_fd == owner_fd)
         {
             continue;
         }
@@ -739,7 +739,7 @@ static int _record_lock_find_conflict(dev_t dev, ino_t ino, uint32_t owner_fh68k
     return -1;
 }
 
-static bool _record_lock_add(dev_t dev, ino_t ino, uint32_t owner_fh68k,
+static bool _record_lock_add(dev_t dev, ino_t ino, uint32_t owner_fd,
                              uint64_t offset, uint64_t length, bool exclusive)
 {
     int slot = _record_lock_alloc();
@@ -751,7 +751,7 @@ static bool _record_lock_add(dev_t dev, ino_t ino, uint32_t owner_fh68k,
 
     g_record_locks[slot].dev = dev;
     g_record_locks[slot].ino = ino;
-    g_record_locks[slot].owner_fh68k = owner_fh68k;
+    g_record_locks[slot].owner_fd = owner_fd;
     g_record_locks[slot].offset = offset;
     g_record_locks[slot].length = length;
     g_record_locks[slot].exclusive = exclusive;
@@ -759,7 +759,7 @@ static bool _record_lock_add(dev_t dev, ino_t ino, uint32_t owner_fh68k,
     return true;
 }
 
-static bool _record_lock_remove(dev_t dev, ino_t ino, uint32_t owner_fh68k,
+static bool _record_lock_remove(dev_t dev, ino_t ino, uint32_t owner_fd,
                                  uint64_t offset, uint64_t length)
 {
     for (int i = 0; i < MAX_RECORD_LOCKS; i++)
@@ -776,7 +776,7 @@ static bool _record_lock_remove(dev_t dev, ino_t ino, uint32_t owner_fh68k,
             continue;
         }
 
-        if (entry->owner_fh68k != owner_fh68k)
+        if (entry->owner_fd != owner_fd)
         {
             continue;
         }
@@ -808,7 +808,7 @@ static bool _record_lock_remove(dev_t dev, ino_t ino, uint32_t owner_fh68k,
 typedef struct
 {
     bool     in_use;
-    uint32_t fh68k;
+    int fd;
     dev_t    dev;
     ino_t    ino;
     bool     exclusive;
@@ -928,7 +928,17 @@ static void _notify_sync(void)
             _notify_snapshot(&g_notify_requests[i]);
 }
 
-static void _open_file_register(uint32_t fh68k, int fd, bool exclusive)
+/* An open file is known by its fh_Arg1 (the host descriptor), not by the
+ * address of its FileHandle: programs send packets with only that value
+ * (probe dos/pktfile). -1: not a file. */
+static int _fd_of_handle(uint32_t fh68k)
+{
+    if (!fh68k || m68k_read_memory_32(fh68k + 32) != FILE_KIND_REGULAR)
+        return -1;
+    return (int)m68k_read_memory_32(fh68k + 36);
+}
+
+static void _open_file_register(int fd, bool exclusive)
 {
     struct stat st;
 
@@ -940,7 +950,7 @@ static void _open_file_register(uint32_t fh68k, int fd, bool exclusive)
         if (!g_open_files[i].in_use)
         {
             g_open_files[i].in_use = true;
-            g_open_files[i].fh68k = fh68k;
+            g_open_files[i].fd = fd;
             g_open_files[i].dev = st.st_dev;
             g_open_files[i].ino = st.st_ino;
             g_open_files[i].exclusive = exclusive;
@@ -955,9 +965,11 @@ static void _open_file_register(uint32_t fh68k, int fd, bool exclusive)
 
 static open_file_entry_t *_open_file_find(uint32_t fh68k)
 {
+    int fd = _fd_of_handle(fh68k);
+
     for (int i = 0; i < MAX_OPEN_FILES; i++)
     {
-        if (g_open_files[i].in_use && g_open_files[i].fh68k == fh68k)
+        if (fd >= 0 && g_open_files[i].in_use && g_open_files[i].fd == fd)
             return &g_open_files[i];
     }
     return NULL;
@@ -980,6 +992,8 @@ static void _open_file_unregister(uint32_t fh68k)
 static int _lock_index(uint32_t id);
 static bool _object_in_use(dev_t dev, ino_t ino, bool exclusive, uint32_t skip_lock, uint32_t skip_fh)
 {
+    int skip_fd = _fd_of_handle(skip_fh);
+
     for (int i = 1; i < MAX_LOCKS; i++)
     {
         lock_entry_t *entry = &g_locks[i];
@@ -999,7 +1013,7 @@ static bool _object_in_use(dev_t dev, ino_t ino, bool exclusive, uint32_t skip_l
     {
         open_file_entry_t *entry = &g_open_files[i];
 
-        if (!entry->in_use || entry->fh68k == skip_fh)
+        if (!entry->in_use || entry->fd == skip_fd)
             continue;
         if (!exclusive && !entry->exclusive)
             continue;
@@ -1062,6 +1076,12 @@ bool _dos_change_mode(uint32_t type, uint32_t object, int32_t new_mode, uint32_t
         err = ERROR_BAD_NUMBER;
         goto fail;
     }
+
+    /* a file handle's mode may be one of Open()'s (probe dos/pktfile) */
+    if (type == CHANGE_FH && (new_mode == MODE_OLDFILE || new_mode == MODE_READWRITE))
+        new_mode = SHARED_LOCK;
+    else if (type == CHANGE_FH && new_mode == MODE_NEWFILE)
+        new_mode = EXCLUSIVE_LOCK;
 
     if (new_mode != SHARED_LOCK && new_mode != EXCLUSIVE_LOCK)
     {
@@ -1158,11 +1178,11 @@ fail:
     return false;
 }
 
-static void _record_lock_release_all(uint32_t owner_fh68k)
+static void _record_lock_release_all(uint32_t owner_fd)
 {
     for (int i = 0; i < MAX_RECORD_LOCKS; i++)
     {
-        if (g_record_locks[i].in_use && g_record_locks[i].owner_fh68k == owner_fh68k)
+        if (g_record_locks[i].in_use && g_record_locks[i].owner_fd == owner_fd)
         {
             g_record_locks[i].in_use = false;
         }
@@ -1573,7 +1593,7 @@ int _dos_open (uint32_t path68k, uint32_t accessMode, uint32_t fh68k)
             fd = lxa_fd_virtualize(fd);
             m68k_write_memory_32 (fh68k+36, fd);                // fh_Args
             m68k_write_memory_32 (fh68k+32, FILE_KIND_REGULAR); // fh_Func3
-            _open_file_register (fh68k, fd, accessMode == MODE_NEWFILE);
+            _open_file_register (fd, accessMode == MODE_NEWFILE);
             if (accessMode == MODE_NEWFILE || is_new)
             {
                 open_file_entry_t *entry = _open_file_find (fh68k);
@@ -2562,7 +2582,8 @@ int _dos_close (uint32_t fh68k)
     bool created = entry && entry->created;
     bool changed = entry && (created || entry->modified) && _get_path_from_fd(fd, path, sizeof(path));
 
-    _record_lock_release_all(fh68k);
+    if (_fd_of_handle(fh68k) >= 0)
+        _record_lock_release_all((uint32_t)fd);
     _open_file_unregister(fh68k);
 
     /* console handles ("*", CONSOLE:, Input()/Output()) share the host's
@@ -2880,12 +2901,6 @@ uint32_t _dos_lockrecord(uint32_t fh68k, uint32_t offset, uint32_t length,
     kind = m68k_read_memory_32(fh68k + 32);
     fd = m68k_read_memory_32(fh68k + 36);
 
-    if (mode > 3)
-    {
-        m68k_write_memory_32(fh68k + 40, ERROR_BAD_NUMBER);
-        return 0;
-    }
-
     if (kind != FILE_KIND_REGULAR)
     {
         m68k_write_memory_32(fh68k + 40, ERROR_OBJECT_WRONG_TYPE);
@@ -2898,8 +2913,9 @@ uint32_t _dos_lockrecord(uint32_t fh68k, uint32_t offset, uint32_t length,
         return 0;
     }
 
-    exclusive = (mode == 0 || mode == 1);
-    immediate = (mode == 1 || mode == 3);
+    /* an unknown mode is an immediate exclusive lock (probe dos/links) */
+    exclusive = (mode != 2 && mode != 3);
+    immediate = (mode != 0 && mode != 2);
 
     if (!immediate)
     {
@@ -2908,10 +2924,10 @@ uint32_t _dos_lockrecord(uint32_t fh68k, uint32_t offset, uint32_t length,
 
     for (;;)
     {
-        if (_record_lock_find_conflict(st.st_dev, st.st_ino, fh68k,
+        if (_record_lock_find_conflict(st.st_dev, st.st_ino, (uint32_t)fd,
                                        offset, length, exclusive) < 0)
         {
-            if (!_record_lock_add(st.st_dev, st.st_ino, fh68k,
+            if (!_record_lock_add(st.st_dev, st.st_ino, (uint32_t)fd,
                                   offset, length, exclusive))
             {
                 m68k_write_memory_32(fh68k + 40, ERROR_NO_FREE_STORE);
@@ -2977,7 +2993,7 @@ uint32_t _dos_unlockrecord(uint32_t fh68k, uint32_t offset, uint32_t length)
         return 0;
     }
 
-    if (!_record_lock_remove(st.st_dev, st.st_ino, fh68k, offset, length))
+    if (!_record_lock_remove(st.st_dev, st.st_ino, (uint32_t)fd, offset, length))
     {
         m68k_write_memory_32(fh68k + 40, ERROR_RECORD_NOT_LOCKED);
         return 0;
@@ -3923,7 +3939,8 @@ int _dos_readlink(uint32_t path68k, uint32_t buffer68k, uint32_t size, uint32_t 
     len = readlink(linux_path, target, sizeof(target) - 1);
     if (len < 0)
     {
-        m68k_write_memory_32(err68k, errno2Amiga());
+        /* EINVAL: an object that is no link (probe dos/links) */
+        m68k_write_memory_32(err68k, errno == EINVAL ? ERROR_OBJECT_NOT_FOUND : errno2Amiga());
         return -1;
     }
 
@@ -4857,7 +4874,7 @@ int _dos_openfromlock(uint32_t lock_id, uint32_t fh68k)
     fd = lxa_fd_virtualize(fd);
     m68k_write_memory_32(fh68k + 36, fd);                /* fh_Args */
     m68k_write_memory_32(fh68k + 32, FILE_KIND_REGULAR); /* fh_Func3 */
-    _open_file_register(fh68k, fd, lock->access_mode == EXCLUSIVE_LOCK);
+    _open_file_register(fd, lock->access_mode == EXCLUSIVE_LOCK);
 
     /* Free the lock - it's consumed */
     _lock_free(lock_id);

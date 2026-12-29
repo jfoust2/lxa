@@ -246,6 +246,12 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.22** (2026-12-28) - More system calls compared with AmigaOS 3.1. The change log of vamos (amitools, read for ideas only, no code taken) and the rest of the list from the AROS tests showed which ones. Expected output of every new test comes from AmigaOS 3.1.
+- dos: programs that send packets to a file system themselves, as many from before AmigaOS 2.0 do, can open, read, write, close, examine and resize files, lock records, compare locks and ask for the volume; lxa answered most of these packets with "not known" (probe `dos/pktfile`, on RAM: and a FastFileSystem disk). A replied packet carries the handler's port (probe `dos/asyncpkt`).
+- dos: `ReadLink()` looks from the lock it is given and returns 0 for a file that is no link; `ChangeMode()` takes `Open()`'s modes for a file; `LockRecord()` with an unknown mode (probe `dos/links`). `SetPrompt()`, `SetProgramName()`, `GetCurrentDirName()` and `PutStr()` in a process without a CLI or output (probe `dos/clinames`).
+- graphics: `LockLayerRom()` and `UnlockLayerRom()` lock the layer; they did nothing. layers: the order `SortLayerCR()` gives equal rectangles (probe `layers/locks`).
+- intuition: the busy pointer leaves the window's own pointer in its structure (probe `intuition/pointer`). exec: new probe `exec/devlist`.
+
 **Version 0.17.21** (2026-12-28) - System calls that no test had compared with AmigaOS 3.1 yet. The test programs of AROS (read for ideas only, no code taken) showed which ones; the new probes are lxa's own and their expected output comes from AmigaOS 3.1.
 - dos: `SetVar()` without `GVF_GLOBAL_ONLY` sets a local variable only (lxa also wrote a file to ENV:); `GetVar()` returns the variable's full length in `IoErr()`, stops at the first line feed for global variables too and never takes a global variable for an alias; `SetVar()` without a value deletes; names with a directory; `DeleteVar()` deletes one variable, not both. `StrToLong()` with numbers beyond 31 bits, dates with leading blanks and the locale's date format, `FindDosEntry()` (probe `dos/parse`).
 - dos: error codes and results of `Lock()`, `Open()`, `Close()`, `ParentDir()`, `NameFromLock()`, `NameFromFH()`, `DupLockFromFH()`, `OpenFromLock()`, `ExamineFH()`, `ChangeMode()`, `SetFileSize()` and `IsFileSystem()`; protection bits stop reading and writing on a disk but not in RAM: (probe `dos/fhlocks`).
