@@ -1,0 +1,5 @@
+opened: drawn 1 2 3 4
+OffGadget(2): drawn 2 3 4
+OnGadget(2): drawn 2 3 4
+OnGadget(2), already on: drawn 2 3 4
+OffGadget(4): drawn 4

@@ -1,0 +1,29 @@
+a.txt
+sub
+1 file - 1 directory - 3 blocks used
+a.txt
+sub
+1 file - 1 directory - 3 blocks used
+c.txt
+1 file - 2 blocks used
+
+TOTAL: 2 files - 1 directory - 5 blocks used
+a.txt                     01-Jan-24 hh:mm:ss
+1 file - 2 blocks used
+a.txt
+sub
+a.txt
+1 file - 2 blocks used
+a.txt
+sub
+Directory "work-lq/empty" is empty
+a.txt
+sub
+1 file - 1 directory - 3 blocks used
+a.txt
+sub
+1 file - 1 directory - 3 blocks used
+c.txt
+1 file - 2 blocks used
+
+TOTAL: 2 files - 1 directory - 5 blocks used

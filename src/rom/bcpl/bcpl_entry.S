@@ -4,7 +4,8 @@
  *  - lxa_bcpl_jsr / lxa_bcpl_rts: the call and return routines BCPL code
  *    reaches through a5 and a6 (see lxa_bcpl.h for the register model);
  *    compiled code also multiplies with "jsr 16(a5)" and divides with
- *    "jsr 18(a5)";
+ *    "jsr 18(a5)", and routines compiled with stack checking start with
+ *    "move.l #bytes,d0; jsr 22(a5)";
  *  - lxa_bcpl_enter: start a BCPL routine from C;
  *  - the entry stubs of the globals implemented in C: each loads its
  *    global vector offset and goes through one common path into
@@ -31,8 +32,12 @@ _lxa_bcpl_jsr:
         .skip   0x10 - 4                    | (never executed)
         bra.s   arith_mul                   | +0x10: d1 = d1 * d2
         bra.s   arith_div                   | +0x12: d1 = d1 / d2, d2 = d1 rem d2
-        .if (. - _lxa_bcpl_jsr) != 0x14
-        .error "BCPL arithmetic entries moved"
+        rts                                 | +0x14: (no program known to use it)
+        rts                                 | +0x16: room for d0 bytes of stack?
+                                            | 3.1 returns with every register kept,
+                                            | whatever d0 (probe dos/bcplstk)
+        .if (. - _lxa_bcpl_jsr) != 0x18
+        .error "BCPL entries moved"
         .endif
 
 call_frame:

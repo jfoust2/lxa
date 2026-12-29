@@ -1,0 +1,4 @@
+OpenLibrary returns it = TRUE
+open calls = 1
+close calls = 1
+expunge calls = 1

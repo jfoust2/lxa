@@ -500,6 +500,26 @@ void test_assign_get_path_nonexistent(void)
     TEST_ASSERT_TRUE(path == NULL);
 }
 
+/* RAM: is an empty directory of this run, unless the user has one */
+void test_ram_drive(void)
+{
+    char first[4096], file[4096];
+    const char *path;
+    FILE *f;
+
+    TEST_ASSERT_TRUE(vfs_get_drive_path("RAM") == NULL);
+    vfs_setup_ram_drive();
+    path = vfs_get_drive_path("RAM");
+    TEST_ASSERT_TRUE(path != NULL);
+    snprintf(first, sizeof(first), "%s", path);
+    TEST_ASSERT_TRUE(vfs_resolve_path("RAM:x", file, sizeof(file)));
+    f = fopen(file, "w");
+    TEST_ASSERT_TRUE(f != NULL);
+    fclose(f);
+    vfs_setup_ram_drive();                      /* a drive that exists is kept */
+    TEST_ASSERT_EQUAL_STRING(first, vfs_get_drive_path("RAM"));
+}
+
 /*-------------------------------------------------------
  * Main Test Runner
  *-------------------------------------------------------*/
@@ -553,6 +573,7 @@ int main(void)
     RUN_TEST(test_assign_case_insensitive);
     RUN_TEST(test_assign_remove_nonexistent);
     RUN_TEST(test_assign_get_path_nonexistent);
+    RUN_TEST(test_ram_drive);
 
     return UNITY_END();
 }

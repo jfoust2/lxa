@@ -138,11 +138,36 @@ typedef struct {
 
 static int extract_entry(ex_t *x, const lxa_entry_t *e);
 
+#ifdef _WIN32
+#define LXA_BACKSLASH_SEPARATES 1
+#else
+#define LXA_BACKSLASH_SEPARATES 0
+#endif
+
+/* append "/<name>": one host name, whatever the disk says.  A volume may be
+ * called "Aztec C68K  3.20a  2/27/86", and a damaged directory may hold any
+ * byte; "/" and names of dots only would lead elsewhere. */
+static void add_name(ex_t *x, const char *name)
+{
+    size_t n = strlen(x->dest);
+    char *c;
+
+    snprintf(x->dest + n, sizeof(x->dest) - n, "/%s", name);
+    if (!x->dest[n])
+        return;
+    for (c = x->dest + n + 1; *c; c++)
+        if (*c == '/' || (LXA_BACKSLASH_SEPARATES && *c == '\\'))
+            *c = '_';
+    c = x->dest + n + 1;
+    if (!strcmp(c, ".") || !strcmp(c, ".."))
+        memset(c, '_', strlen(c));      /* "_." is no name on Windows */
+}
+
 static int ex_cb(const lxa_entry_t *e, void *ud)
 {
     ex_t *x = ud;
     size_t n = strlen(x->dest);
-    snprintf(x->dest + n, sizeof(x->dest) - n, "/%s", e->name);
+    add_name(x, e->name);
     extract_entry(x, e);
     x->dest[n] = 0;
     return 0;
@@ -272,8 +297,8 @@ int main(int argc, char **argv)
             ex_t x = { vol, "", 0, 0 };
             mkdir(dest, 0755);
             /* DEST/<name>; the whole volume goes to DEST/<volume name> */
-            snprintf(x.dest, sizeof(x.dest), "%s/%s", dest,
-                     e.type == LXA_ST_ROOT ? lxa_vol_name(vol) : e.name);
+            snprintf(x.dest, sizeof(x.dest), "%s", dest);
+            add_name(&x, e.type == LXA_ST_ROOT ? lxa_vol_name(vol) : e.name);
             extract_entry(&x, &e);
             printf("%s: %d files, %d directories%s\n", x.dest, x.files, x.dirs,
                    g_errors ? ", with errors" : "");

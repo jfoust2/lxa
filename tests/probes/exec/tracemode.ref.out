@@ -1,0 +1,15 @@
+exceptions = 10
+  next instruction at = 4
+  next instruction at = 6
+  next instruction at = 8
+  next instruction at = 6
+  next instruction at = 8
+  next instruction at = 10
+  next instruction at = 18
+  next instruction at = 20
+  next instruction at = 12
+  next instruction at = 14
+format = 0x00002024
+others = 0
+a long loop is traced to its end = TRUE
+others = 0

@@ -1623,6 +1623,33 @@ static LONG _prop_slider_level(struct Gadget *gad, const struct PropInfo *pi)
 static void _complement_gadget_area(struct Window *window, struct Requester *req, struct Gadget *gad);
 static void _render_gadget(struct Window *window, struct Requester *req, struct Gadget *gad);
 static void _render_window_user_gadgets(struct Window *window);
+
+/*
+ * What Intuition draws itself (title, borders, gadgets) ignores the clip
+ * region the program has installed in the window's layer; DrawBorder(),
+ * DrawImage() and PrintIText() obey it (AmigaOS 3.1, probe
+ * intuition/clipregion; Gizmoz MemoPad changes its title and scroll bars
+ * with a region installed).  Between BeginUpdate() and EndUpdate() the
+ * ClipRects are those of the damage: left alone.
+ */
+static struct Region *_clip_suspend(struct Window *window)
+{
+    struct Layer *layer = window->RPort ? window->RPort->Layer : NULL;
+
+    if (!layer || !layer->ClipRegion || (layer->Flags & LAYERUPDATING))
+        return NULL;
+    LockLayerRom(layer);            /* the program must not draw without it */
+    return InstallClipRegion(layer, NULL);
+}
+
+static void _clip_resume(struct Window *window, struct Region *clip)
+{
+    if (clip)
+    {
+        InstallClipRegion(window->RPort->Layer, clip);
+        UnlockLayerRom(window->RPort->Layer);
+    }
+}
 static void _free_window_sys_gadgets(struct Window *window);
 static BOOL _is_sys_gadget(const struct Gadget *gad);
 static void _render_sys_gadget(struct Window *window, struct Gadget *gad);
@@ -10434,7 +10461,8 @@ VOID _intuition_OffGadget ( register struct IntuitionBase * IntuitionBase __asm(
     if (gadget)
     {
         gadget->Flags |= GFLG_DISABLED;
-        _intuition_RefreshGList(IntuitionBase, gadget, window, requester, 1);
+        /* with every gadget after it (AmigaOS 3.1, probe intuition/offgadlist) */
+        _intuition_RefreshGList(IntuitionBase, gadget, window, requester, -1);
     }
 }
 
@@ -10493,7 +10521,7 @@ VOID _intuition_OnGadget ( register struct IntuitionBase * IntuitionBase __asm("
     if (gadget)
     {
         gadget->Flags &= ~GFLG_DISABLED;
-        _intuition_RefreshGList(IntuitionBase, gadget, window, requester, 1);
+        _intuition_RefreshGList(IntuitionBase, gadget, window, requester, -1);
     }
 }
 
@@ -11567,9 +11595,11 @@ static void _render_window_frame_ex(struct Window *window, UBYTE user_gadgets)
 {
     struct RastPort *rp = window ? (window->BorderRPort ? window->BorderRPort : window->RPort) : NULL;
     struct RastPort saved;
+    struct Region *clip;
 
     if (!rp)
         return;
+    clip = _clip_suspend(window);
 
     /* this may interrupt the program between its Move() and Text() */
     saved = *rp;
@@ -11583,6 +11613,7 @@ static void _render_window_frame_ex(struct Window *window, UBYTE user_gadgets)
     SetDrMd(rp, JAM1);
     _render_window_frame_impl(window, user_gadgets);
     *rp = saved;
+    _clip_resume(window, clip);
 }
 
 static void _render_window_frame(struct Window *window)
@@ -13113,9 +13144,11 @@ VOID _intuition_SetWindowTitles ( register struct IntuitionBase * IntuitionBase 
         {
             struct RastPort *rp = window->BorderRPort ? window->BorderRPort : window->RPort;
             struct RastPort saved = *rp;
+            struct Region *clip = _clip_suspend(window);
 
             _render_window_title(window, rp, _intuition_screen_pens(window->WScreen), TRUE);
             *rp = saved;
+            _clip_resume(window, clip);
         }
         {
             struct Gadget *tg;
@@ -14286,9 +14319,11 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
 static void _render_gadget(struct Window *window, struct Requester *req, struct Gadget *gad)
 {
     struct RastPort saved;
+    struct Region *clip;
 
     if (!window || !gad || !window->RPort)
         return;
+    clip = _clip_suspend(window);
     /* only a gadget of the requester kind is placed in the requester */
     if (!(gad->GadgetType & GTYP_REQGADGET))
         req = NULL;
@@ -14323,6 +14358,7 @@ static void _render_gadget(struct Window *window, struct Requester *req, struct 
         (gad->Flags & GFLG_GADGHIGHBITS) == GFLG_GADGHCOMP &&
         !_gadtools_IsGadTools(gad))
         _complement_gadget_area(window, req, gad);
+    _clip_resume(window, clip);
 }
 
 /* NewModifyProp() of one gadget: only the knob moves (probe

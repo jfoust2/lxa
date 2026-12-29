@@ -355,7 +355,9 @@ static LONG g_packlw(LONG *a, ULONG *gv)
     return v;
 }
 
-/* unpacklw(address, n, value): the top n bytes of value to address */
+/* unpacklw(address, n, value): value as an n byte number to address: its
+ * low n bytes, zeros in front when n > 4 (probe dos/bcplpack; MetaComCo's
+ * linker patches 16-bit references with it) */
 static LONG g_unpacklw(LONG *a, ULONG *gv)
 {
     UBYTE *p = (UBYTE *)a[0];
@@ -365,10 +367,8 @@ static LONG g_unpacklw(LONG *a, ULONG *gv)
     (void)gv;
     if (!n)
         n = 256;
-    while (n--) {
-        v = (v << 8) | (v >> 24);
-        *p++ = v;
-    }
+    while (n--)
+        *p++ = n < 4 ? v >> (8 * n) : 0;
     return 0;
 }
 

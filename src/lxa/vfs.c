@@ -918,6 +918,62 @@ static bool std_empty_dir(const char *subdir, char *out, size_t outlen)
     return mkdir(out, 0755) == 0 || errno == EEXIST;
 }
 
+/*
+ * RAM: - every Amiga has one (compilers keep their temporary files there).
+ * Without a drive or an assign of that name it is a new, empty host
+ * directory that goes away with this run.
+ */
+static char g_ram_root[PATH_MAX];
+
+static void ram_remove(const char *path, int depth)
+{
+    DIR *d = depth < 64 ? opendir(path) : NULL;
+
+    if (d) {
+        struct dirent *e;
+        char p[PATH_MAX];
+
+        while ((e = readdir(d)) != NULL) {
+            struct stat st;
+            int n;
+
+            if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, ".."))
+                continue;
+            n = snprintf(p, sizeof(p), "%s/%s", path, e->d_name);
+            if (n < 0 || (size_t)n >= sizeof(p))
+                continue;
+            if (lstat(p, &st) == 0 && S_ISDIR(st.st_mode))      /* never through a link */
+                ram_remove(p, depth + 1);
+            else
+                unlink(p);
+        }
+        closedir(d);
+    }
+    rmdir(path);
+}
+
+static void ram_root_remove(void)
+{
+    if (g_ram_root[0])
+        ram_remove(g_ram_root, 0);
+    g_ram_root[0] = 0;
+}
+
+void vfs_setup_ram_drive(void)
+{
+    const char *tmp = getenv("TMPDIR");
+
+    if (g_ram_root[0] || vfs_get_drive_path("RAM") || vfs_assign_exists("RAM"))
+        return;
+    snprintf(g_ram_root, sizeof(g_ram_root), "%s/lxa-ram-XXXXXX", tmp && *tmp ? tmp : "/tmp");
+    if (!mkdtemp(g_ram_root)) {
+        g_ram_root[0] = 0;
+        return;
+    }
+    atexit(ram_root_remove);
+    vfs_add_drive("RAM", g_ram_root);
+}
+
 void vfs_setup_default_assigns(void)
 {
     /*

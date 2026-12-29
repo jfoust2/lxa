@@ -248,7 +248,13 @@ static void print_entry(struct FileInfoBlock *fib, const char *dir, BPTR dirlock
     }
     if (args[A_QUICK]) {
         a[0] = (LONG)fib->fib_FileName;
-        say("%s\n", a);
+        if (args[A_DATES]) {
+            datestr(&fib->fib_Date, FALSE, date, time);
+            a[1] = (LONG)date;
+            a[2] = (LONG)time;
+            say("%-24s  %-9s %s\n", a);
+        } else
+            say("%s\n", a);
         return;
     }
     if (fib->fib_DirEntryType >= 0)
@@ -358,7 +364,7 @@ static void list_dir(BPTR lock, const char *dir, const char *namepat, BOOL top)
         }
         entries++;
         if (!head_done) {
-            if (dir[0] && show_head())
+            if (dir[0] && show_head() && !args[A_QUICK])
                 header(dir);
             head_done = TRUE;
         }
@@ -407,7 +413,7 @@ static void list_dir(BPTR lock, const char *dir, const char *namepat, BOOL top)
             sl = Lock((STRPTR)s->name, SHARED_LOCK);
             CurrentDir(old);
             if (sl) {
-                if (show_head())
+                if (show_head() && !args[A_QUICK])
                     puts_out("\n");
                 list_dir(sl, path, namepat, FALSE);
                 UnLock(sl);

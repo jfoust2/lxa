@@ -542,6 +542,10 @@ The built-in library stays private to lxa's ROM and `OpenLibrary()` loads `LIBS:
 - `NameFromLock()` returns volume-based names (never assign names); protection bits live in a host extended attribute.
 - Output parity is checked by `tests/shell_parity/*.script` against WB 3.1's own commands; add a script line rather than a hand-written expectation when you change a command.
 
+- **A command is found and loaded before its redirection files are opened** (`locate()` / `run_found()` in `Shell.c`): what cannot be loaded leaves the files alone and is reported on the shell's own output, RC 10 with LoadSeg's error. The first file of that name ends the search even when it is no program; a drawer's name is an implicit `CD` when nothing else has it (`shell_parity/notfound`).
+- **`fh_Buf`/`fh_Pos`/`fh_End` are dos's live buffer state** (probe `dos/fhbuf`), not copies: programs read and set them (Aztec C's `fexecv()` puts the argument line there). Keep no private position beside them.
+- **Vectors may hold any instruction** (`bra.s`, `rts`): call Open/Close/Expunge/BeginIO/AbortIO at `base - n`, never read an address out of a "JMP" (probe `exec/brvector`).
+
 ### 6.28 Window Chrome Facts (Phase 223, reference-verified)
 
 - System gadgets come **first** in a window's gadget list and have GadgetID 0: identify them by `GadgetType & GTYP_SYSTYPEMASK`, never by position or ID.
@@ -596,6 +600,8 @@ The built-in library stays private to lxa's ROM and `OpenLibrary()` loads `LIBS:
 - **Old look** = a DrawInfo without DRIF_NEWLOOK: the old-look images (`LXA_SYSI_OLDLOOK` size flag) and pre-V36 pens; old-look menus have no extra right padding. The window title starts 10 px right of the close gadget (lores: 1 px), 4 px without one (probe `intuition/wintitle`). The menu checkmark, the Amiga key and its letter stand in the row of the item's text or image (its TopEdge), in one size for every screen font (15x8 and 23x8, 9x8 and 14x8 on low resolution screens; probe `intuition/menusym`). The menu box is the union of the items plus MenuHBorder and the title's width (`intuition/menubox`).
 - **The menu button belongs to the active window** (`_menu_button_down()`, probe `intuition/menureq`): a requester, `WFLG_RMBTRAP` or a missing MenuStrip there means no menus at all, wherever the pointer is.
 - **Pointer units**: `IntuitionBase->MouseX/Y` and input event positions count in 640x400 units; convert with `_pointer_to_screen()` / `_pointer_from_screen()` (probe `intuition/pointerpos`). Screen and window MouseX/Y are in the screen's pixels.
+
+- **What Intuition draws ignores the program's clip region** (`_clip_suspend()` / `_clip_resume()` around titles, frames and gadgets; probe `intuition/clipregion`); DrawBorder/DrawImage/PrintIText obey it. New Intuition drawing into a window needs the same pair.
 
 ### 6.34 A4 Belongs to the Program (2026-12-22)
 

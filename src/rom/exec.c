@@ -87,6 +87,9 @@ typedef void             (*devBeginIOFn_t) (register struct Library    *dev     
 typedef ULONG            (*devAbortIOFn_t) (register struct Library    *dev     __asm("a6"),
                                             register struct IORequest  *ioreq   __asm("a1"));
 
+/* A vector is called where it stands, never through its address field: it
+ * need not be a JMP (the prebuilt "environment" library of Aztec C's set
+ * command has short branches there, probe exec/brvector). */
 struct JumpVec
 {
     unsigned short jmp;
@@ -3733,9 +3736,9 @@ ULONG _exec_RemLibrary ( register struct ExecBase * SysBase __asm("a6"),
     /* Libraries have negative offsets: LVO -6 (Open) at offset -6, etc. */
     /* Expunge is at LVO -18 which is the 3rd function (after Open, Close) */
     struct JumpVec *jv = &(((struct JumpVec *)(___library))[-3]);
-    libExpungeFn_t expunge_fn = (libExpungeFn_t)jv->vec;
+    libExpungeFn_t expunge_fn = (APTR)jv;
     
-    if (expunge_fn)
+    if (jv->jmp)
     {
         DPRINTF (LOG_DEBUG, "_exec: Calling library expunge vector at 0x%08lx\n", (ULONG)expunge_fn);
         /* Call: BPTR Expunge(struct Library *lib __asm("d0")) */
@@ -3773,7 +3776,7 @@ void _exec_CloseLibrary ( register struct ExecBase *SysBase  __asm("a6"),
         Forbid();
 
         struct JumpVec *jv = &(((struct JumpVec *)(library))[-2]);
-        libCloseFn_t closefn = jv->vec;
+        libCloseFn_t closefn = (APTR)jv;
 
         exec_call_vector((APTR)closefn, library, 0, 0, NULL);
 
@@ -3934,9 +3937,9 @@ void _exec_RemDevice ( register struct ExecBase * SysBase __asm("a6"),
     Forbid();
 
     struct JumpVec *jv = &(((struct JumpVec *)(___device))[-3]);
-    libExpungeFn_t expunge_fn = (libExpungeFn_t)jv->vec;
+    libExpungeFn_t expunge_fn = (APTR)jv;
 
-    if (expunge_fn)
+    if (jv->jmp)
     {
         DPRINTF (LOG_DEBUG, "_exec: Calling device expunge vector at 0x%08lx\n", (ULONG)expunge_fn);
         BPTR seglist = (BPTR)exec_call_vector((APTR)expunge_fn, &___device->dd_Library, 0, 0, NULL);
@@ -4068,7 +4071,7 @@ LONG _exec_OpenDevice ( register struct ExecBase  *SysBase    __asm("a6"),
         ioRequest->io_Error = 0;
 
         struct JumpVec *jv = &(((struct JumpVec *)(ioRequest->io_Device))[-1]);
-        devOpenFn_t openfn = jv->vec;
+        devOpenFn_t openfn = (APTR)jv;
 
         exec_call_vector((APTR)openfn, &ioRequest->io_Device->dd_Library, unit, flags, ioRequest);
 
@@ -4103,7 +4106,7 @@ void _exec_CloseDevice ( register struct ExecBase  *SysBase   __asm("a6"),
     {
         struct Device *device = ioRequest->io_Device;
         struct JumpVec *jv = &(((struct JumpVec *)(device))[-2]);
-        devCloseFn_t closefn = jv->vec;
+        devCloseFn_t closefn = (APTR)jv;
 
         exec_call_vector((APTR)closefn, &device->dd_Library, 0, 0, ioRequest);
 
@@ -4139,7 +4142,7 @@ LONG _exec_DoIO ( register struct ExecBase  *SysBase    __asm("a6"),
     ioRequest->io_Message.mn_Node.ln_Type = NT_MESSAGE;
 
     struct JumpVec *jv = &(((struct JumpVec *)(ioRequest->io_Device))[-5]);
-    devBeginIOFn_t beginiofn = jv->vec;
+    devBeginIOFn_t beginiofn = (APTR)jv;
 
     /* BeginIO() gets the caller's D0/D1 (AmigaOS 3.1: gameport.device
      * answers the standard commands with D0's low byte, probe exec/gpstd) */
@@ -4174,7 +4177,7 @@ void _exec_SendIO ( register struct ExecBase * SysBase __asm("a6"),
 
     /* Call the device's BeginIO vector */
     struct JumpVec *jv = &(((struct JumpVec *)(___ioRequest->io_Device))[-5]);
-    devBeginIOFn_t beginiofn = jv->vec;
+    devBeginIOFn_t beginiofn = (APTR)jv;
 
     exec_call_vector((APTR)beginiofn, &___ioRequest->io_Device->dd_Library, 0, 0, ___ioRequest);
 }
@@ -4282,7 +4285,7 @@ LONG _exec_AbortIO ( register struct ExecBase * SysBase __asm("a6"),
      * Note: Not all devices implement AbortIO meaningfully
      */
     struct JumpVec *jv = &(((struct JumpVec *)(___ioRequest->io_Device))[-6]);
-    devAbortIOFn_t abortfn = (devAbortIOFn_t)jv->vec;
+    devAbortIOFn_t abortfn = (APTR)jv;
 
     if (abortfn)
     {
@@ -4905,7 +4908,7 @@ struct Library * _exec_OpenLibrary ( register struct ExecBase *SysBase __asm("a6
         }
 
         struct JumpVec *jv = &(((struct JumpVec *)(lib))[-1]);
-        libOpenFn_t openfn = (libOpenFn_t)jv->vec;
+        libOpenFn_t openfn = (APTR)jv;
 
         lib = (struct Library *)exec_call_vector((APTR)openfn, lib, version, 0, NULL);
         if (!lib)
@@ -5049,7 +5052,7 @@ struct Library * _exec_OpenLibrary ( register struct ExecBase *SysBase __asm("a6
                 {
                     /* Call the library's Open function */
                     struct JumpVec *jv = &(((struct JumpVec *)(lib))[-1]);
-                    libOpenFn_t openfn = (libOpenFn_t)jv->vec;
+                    libOpenFn_t openfn = (APTR)jv;
                     lib = (struct Library *)exec_call_vector((APTR)openfn, lib, version, 0, NULL);
 
                     DPRINTF (LOG_DEBUG, "_exec: OpenLibrary: successfully loaded %s from disk, lib=0x%08lx\n", libName, lib);

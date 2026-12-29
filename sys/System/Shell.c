@@ -360,7 +360,8 @@ struct PathEntry {
     BPTR lock;
 };
 
-static BPTR load_from(BPTR dir, const char *name, BPTR *home)
+/* *err: why a file of that name could not be loaded, 0 when there is none */
+static BPTR load_from(BPTR dir, const char *name, BPTR *home, LONG *err)
 {
     BPTR old = CurrentDir(dir);
     BPTR lock = Lock((STRPTR)name, SHARED_LOCK);
@@ -368,8 +369,11 @@ static BPTR load_from(BPTR dir, const char *name, BPTR *home)
 
     if (lock) {
         struct FileInfoBlock *fib = AllocDosObject(DOS_FIB, NULL);
-        if (fib && Examine(lock, fib) && fib->fib_DirEntryType < 0)
+        if (fib && Examine(lock, fib) && fib->fib_DirEntryType < 0) {
             seg = LoadSeg((STRPTR)name);
+            if (!seg)
+                *err = IoErr();
+        }
         if (fib)
             FreeDosObject(DOS_FIB, fib);
         if (seg && home)
@@ -401,9 +405,11 @@ static BOOL is_script(BPTR dir, const char *name, char *full, int len)
 }
 
 /* Find a command: resident list, current dir, path, C:.  Returns the
- * segment (resident: *res set), or 0; *script set for script files. */
+ * segment (resident: *res set), or 0; *script set for script files, *err
+ * for the first file of that name that is neither (it ends the search,
+ * 3.1: shell_parity/notfound). */
 static BPTR find_command(const char *name, struct Segment **res, BPTR *home,
-                         char *script, int slen)
+                         char *script, int slen, LONG *err)
 {
     BPTR seg;
     BPTR cdir;
@@ -411,6 +417,7 @@ static BPTR find_command(const char *name, struct Segment **res, BPTR *home,
 
     *res = NULL;
     *home = 0;
+    *err = 0;
     script[0] = '\0';
 
     if (!strchr(name, ':') && !strchr(name, '/')) {
@@ -434,17 +441,17 @@ static BPTR find_command(const char *name, struct Segment **res, BPTR *home,
     }
 
     cdir = me->pr_CurrentDir;
-    if ((seg = load_from(cdir, name, home)))
+    if ((seg = load_from(cdir, name, home, err)))
         return seg;
-    if (is_script(cdir, name, script, slen))
+    if (is_script(cdir, name, script, slen) || *err)
         return 0;
     if (strchr(name, ':'))
         return 0;
 
     for (pe = BADDR(cli->cli_CommandDir); pe; pe = BADDR(pe->next)) {
-        if ((seg = load_from(pe->lock, name, home)))
+        if ((seg = load_from(pe->lock, name, home, err)))
             return seg;
-        if (is_script(pe->lock, name, script, slen))
+        if (is_script(pe->lock, name, script, slen) || *err)
             return 0;
     }
 
@@ -462,7 +469,7 @@ static BPTR find_command(const char *name, struct Segment **res, BPTR *home,
         for (p = name; *p && n < (int)sizeof(cname) - 1; p++)
             cname[n++] = *p;
         cname[n] = '\0';
-        if ((seg = load_from(me->pr_CurrentDir, cname, home)))
+        if ((seg = load_from(me->pr_CurrentDir, cname, home, err)))
             return seg;
         is_script(me->pr_CurrentDir, cname, script, slen);
     }
@@ -631,7 +638,10 @@ static LONG cmd_cd(char *args, const char *name)
     LONG rc = 0;
 
     if (!rda)
-        return bad_args();
+    {
+        bad_args();
+        return RETURN_FAIL;     /* 3.1: shell_parity/notfound */
+    }
     if (!a[0]) {
         if (NameFromLock(me->pr_CurrentDir, (STRPTR)buf, sizeof(buf)))
             out_fmt("%s\n", buf);
@@ -1377,32 +1387,97 @@ static LONG cmd_skip(char *args, const char *name)
 
 static LONG run_line(char *line);
 
-static LONG run_external(const char *cmdname, char *args)
-{
-    struct Segment *res;
-    BPTR home = 0, seg, mod;
+/* a command between being found and being run */
+struct Found {
+    BPTR seg;
+    struct Segment *res;        /* resident */
+    BPTR home;
+    LONG err;                   /* neither program nor script nor drawer */
+    BOOL drawer;                /* a drawer's name: an implicit CD */
     char script[NAME_LEN];
+};
+
+static void locate(const char *cmdname, struct Found *f)
+{
+    f->drawer = FALSE;
+    f->seg = find_command(cmdname, &f->res, &f->home, f->script, sizeof(f->script), &f->err);
+    if (f->seg || f->script[0]) {
+        f->err = 0;
+        return;
+    }
+    if (!f->err) {
+        BPTR lock = Lock((STRPTR)cmdname, SHARED_LOCK);
+        struct FileInfoBlock *fib = AllocDosObject(DOS_FIB, NULL);
+
+        f->err = ERROR_OBJECT_NOT_FOUND;
+        if (lock && fib && Examine(lock, fib) && fib->fib_DirEntryType >= 0) {
+            f->drawer = TRUE;
+            f->err = 0;
+        }
+        if (fib)
+            FreeDosObject(DOS_FIB, fib);
+        if (lock)
+            UnLock(lock);
+    }
+}
+
+/* the command will not run after all */
+static void forget(struct Found *f)
+{
+    if (f->home)
+        UnLock(f->home);
+    if (f->res) {
+        Forbid();
+        if (f->res->seg_UC > 0)
+            f->res->seg_UC--;
+        Permit();
+    } else if (f->seg)
+        UnLoadSeg(f->seg);
+    f->seg = f->home = 0;
+}
+
+static LONG not_loaded(const char *cmdname, LONG err)
+{
+    if (err == ERROR_OBJECT_NOT_FOUND)
+        out_fmt("%s: Unknown command\n", cmdname);
+    else
+        fault(err, cmdname);
+    last_result2 = err;
+    SetIoErr(err);
+    return RETURN_ERROR;
+}
+
+static LONG run_found(const char *cmdname, char *args, struct Found *f)
+{
+    struct Segment *res = f->res;
+    BPTR home = f->home, seg = f->seg, mod;
+    char *script = f->script;
     static char argbuf[LINE_MAX_LEN + 2];
     LONG rc, n;
     BPTR old_home, old_seg;
     BPTR *segarray;
 
-    seg = find_command(cmdname, &res, &home, script, sizeof(script));
+    if (f->drawer) {
+        strcpy(argbuf, "\"");
+        strncat(argbuf, cmdname, NAME_LEN);
+        strcat(argbuf, "\" ");
+        strncat(argbuf, args, LINE_MAX_LEN - strlen(argbuf));
+        rc = cmd_cd(argbuf, "CD");
+        if (rc)
+            last_result2 = IoErr();
+        return rc;
+    }
     if (!seg && script[0]) {
         /* a script file (protection bit s) runs through Execute */
         static char line[LINE_MAX_LEN];
         strcpy(line, "Execute \"");
-        strncat(line, script, sizeof(line) - 20);
+        strncat(line, script, NAME_LEN);
         strcat(line, "\" ");
         strncat(line, args, sizeof(line) - strlen(line) - 1);
         return run_line(line);
     }
-    if (!seg) {
-        out_fmt("%s: Unknown command\n", cmdname);
-        last_result2 = ERROR_OBJECT_NOT_FOUND;
-        SetIoErr(ERROR_OBJECT_NOT_FOUND);
-        return RETURN_ERROR;
-    }
+    if (!seg)
+        return not_loaded(cmdname, f->err);
 
     n = strlen(args);
     if (n > LINE_MAX_LEN)
@@ -1449,6 +1524,19 @@ static LONG run_external(const char *cmdname, char *args)
         fault(last_result2, cmdname);
         return RETURN_FAIL;
     }
+    return rc;
+}
+
+static LONG run_external(const char *cmdname, char *args)
+{
+    struct Found *f = AllocVec(sizeof(*f), MEMF_PUBLIC);
+    LONG rc;
+
+    if (!f)
+        return RETURN_FAIL;
+    locate(cmdname, f);
+    rc = run_found(cmdname, args, f);
+    FreeVec(f);
     return rc;
 }
 
@@ -1635,6 +1723,7 @@ struct LineWork {
     char name[NAME_LEN];
     char outname[NAME_LEN];
     char inname[NAME_LEN];
+    struct Found found;
 };
 
 static LONG run_line_work(char *line, struct LineWork *w);
@@ -1651,6 +1740,15 @@ static LONG run_line(char *line)
     rc = run_line_work(line, w);
     FreeVec(w);
     return rc;
+}
+
+/* 3.1: RC 10, Result2 0 (shell_parity/notfound) */
+static LONG no_redirection(const char *name)
+{
+    out_fmt("%s: unable to open redirection file\n", name);
+    last_result2 = 0;
+    command_done(name, RETURN_ERROR);
+    return RETURN_ERROR;
 }
 
 static LONG run_line_work(char *line, struct LineWork *w)
@@ -1698,6 +1796,22 @@ static LONG run_line_work(char *line, struct LineWork *w)
     }
 
     take_redirections(args, outname, &append, inname);
+
+    /* the command is loaded before the redirection files are opened: what
+     * cannot be loaded leaves them alone */
+    b = find_builtin(name);
+    if (!b || b->fn == cmd_delegate) {
+        const char *cmdname = b ? b->name : name;
+
+        w->found.seg = 0;
+        locate(cmdname, &w->found);
+        if (w->found.err) {
+            rc = not_loaded(cmdname, w->found.err);
+            Flush(Output());
+            command_done(name, rc);
+            return rc;
+        }
+    }
     if (outname[0]) {
         if (append) {
             outfh = Open((STRPTR)outname, MODE_READWRITE);
@@ -1707,26 +1821,22 @@ static LONG run_line_work(char *line, struct LineWork *w)
             outfh = Open((STRPTR)outname, MODE_NEWFILE);
         }
         if (!outfh) {
-            LONG err = IoErr();
-            out_fmt("Unable to open redirection file\n");
-            last_result2 = err;
-            command_done(name, RETURN_FAIL);
-            return RETURN_FAIL;
+            if (!b || b->fn == cmd_delegate)
+                forget(&w->found);
+            return no_redirection(name);
         }
         oldout = SelectOutput(outfh);
     }
     if (inname[0]) {
         infh = Open((STRPTR)inname, MODE_OLDFILE);
         if (!infh) {
-            LONG err = IoErr();
             if (outfh) {
                 SelectOutput(oldout);
                 Close(outfh);
             }
-            out_fmt("Unable to open redirection file\n");
-            last_result2 = err;
-            command_done(name, RETURN_FAIL);
-            return RETURN_FAIL;
+            if (!b || b->fn == cmd_delegate)
+                forget(&w->found);
+            return no_redirection(name);
         }
         oldin = SelectInput(infh);
     }
@@ -1737,7 +1847,6 @@ static LONG run_line_work(char *line, struct LineWork *w)
         oldin = Input();
 
     last_result2 = 0;
-    b = find_builtin(name);
     if (b && b->fn != cmd_delegate) {
         SetIoErr(0);
         rc = b->fn(args, b->name);
@@ -1747,7 +1856,7 @@ static LONG run_line_work(char *line, struct LineWork *w)
         /* Input() of a command is the shell's standard input, never the
          * command file (cli_CurrentInput) it stands in: 1.3 and 3.1,
          * Tests/Dos/ScriptInput.  Modula-2 programs seek in it. */
-        rc = run_external(b ? b->name : name, args);
+        rc = run_found(b ? b->name : name, args, &w->found);
     }
     Flush(Output());
 

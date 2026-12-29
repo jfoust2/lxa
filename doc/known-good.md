@@ -131,6 +131,15 @@ that stopped it.
 | GoldSpell 1.0 (Gold Disk) | same | Menus and the Check Word window same as 3.1; no document checked. |
 | A-Talk 1.1, OnLine! (terminal programs) | same after fix | Menus same as 3.1. The menu bar stayed on their windows after use (0.17.25). No serial connection made. |
 | Professional Page 1.31 (Gold Disk) | same | Tool box and page on its interlaced screen; no document loaded. |
+| Aztec C 5.2, with make, sdb 5.0 and its tools (Manx) | same after fix | Five example projects built with `make`: every object, program, debug file and tool output identical to 3.1. The programs run. `sdb` stops at `main` and steps (0.17.26). `db` 3.6a crashes on 3.1 too. |
+| Aztec C 3.6a (1987) and SDB 3.6a | same after fix | 16 examples built with `make`, identical to 3.1. |
+| Aztec C 3.20a (1986) | same | Compiled objects identical to 3.1. The floppy's `c.lib` is damaged, so no program could be linked; `make` fails on both. |
+| SAS/C 5.10a (1990) | same | `lc1` and `lc2`: messages and objects identical to 3.1. `lc` and `blink` are damaged on the floppy (`lc` crashes on 3.1 too); linked with Blink 7.2 of Lattice C 4.0. |
+| MetaComCo Macro Assembler 11.00, Linker 2.30 (BCPL) | same after fix | Example assembled and linked, identical to 3.1. The link map shows symbol names where 3.1 prints numbers (`doc/bcpl.md`). |
+| AmigaTeX 2.0 and Preview (Radical Eye) | same | The sample story typeset and shown; the prime number sample as far as 3.1 got in the test time. |
+| Gizmoz 2.0 (Digital Creations) | same after fix | FreeList, SetPriority, Encrypt, Terminal, IconMaker, the three calculators (computed with), Black Book, Calendar, Rollodex, MemoPad (typed into), HotKey, SuperLife. Graph and CuckooClock crash on 3.1 too. |
+| The Calligrapher 1.0 | same | Its opening screen. |
+| TransNet (TranSoft terminal program) | same | Language and dialling prefix menus. No connection made. |
 | FontEditor 1.19 | same after fix | It hung and drew no grid (probe `graphics/drawregs`). The reference misses some gadget pictures: the 1986 program keeps them in fast memory. |
 | Video Page, PrintScript 1.0 | same | |
 | MetaScope 1.0 (debugger) | same | Its status window; nothing debugged. |
@@ -309,6 +318,7 @@ library call trace) and behave the same; the ones marked *fixed* found an lxa bu
 | `less` (Fish 20, 23, 119, 120 ...) | Needs `--classic`, where versions 1.1 to 1.3 run. With memory above 16 MB they stop with a Software Failure, as on AmigaOS 3.1 on an A4000: the window name overflows its buffer by one byte. |
 | HPMan (Fish 153) | Its detached child never opens a window. |
 | Labeler (Fish 435) | Stops with a runtime error. |
+| firework.dark (Fish 835) | Writes past its table of 200 sparks when all are in use, over whatever memory follows; on lxa that can be its own Screen. |
 | CRC (Fish 682) | Reads uninitialised memory; the output changes from run to run. |
 | Eleven 1.x-era programs (Hoser, EgyptianRun, BackDrop, C64Emul, Cloud, VirusX ...) | Run on lxa's classic 68000 machine; open nothing on the A4000/68040 reference. |
 

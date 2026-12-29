@@ -1,0 +1,52 @@
+nosuch: Unknown command
+rc=10 r2=205
+text: file is not executable
+rc=10 r2=121
+text: file is not executable
+rc=10 r2=121
+nosuch: Unknown command
+nosuch: Unknown command
+old
+nosuch: Unknown command
+rc=10 r2=205
+Echo: unable to open redirection file
+rc=10 r2=0
+Type: unable to open redirection file
+rc=10 r2=0
+nosuch: Unknown command
+rc=10 r2=205
+Type: unable to open redirection file
+rc=10 r2=0
+Echo: unable to open redirection file
+rc=10 r2=0
+Type: unable to open redirection file
+o4 exists
+Which: file is not executable
+rc=10 r2=121
+rc=0 r2=0
+SYS:Tests/ShellParity/work-nf/d
+SYS:Tests/ShellParity/work-nf
+SYS:Tests/ShellParity/work-nf/d/e
+SYS:Tests/ShellParity/work-nf
+SYS:Tests/ShellParity/work-nf/d
+o5 exists
+wrong number of arguments
+rc=20 r2=118
+wrong number of arguments
+rc=20 r2=118
+SYS:Tests/ShellParity/work-nf
+nodir/: Unknown command
+rc=10 r2=205
+SYS:nosuch: Unknown command
+rc=10 r2=205
+object not found
+rc=20 r2=205
+SYS:Tests/ShellParity/work-nf
+a drawer of that name
+wrong number of arguments
+rc=20 r2=118
+SYS:Tests/ShellParity/work-nf
+SYS:Tests/ShellParity/work-nf/d
+SYS:Tests/ShellParity
+text: file is not executable
+text failed returncode 10

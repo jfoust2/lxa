@@ -20,7 +20,9 @@ does; lxa does the same.
   arguments are at `0(a1)`, `4(a1)`, ... and the three longs below it hold
   the caller's frame, the return address and the routine's base (`a4`).
   Compiled code also multiplies with `jsr 16(a5)` and divides with
-  `jsr 18(a5)`.
+  `jsr 18(a5)`. Routines compiled with stack checking start with
+  `move.l #bytes,d0; jsr 22(a5)`; on 3.1 that returns with every register
+  unchanged, whatever the size (probe `dos/bcplstk`).
 - The global vector: slot 0 holds the number of slots (135 for the system
   vector), slot 1 is the program's start, slot 2 `stop`; the system keeps
   further entries at negative offsets (wrappers of dos.library calls).
@@ -72,6 +74,12 @@ requesters, `makeGVarea`, `holdTask`, `tidyup`, `openDevInfo`,
 - The C: commands of the Workbench 1.x disks (0.17.25): Dir, List, Protect,
   Search, Assign and the others run as on 3.1. Their FileInfoBlocks are only
   228 bytes long (probe `dos/fibbytes`).
+- MetaComCo Macro Assembler 11.00 and its linker 2.30 (0.17.26): objects and
+  programs identical to 3.1. The linker replaces the `writeoct` global with
+  one that prints symbol names; lxa's `writef` calls it, so the link map shows
+  the names, 3.1's prints octal numbers instead. The assembler counts columns
+  in its own `wrch`, so the page headings differ in the same way.
+- Probe `dos/bcplpack` (globals 0x20 and 0x24).
 - Probes `dos/bcpl` and `dos/entryregs` (outputs captured on AmigaOS 3.1).
 - The BCPL programs of the Fred Fish corpus (`python3 -m rdd massrun
   lxa-one ...`): DeliTracker `c/Copy`, `c/Echo`, `c/EndCLI`, Wangle

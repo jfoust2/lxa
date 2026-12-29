@@ -1,0 +1,80 @@
+-- input of a command
+start: buffer, pos 0, end 1 "."
+FGetC = 10
+after FGetC: buffer, pos 1, end 1 "."
+after Flush: buffer, pos -1, end -1
+-- a program's own argument line
+ReadArgs: <one> <two>
+after: buffer, pos 8, end 8 "one two."
+FGetC = 97
+UnGetC = -1
+after UnGetC: buffer, pos 0, end 4 "abc."
+FGetC = 97
+FGetC = 98
+FGetC at 3 = 10
+after: buffer, pos 4, end 4 "abc."
+-- RunCommand
+  child: buffer, pos 0, end 10 "red green."
+  child args: <red> <green>
+  child after: buffer, pos 10, end 10 "red green."
+back: buffer, pos 4, end 4 "abc."
+back with a line: buffer, pos 0, end 10 "kept line."
+ReadArgs: <kept> <line>
+back from no arguments: buffer, pos 0, end 0
+ReadArgs: <again> <too>
+-- a file
+new: none, pos -1, end -1
+FPutC: buffer, pos 1, end 196 "a"
+FPuts: buffer, pos 8, end 196 "abcdefg."
+Flush: buffer, pos 0, end 196 "abcdefg."
+300 FPutC: buffer, pos 104, end 196 "OPQRSTUVWXYZ"
+opened: none, pos -1, end -1
+Read: none, pos -1, end -1
+FGetC = 99
+FGetC: buffer, pos 1, end 196 "cdefg.ABCDEF"
+UnGetC: buffer, pos 0, end 196 "cdefg.ABCDEF"
+Seek = 2
+Seek: buffer, pos -1, end -1
+FGets: buffer, pos 4, end 196 "efg.ABCDEFGH"
+Flush: buffer, pos -1, end -1
+position = 8
+-- SetVBuf
+own buffer = 0
+own: buffer, pos 0, end 256 "............"
+FGetC = 65
+FGetC: buffer, pos 1, end 256 "ABCDEFGHIJKL"
+fh_Buf is own = TRUE
+BUF_NONE = 0
+none: buffer, pos -1, end -1
+FGetC = 66
+FGetC: buffer, pos 1, end 1 "B"
+-- end of file
+Seek = 0
+FGetC = 78
+used up: buffer, pos 2, end 2 "MN"
+FGetC = -1
+end: buffer, pos -2, end 2 "MN"
+UnGetC = 0
+UnGetC: buffer, pos -3, end 2 "MN"
+FGetC = -1
+UnGetC Z = 90
+UnGetC Z: buffer, pos 0, end 196 "Zbcdefg.ABCD"
+FGetC = 90
+FGetC = 98
+-- a buffer of the program
+FGetC = 97
+FGetC = 120
+FGetC = 121
+FGetC = 122
+used up: buffer, pos 3, end 3 "xyz"
+-- NIL:
+new: none, pos -1, end -1
+FGetC = -1
+FGetC: none, pos -2, end -1
+  child: buffer, pos 0, end 9 "blue sky."
+  child args: <blue> <sky>
+  child after: buffer, pos 9, end 9 "blue sky."
+back: none, pos -2, end -1
+  child: buffer, pos 0, end 0
+  child args: <-> <->
+back: none, pos -2, end 0

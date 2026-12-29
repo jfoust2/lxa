@@ -1,0 +1,88 @@
+; Commands that cannot be loaded, redirection, a drawer's name as a command
+FailAt 21
+Delete work-nf ALL QUIET >NIL:
+MakeDir work-nf
+CD work-nf
+MakeDir d
+MakeDir d/e
+Echo "not a program" >text
+Echo "not a program" >Which
+nosuch >o1
+Echo "rc=$RC r2=$Result2"
+If EXISTS o1
+  Echo "o1 exists"
+EndIf
+text >o2
+Echo "rc=$RC r2=$Result2"
+If EXISTS o2
+  Echo "o2 exists"
+EndIf
+text
+Echo "rc=$RC r2=$Result2"
+Echo >o3 "old"
+nosuch >o3
+nosuch >>o3
+Type o3
+nosuch <nofile
+Echo "rc=$RC r2=$Result2"
+Echo >nodir/x "hello"
+Echo "rc=$RC r2=$Result2"
+Type >nodir/x text
+Echo "rc=$RC r2=$Result2"
+nosuch >nodir/x
+Echo "rc=$RC r2=$Result2"
+Type <nofile text
+Echo "rc=$RC r2=$Result2"
+Echo <nofile "hello"
+Echo "rc=$RC r2=$Result2"
+Type >o4 <nofile text
+If EXISTS o4
+  Echo "o4 exists"
+EndIf
+Which text
+Echo "rc=$RC r2=$Result2"
+d
+Echo "rc=$RC r2=$Result2"
+CD
+/
+CD
+d/e
+CD
+//
+CD
+d >o5
+CD
+/
+If EXISTS o5
+  Echo "o5 exists"
+EndIf
+d foo
+Echo "rc=$RC r2=$Result2"
+CD d foo
+Echo "rc=$RC r2=$Result2"
+CD
+CD SYS:Tests/ShellParity/work-nf
+nodir/
+Echo "rc=$RC r2=$Result2"
+SYS:nosuch
+Echo "rc=$RC r2=$Result2"
+MakeDir Version
+Version nosuch.library
+Echo "rc=$RC r2=$Result2"
+CD
+MakeDir Echo
+Echo "a drawer of that name"
+d/e foo bar
+Echo "rc=$RC r2=$Result2"
+CD
+CD SYS:Tests/ShellParity/work-nf
+Alias go d
+go
+CD
+CD SYS:Tests/ShellParity/work-nf
+SYS:Tests/ShellParity
+CD
+CD SYS:Tests/ShellParity/work-nf
+FailAt 10
+text
+Echo "not reached"

@@ -1,0 +1,23 @@
+; List QUICK: no header line, no empty line between drawers
+FailAt 21
+Delete work-lq ALL QUIET >NIL:
+MakeDir work-lq
+MakeDir work-lq/dir1
+MakeDir work-lq/dir1/sub
+Echo "one" >work-lq/dir1/a.txt
+Echo "three" >work-lq/dir1/sub/c.txt
+SetDate work-lq/dir1/a.txt 01-Jan-24 12:00:00
+SetDate work-lq/dir1/sub/c.txt 04-Apr-21 04:05:06
+MakeDir work-lq/empty
+List work-lq/dir1 QUICK
+List work-lq/dir1 QUICK ALL
+List work-lq/dir1 QUICK DATES FILES
+List work-lq/dir1 QUICK NOHEAD
+List work-lq/dir1 QUICK FILES
+List work-lq/dir1 QUICK FILES DIRS
+List work-lq/empty QUICK
+CD work-lq/dir1
+List QUICK
+List QUICK ALL
+CD //
+Delete work-lq ALL QUIET

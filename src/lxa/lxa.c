@@ -1554,6 +1554,8 @@ int main(int argc, char **argv, char **envp)
         }
     }
 
+    vfs_setup_ram_drive();
+
     if (!rom_path) {
         rom_path = (char *)config_get_rom_path();
         if (!rom_path) {

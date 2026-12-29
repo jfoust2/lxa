@@ -106,6 +106,21 @@ class ImageTest(unittest.TestCase):
             self.assertEqual(f.read(), files["C/Big"])
         self.assertFalse(os.path.exists(os.path.join(out, "C", "Readme")))
 
+    def test_names_a_host_cannot_have(self):
+        """Aztec C 3.20a's volume is called "Aztec C68K  3.20a  2/27/86"."""
+        v, files = mkimage.sample(ffs=False, name="Tools 2/27/86")
+        v.file(v.root, "..", b"dots")
+        img = self.write("ofs.adf", v.build())
+        out = os.path.join(self.d, "out")
+        rc, _, se = run("extract", img, out)
+        self.assertEqual(rc, 0, se)
+        root = os.path.join(out, "Tools 2_27_86")
+        with open(os.path.join(root, "C", "Big"), "rb") as f:
+            self.assertEqual(f.read(), files["C/Big"])
+        with open(os.path.join(root, "__"), "rb") as f:
+            self.assertEqual(f.read(), b"dots")
+        self.assertEqual(os.listdir(out), ["Tools 2_27_86"])
+
     def test_non_dos_disk(self):
         img = self.write("game.adf", b"\0\0\0\0" + bytes(901116))
         rc, so, _ = run("info", img)

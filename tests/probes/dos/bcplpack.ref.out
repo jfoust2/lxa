@@ -1,0 +1,17 @@
+-- global 0x24 (address, n, 0x11223344)
+rc = 0
+n 1: first long = 0x44eeeeee
+  second long = 0xeeeeeeee
+n 2: first long = 0x3344eeee
+  second long = 0xeeeeeeee
+n 3: first long = 0x223344ee
+  second long = 0xeeeeeeee
+n 4: first long = 0x11223344
+  second long = 0xeeeeeeee
+n 6: first long = 0x00001122
+  second long = 0x3344eeee
+-- global 0x20 (address, n)
+n 1 = 0x00000081
+n 2 = 0x00008182
+n 4 = 0x81828384
+n 6 = 0x83848586

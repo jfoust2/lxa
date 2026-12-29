@@ -126,26 +126,31 @@ struct lxa_dos_inject
 };
 
 /* dos buffered I/O state of a FileHandle (in fh_Func2: offset 4, fh_Port,
- * is the interactive flag programs read - probe dos/fhport): the buffer holds
- * either read-ahead data [pos, end) or pending output [0, pos) (flag
- * LXA_DOS_BF_WRITE) */
+ * is the interactive flag programs read - probe dos/fhport).  The buffer and
+ * the positions in it are fh_Buf, fh_Pos and fh_End themselves, as on 3.1:
+ * programs put data there (Aztec C's fexecv() the argument line of the
+ * program it starts, probe dos/fhbuf).  It holds either read-ahead data
+ * [pos, end) or pending output [0, pos) with fh_End = size (flag
+ * LXA_DOS_BF_WRITE); -1, -1 is an empty buffer */
 struct lxa_dos_buffer_state
 {
     ULONG  magic;
-    UBYTE *buffer;
+    struct FileHandle *fh;
+    UBYTE *buffer;          /* fh_Buf, unless the program changed it */
     ULONG  size;
     ULONG  flags;
     LONG   mode;            /* BUF_LINE (default), BUF_FULL, BUF_NONE */
-    LONG   pos, end;
     BOOL   eof;             /* empty argument line: reads are EOF */
     struct lxa_dos_inject *saved;
-    LONG   unget_char;      /* -1 none, LXA_DOS_UNGET_EOF: next read is EOF */
+    LONG   unget_char;      /* -1 none, LXA_DOS_UNGET_EOF: next read is EOF,
+                             * LXA_DOS_UNGET_BUF: it is in the buffer again */
     LONG   last_char;       /* last character read (-1: EOF) */
     UBYTE  last_valid;      /* a buffered read happened */
     UBYTE  nil;             /* NIL: */
 };
 
 #define LXA_DOS_UNGET_EOF (-3)
+#define LXA_DOS_UNGET_BUF (-4)
 
 extern LONG _console_SetMode(struct IOStdReq *iostd, LONG mode);
 extern BOOL _console_InputWaiting(struct IOStdReq *iostd, BOOL need_line);
@@ -2296,6 +2301,7 @@ static struct lxa_dos_buffer_state *lxa_dos_buffer_state_ensure(struct FileHandl
         return NULL;
 
     state->magic = LXA_DOS_BUFFER_MAGIC;
+    state->fh = fh;
     state->size = LXA_DOS_BUFFER_DEFAULT_SIZE;
     state->mode = BUF_LINE;
     state->unget_char = -1;
@@ -2326,17 +2332,34 @@ static BOOL lxa_dos_fh_interactive(struct FileHandle *fh)
 }
 
 /* the buffer, allocated when first needed */
+/* programs copy up to 199 characters into a default buffer */
+#define LXA_DOS_BUFFER_SLACK 64
+
 static UBYTE *lxa_dos_buffer_get(struct lxa_dos_buffer_state *state)
 {
-    if (state->mode == BUF_NONE)
-        return NULL;
     if (!state->buffer)
     {
-        state->buffer = (UBYTE *)AllocVec(state->size, MEMF_PUBLIC);
+        state->buffer = (UBYTE *)AllocVec(state->size + LXA_DOS_BUFFER_SLACK, MEMF_PUBLIC);
         if (state->buffer)
             state->flags |= LXA_DOS_BF_OWNBUF;
     }
+    state->fh->fh_Buf = MKBADDR(state->buffer);
     return state->buffer;
+}
+
+static void lxa_dos_buffer_empty(struct lxa_dos_buffer_state *state)
+{
+    state->fh->fh_Pos = state->fh->fh_End = -1;
+    state->flags &= ~LXA_DOS_BF_WRITE;
+    state->unget_char = -1;
+}
+
+/* characters waiting in the buffer: read ahead, or put there by the program */
+static inline LONG lxa_dos_buffer_waiting(struct FileHandle *fh)
+{
+    LONG pos = fh->fh_Pos;
+
+    return pos >= 0 && fh->fh_Buf && pos < fh->fh_End ? fh->fh_End - pos : 0;
 }
 
 /* Seek without looking at the buffer */
@@ -2369,18 +2392,23 @@ static LONG lxa_dos_buffered_write(struct DosLibrary *DOSBase, BPTR fh, CONST AP
     return result;
 }
 
-/* write out pending output; FALSE on a write error */
+/* write out pending output; FALSE on a write error.  The handle stays in
+ * its output state (3.1: fh_Pos 0, fh_End the size) until it is read. */
 static BOOL lxa_dos_wflush(struct DosLibrary *DOSBase, BPTR fh, struct lxa_dos_buffer_state *state)
 {
     LONG n;
 
     if (!state || !(state->flags & LXA_DOS_BF_WRITE))
         return TRUE;
-    n = state->pos;
-    state->pos = 0;
-    state->end = 0;
-    state->flags &= ~LXA_DOS_BF_WRITE;
-    if (n > 0 && state->buffer)
+    if (state->fh->fh_End != (LONG)state->size)
+    {
+        /* the program has put data of its own there */
+        state->flags &= ~LXA_DOS_BF_WRITE;
+        return TRUE;
+    }
+    n = state->fh->fh_Pos;
+    state->fh->fh_Pos = 0;
+    if (n > 0 && n <= (LONG)state->size && state->buffer)
     {
         LONG r = lxa_dos_buffered_write(DOSBase, fh, state->buffer, n);
         if (r != n)
@@ -2400,9 +2428,7 @@ static LONG lxa_dos_unread(struct lxa_dos_buffer_state *state)
 
     if (!state || (state->flags & LXA_DOS_BF_WRITE))
         return 0;
-    n = state->end - state->pos;
-    if (n < 0)
-        n = 0;
+    n = lxa_dos_buffer_waiting(state->fh);
     if (state->unget_char >= 0)
         n++;
     return n;
@@ -2423,8 +2449,7 @@ static void lxa_dos_rdiscard(struct FileHandle *fhp, struct lxa_dos_buffer_state
         lxa_dos_raw_seek(fhp, -n, OFFSET_CURRENT);
         SetIoErr(saved);
     }
-    state->pos = state->end = 0;
-    state->unget_char = -1;
+    lxa_dos_buffer_empty(state);
 }
 
 /* one character from the buffer: -1 EOF, -2 error */
@@ -2438,35 +2463,40 @@ static LONG lxa_dos_read_single_byte(struct DosLibrary *DOSBase, BPTR fh, struct
     if (!state)
         return -2;
 
-    if (state->unget_char >= 0)
+    if (state->unget_char != -1)
     {
         LONG ungot = state->unget_char;
         state->unget_char = -1;
-        state->last_char = ungot;
-        state->last_valid = TRUE;
-        return ungot;
-    }
-    if (state->unget_char == LXA_DOS_UNGET_EOF)
-    {
-        state->unget_char = -1;
-        return -1;
+        if (ungot >= 0)
+        {
+            state->last_char = ungot;
+            state->last_valid = TRUE;
+            return ungot;
+        }
+        if (ungot == LXA_DOS_UNGET_EOF)
+            return -1;
     }
 
     /* reading shows the output still pending on the handle (AmigaOS 3.1:
      * a prompt is visible while the console waits for input) */
     if (state->flags & LXA_DOS_BF_WRITE)
-        lxa_dos_wflush(DOSBase, fh, state);
-
-    if (state->pos < state->end)
     {
-        ch = state->buffer[state->pos++];
+        lxa_dos_wflush(DOSBase, fh, state);
+        if (state->flags & LXA_DOS_BF_WRITE)
+            lxa_dos_buffer_empty(state);
+    }
+
+    if (lxa_dos_buffer_waiting(fhp))
+    {
+        ch = ((UBYTE *)BADDR(fhp->fh_Buf))[fhp->fh_Pos++];
         state->last_char = ch;
         state->last_valid = TRUE;
         return ch;
     }
 
-    if (state->eof)
+    if (state->eof || state->nil)
     {
+        fhp->fh_Pos = -2;               /* 3.1, probe dos/fhbuf */
         state->last_char = -1;
         state->last_valid = TRUE;
         return -1;
@@ -2477,13 +2507,15 @@ static LONG lxa_dos_read_single_byte(struct DosLibrary *DOSBase, BPTR fh, struct
     buf = lxa_dos_buffer_get(state);
     if (buf)
     {
-        result = _dos_Read(DOSBase, fh, buf, (LONG)state->size);
+        result = _dos_Read(DOSBase, fh, buf, state->mode == BUF_NONE ? 1 : (LONG)state->size);
         if (result > 0)
         {
-            state->pos = 1;
-            state->end = result;
+            fhp->fh_Pos = 1;
+            fhp->fh_End = result;
             ch = buf[0];
         }
+        else
+            fhp->fh_Pos = -2;
     }
     else
     {
@@ -2523,12 +2555,11 @@ static LONG lxa_dos_bwrite(struct DosLibrary *DOSBase, struct FileHandle *fhp, B
     {
         /* switch from reading: back to the logical position */
         lxa_dos_rdiscard(fhp, state, TRUE);
-        state->pos = state->end = 0;
     }
     state->unget_char = -1;
     state->eof = FALSE;
 
-    buf = lxa_dos_buffer_get(state);
+    buf = state->mode == BUF_NONE ? NULL : lxa_dos_buffer_get(state);
     if (!buf)
     {
         LONG r = len ? lxa_dos_buffered_write(DOSBase, fh, (CONST APTR)data, len) : 0;
@@ -2541,16 +2572,17 @@ static LONG lxa_dos_bwrite(struct DosLibrary *DOSBase, struct FileHandle *fhp, B
         return len;
     }
 
-    state->flags |= LXA_DOS_BF_WRITE;
+    if (!(state->flags & LXA_DOS_BF_WRITE) || fhp->fh_End != (LONG)state->size)
+    {
+        state->flags |= LXA_DOS_BF_WRITE;
+        fhp->fh_Pos = 0;
+        fhp->fh_End = state->size;
+    }
     for (i = 0; i < len; i++)
     {
-        if (state->pos >= (LONG)state->size)
-        {
-            if (!lxa_dos_wflush(DOSBase, fh, state))
-                return i ? i : -1;
-            state->flags |= LXA_DOS_BF_WRITE;
-        }
-        buf[state->pos++] = data[i];
+        if (fhp->fh_Pos >= (LONG)state->size && !lxa_dos_wflush(DOSBase, fh, state))
+            return i ? i : -1;
+        buf[fhp->fh_Pos++] = data[i];
         if (data[i] == '\n')
             nl = TRUE;
     }
@@ -2590,6 +2622,11 @@ static LONG lxa_dos_buffer_state_setvbuf(struct DosLibrary *DOSBase, struct File
     /* pending output is written, read-ahead data given back */
     lxa_dos_wflush(DOSBase, MKBADDR(fh), state);
     lxa_dos_rdiscard(fh, state, TRUE);
+    lxa_dos_buffer_empty(state);
+
+    /* fh_Buf is a BPTR: SetVBuf() asks for a longword aligned buffer */
+    if ((ULONG)buff & 3)
+        buff = NULL;
 
     if (size >= 0)
     {
@@ -2607,7 +2644,7 @@ static LONG lxa_dos_buffer_state_setvbuf(struct DosLibrary *DOSBase, struct File
         }
         else if (alloc_size > 0)
         {
-            new_buffer = (UBYTE *)AllocVec(alloc_size, MEMF_PUBLIC);
+            new_buffer = (UBYTE *)AllocVec(alloc_size + LXA_DOS_BUFFER_SLACK, MEMF_PUBLIC);
             if (!new_buffer)
             {
                 SetIoErr(ERROR_NO_FREE_STORE);
@@ -2625,6 +2662,11 @@ static LONG lxa_dos_buffer_state_setvbuf(struct DosLibrary *DOSBase, struct File
                 state->flags |= LXA_DOS_BF_OWNBUF;
             else
                 state->flags &= ~LXA_DOS_BF_OWNBUF;
+            /* nothing pending, nothing read (3.1: 0 and the size) */
+            fh->fh_Buf = MKBADDR(new_buffer);
+            fh->fh_Pos = 0;
+            fh->fh_End = alloc_size;
+            state->flags |= LXA_DOS_BF_WRITE;
         }
     }
 
@@ -2667,8 +2709,8 @@ BOOL lxa_dos_inject_input(BPTR fh, CONST_STRPTR args, LONG len)
     save->buffer = state->buffer;
     save->size = state->size;
     save->own = (state->flags & LXA_DOS_BF_OWNBUF) ? TRUE : FALSE;
-    save->pos = state->pos;
-    save->end = state->end;
+    save->pos = fhp->fh_Pos;
+    save->end = fhp->fh_End;
     save->writing = (state->flags & LXA_DOS_BF_WRITE) ? TRUE : FALSE;
     save->unget_char = state->unget_char;
     save->eof = state->eof;
@@ -2679,7 +2721,8 @@ BOOL lxa_dos_inject_input(BPTR fh, CONST_STRPTR args, LONG len)
     if (len <= 0)
     {
         /* no argument line: end-of-file, which outlives the command */
-        state->pos = state->end = 0;
+        lxa_dos_buffer_get(state);
+        fhp->fh_Pos = fhp->fh_End = 0;
         state->eof = TRUE;
         state->unget_char = -1;
         state->flags &= ~LXA_DOS_BF_WRITE;
@@ -2687,7 +2730,7 @@ BOOL lxa_dos_inject_input(BPTR fh, CONST_STRPTR args, LONG len)
     }
 
     size = len > (LONG)LXA_DOS_BUFFER_DEFAULT_SIZE ? len : (LONG)LXA_DOS_BUFFER_DEFAULT_SIZE;
-    buf = (UBYTE *)AllocVec(size, MEMF_PUBLIC);
+    buf = (UBYTE *)AllocVec(size + LXA_DOS_BUFFER_SLACK, MEMF_PUBLIC);
     if (!buf)
     {
         state->saved = save->next;
@@ -2699,8 +2742,9 @@ BOOL lxa_dos_inject_input(BPTR fh, CONST_STRPTR args, LONG len)
     state->size = size;
     state->flags |= LXA_DOS_BF_OWNBUF;
     state->flags &= ~LXA_DOS_BF_WRITE;
-    state->pos = 0;
-    state->end = len;
+    fhp->fh_Buf = MKBADDR(buf);
+    fhp->fh_Pos = 0;
+    fhp->fh_End = len;
     state->unget_char = -1;
     state->eof = FALSE;
     return TRUE;
@@ -2730,7 +2774,14 @@ void lxa_dos_inject_restore(BPTR fh)
         /* the caller's read-ahead is gone as well (AmigaOS 3.1) */
         if (save->own && save->buffer && save->buffer != state->buffer)
             FreeVec(save->buffer);
-        state->pos = state->end = 0;
+        if (!save->buffer)
+        {
+            if ((state->flags & LXA_DOS_BF_OWNBUF) && state->buffer)
+                FreeVec(state->buffer);
+            state->flags &= ~LXA_DOS_BF_OWNBUF;
+            state->buffer = NULL;
+            fhp->fh_Buf = 0;
+        }
         state->unget_char = -1;
         FreeVec(save);
         return;
@@ -2744,8 +2795,9 @@ void lxa_dos_inject_restore(BPTR fh)
         state->flags |= LXA_DOS_BF_OWNBUF;
     else
         state->flags &= ~LXA_DOS_BF_OWNBUF;
-    state->pos = save->pos;
-    state->end = save->end;
+    fhp->fh_Buf = MKBADDR(save->buffer);
+    fhp->fh_Pos = save->pos;
+    fhp->fh_End = save->end;
     if (save->writing)
         state->flags |= LXA_DOS_BF_WRITE;
     else
@@ -3443,8 +3495,7 @@ LONG _dos_Seek ( register struct DosLibrary * __libBase __asm("a6"),
     SetIoErr(0);    /* successful packet (AmigaOS 3.1) */
     if (state)
     {
-        state->pos = state->end = 0;
-        state->unget_char = -1;
+        lxa_dos_buffer_empty(state);
         state->eof = FALSE;
     }
     return l - unread;
@@ -5031,7 +5082,7 @@ void *_dos_AllocDosObject (register struct DosLibrary *__dos_a6 __asm("a6"),
             if (m)
             {
                 /* AmigaOS 3.1 starts with an empty buffer: fh_Pos and
-                 * fh_End are -1 (lxa keeps its buffer state elsewhere) */
+                 * fh_End are -1 (probe dos/fhbuf) */
                 ((struct FileHandle *)m)->fh_Pos = -1;
                 ((struct FileHandle *)m)->fh_End = -1;
             }
@@ -5644,6 +5695,22 @@ LONG _dos_FPutC ( register struct DosLibrary * __dos_a6 __asm("a6"),
     return ch;
 }
 
+/* the character goes back into the buffer when there is room before the
+ * next one (3.1: fh_Pos - 1) */
+static void lxa_dos_unget(struct lxa_dos_buffer_state *state, LONG ch)
+{
+    struct FileHandle *fh = state->fh;
+
+    if (!(state->flags & LXA_DOS_BF_WRITE) && fh->fh_Buf && fh->fh_Pos > 0 &&
+        fh->fh_Pos <= fh->fh_End)
+    {
+        ((UBYTE *)BADDR(fh->fh_Buf))[--fh->fh_Pos] = ch;
+        state->unget_char = LXA_DOS_UNGET_BUF;
+    }
+    else
+        state->unget_char = ch;
+}
+
 LONG _dos_UnGetC ( register struct DosLibrary * __dos_a6 __asm("a6"),
                                                         register BPTR fh __asm("d1"),
                                                         register LONG character __asm("d2"))
@@ -5677,19 +5744,20 @@ LONG _dos_UnGetC ( register struct DosLibrary * __dos_a6 __asm("a6"),
         if (state->last_char < 0)
         {
             state->unget_char = LXA_DOS_UNGET_EOF;
+            fhp->fh_Pos--;
             return FALSE;
         }
-        state->unget_char = state->last_char;
+        lxa_dos_unget(state, state->last_char);
         return -1;
     }
 
-    if (state->unget_char >= 0)
+    if (state->unget_char >= 0 || state->unget_char == LXA_DOS_UNGET_BUF)
     {
         SetIoErr(ERROR_SEEK_ERROR);
         return -1;
     }
 
-    state->unget_char = character & 0xFF;
+    lxa_dos_unget(state, character & 0xFF);
     
     DPRINTF (LOG_DEBUG, "_dos: UnGetC: stored char %ld\n", character);
     return character;
@@ -10426,7 +10494,12 @@ static void _ra_ungetc(struct ra_src *s)
         if (s->cs->CS_CurChr > 0)
             s->cs->CS_CurChr--;
     } else if (s->fh) {
+        struct FileHandle *fh = (struct FileHandle *)BADDR(s->fh);
+        LONG pos = fh->fh_Pos;
+
         _dos_UnGetC(s->dosbase, s->fh, -1);
+        if (pos < 0)
+            fh->fh_Pos = pos;           /* nothing to give back at the end */
     }
 }
 

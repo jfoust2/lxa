@@ -246,6 +246,17 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.26** (2026-12-29) - Compilers, assemblers, linkers, TeX and Gizmoz compared with AmigaOS 3.1 (`doc/known-good.md`). What Aztec C 5.2 and 3.6a write (objects, programs, debug files) is byte for byte the same as on 3.1.
+- dos: `fh_Buf`, `fh_Pos` and `fh_End` of a FileHandle are the buffer in use, as on 3.1. Aztec C's `make` and `cc` hand a program its arguments through them; that crashed lxa (probe `dos/fhbuf`).
+- exec: library and device vectors are called where they are, whatever instruction is there. Aztec C's `set` keeps a library whose vectors are branches; its second use crashed (probe `exec/brvector`).
+- CPU: trace mode works. Aztec C's source level debugger `sdb` stops at `main` and steps (probe `exec/tracemode`).
+- dos: two calls of the BCPL runtime: the stack check (`jsr 22(a5)`; MetaComCo's Macro Assembler overwrote itself) and storing a number in fewer than four bytes (its linker wrote wrong library offsets) (probes `dos/bcplstk`, `dos/bcplpack`).
+- Intuition: titles, borders and gadgets are drawn whatever clip region the program has installed in the window (Gizmoz MemoPad's title and position display did not change; probe `intuition/clipregion`). `OnGadget()` and `OffGadget()` redraw the gadgets after theirs too (probe `intuition/offgadlist`).
+- Shell: a drawer's name alone changes to that drawer. A command is loaded before its redirection files are opened, so an unknown command no longer empties the output file. Files that are not programs are reported as such and end the search. Return codes of redirection errors and of `CD` as on 3.1.
+- `List QUICK` prints no heading; `List QUICK DATES` prints the dates.
+- `lxa` started without a configured `RAM:` has one: an empty directory that is removed at the end.
+- `lxa-image` extracts disks and files whose names contain `/` (written as `_`).
+
 **Version 0.17.25** (2026-12-29) - Productivity programs: twelve commercial programs of 1985 to 1989 compared with AmigaOS 3.1 (`doc/known-good.md`). All of them start and look the same.
 - Menus: the menu button opens the menus of the active window, wherever the pointer is, and no longer those of another window; a window with a requester or with `WFLG_RMBTRAP` opens none, also on the title bar; an active window without menus hears `MENUNULL`; `WFLG_MENUSTATE` is set while the button is held (probe `intuition/menureq`).
 - Menus: the box, check mark and Amiga key are drawn exactly where 3.1 draws them, on low and high resolution screens and with any screen font; low resolution screens have their own narrow check mark and Amiga key; `JazzX` to `BeatY` hold the box (probes `intuition/menusym`, `intuition/menubox`). `DrawInfo` has its check mark and Amiga key images.

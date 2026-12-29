@@ -49,6 +49,9 @@ bool vfs_has_sys_drive(void);
 /* Set up automatic HOME: and CWD: drives */
 void vfs_setup_dynamic_drives(void);
 
+/* RAM: as an empty directory of this run, unless the user has set one up */
+void vfs_setup_ram_drive(void);
+
 /* Set up default assigns (C:, S:, LIBS:, etc.) pointing to SYS: subdirectories */
 void vfs_setup_default_assigns(void);
 
