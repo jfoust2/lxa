@@ -127,6 +127,12 @@ add_disk_library(asl_disklib asl.library
     CFLAGS -Os -fbbb=-
 )
 
+add_disk_library(iffparse_disklib iffparse.library
+    SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/lxa_iffparse.c
+    CFLAGS -Os
+)
+
 add_disk_library(datatypes_disklib datatypes.library
     SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/lxa_datatypes.c

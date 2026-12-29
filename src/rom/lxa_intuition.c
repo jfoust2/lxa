@@ -1362,6 +1362,9 @@ static VOID _intuition_publish_screen(struct LXAIntuitionBase *base, struct LXAP
     entry->is_public = TRUE;
 }
 
+VOID _intuition_DisposeObject ( register struct IntuitionBase * IntuitionBase __asm("a6"),
+                                 register APTR object __asm("a0"));
+
 static VOID _intuition_unregister_pubscreen(struct IntuitionBase *IntuitionBase, struct Screen *screen)
 {
     struct LXAIntuitionBase *base = (struct LXAIntuitionBase *)IntuitionBase;
@@ -1375,6 +1378,8 @@ static VOID _intuition_unregister_pubscreen(struct IntuitionBase *IntuitionBase,
         return;
 
     Remove((struct Node *)&((struct LXAPubScreenNode *)pub)->all_node);
+    _intuition_DisposeObject(IntuitionBase, ((struct LXAPubScreenNode *)pub)->drawInfo.dri_CheckMark);
+    _intuition_DisposeObject(IntuitionBase, ((struct LXAPubScreenNode *)pub)->drawInfo.dri_AmigaKey);
     if (((struct LXAPubScreenNode *)pub)->is_public)
         Remove(&pub->psn_Node);
 
@@ -1661,6 +1666,9 @@ static const UWORD *_intuition_screen_pens(struct Screen *screen);
 static void _render_menu_items(struct Window *window);
 static void _render_menu_items_in_place(struct Window *window);
 static void _enter_menu_mode(struct Window *window, struct Screen *screen, WORD mouseX, WORD mouseY);
+static void _menu_button_down(struct Screen *screen, WORD mouseX, WORD mouseY, UWORD qualifier);
+static void _menu_button_up(struct Screen *screen, WORD mouseX, WORD mouseY, UWORD qualifier);
+static BOOL _menu_button_reported(struct Window *window);
 static void _exit_menu_mode(struct Window *window, WORD mouseX, WORD mouseY);
 static void _render_screen_title_bar(struct Screen *screen);
 
@@ -4369,6 +4377,46 @@ VOID _intuition_OpenIntuition ( register struct IntuitionBase * IntuitionBase __
     (void)_intuition_OpenWorkBench(IntuitionBase);
 }
 
+/*
+ * IntuitionBase->MouseX/MouseY and the positions and distances of input
+ * events count in 640x400 units (720x400 on overscan displays) whatever the
+ * screen; a screen's own coordinates follow from its resolution (AmigaOS
+ * 3.1, probe intuition/pointerpos).  These convert one into the other.
+ */
+static void _pointer_shifts(const struct Screen *screen, WORD *sx, WORD *sy)
+{
+    UWORD modes = screen ? screen->ViewPort.Modes : (HIRES | LACE);
+
+    *sx = *sy = 0;
+    if (screen && lxa_rtg_is(&screen->BitMap))
+        return;
+    if ((modes & SUPERHIRES) == SUPERHIRES)
+        *sx = -1;
+    else if (!(modes & HIRES))
+        *sx = 1;
+    if (!(modes & LACE))
+        *sy = 1;
+}
+
+static void _pointer_to_screen(const struct Screen *screen, WORD x, WORD y, WORD *px, WORD *py)
+{
+    WORD sx, sy;
+
+    _pointer_shifts(screen, &sx, &sy);
+    *px = sx < 0 ? x * 2 : x >> sx;
+    *py = y >> sy;
+}
+
+static void _pointer_from_screen(const struct Screen *screen, WORD x, WORD y, WORD *bx, WORD *by)
+{
+    WORD sx, sy;
+
+    _pointer_shifts(screen, &sx, &sy);
+    *bx = sx < 0 ? x >> 1 : x << sx;
+    *by = y << sy;
+}
+
+/* mouseX/mouseY in IntuitionBase's units */
 static VOID _intuition_update_input_snapshot(struct IntuitionBase *IntuitionBase,
                                              WORD mouseX,
                                              WORD mouseY)
@@ -4391,8 +4439,11 @@ static VOID _intuition_update_input_snapshot(struct IntuitionBase *IntuitionBase
         {
             struct Window *w;
 
-            scr->MouseX = mouseX - scr->LeftEdge;
-            scr->MouseY = mouseY - scr->TopEdge;
+            WORD px, py;
+
+            _pointer_to_screen(scr, mouseX, mouseY, &px, &py);
+            scr->MouseX = px - scr->LeftEdge;
+            scr->MouseY = py - scr->TopEdge;
             for (w = scr->FirstWindow; w; w = w->NextWindow)
             {
                 w->MouseX = scr->MouseX - w->LeftEdge;
@@ -4452,10 +4503,13 @@ static struct Screen *_intuition_resolve_input_screen(struct IntuitionBase *Intu
 
     for (screen = IntuitionBase->FirstScreen; screen; screen = screen->NextScreen)
     {
-        if (mouseX >= screen->LeftEdge &&
-            mouseX < screen->LeftEdge + screen->Width &&
-            mouseY >= screen->TopEdge &&
-            mouseY < screen->TopEdge + screen->Height)
+        WORD px, py;
+
+        _pointer_to_screen(screen, mouseX, mouseY, &px, &py);
+        if (px >= screen->LeftEdge &&
+            px < screen->LeftEdge + screen->Width &&
+            py >= screen->TopEdge &&
+            py < screen->TopEdge + screen->Height)
         {
             return screen;
         }
@@ -4794,91 +4848,21 @@ static VOID _intuition_handle_mouse_button_event(struct IntuitionBase *Intuition
         }
         else if (code == MENUDOWN)
         {
-            struct Window *menuWin = NULL;
-            BOOL in_title_bar = (screen && mouseY <= screen->BarHeight);
-
-            DPRINTF(LOG_DEBUG, "_intuition: MENUDOWN at (%d,%d), window=0x%08lx MenuStrip=0x%08lx in_title_bar=%d BarHeight=%d\n",
-                    mouseX, mouseY, (ULONG)window, window ? (ULONG)window->MenuStrip : 0, (int)in_title_bar, screen ? (int)screen->BarHeight : -1);
-
-            if (window && !(window->Flags & WFLG_RMBTRAP) &&
-                _intuition_menu_window((struct LXAIntuitionBase *)IntuitionBase, window)->MenuStrip)
-            {
-                menuWin = _intuition_menu_window((struct LXAIntuitionBase *)IntuitionBase, window);
-            }
-            else if (in_title_bar)
-            {
-                /* Title bar is system territory — ignore WFLG_RMBTRAP */
-                struct Window *w;
-                for (w = screen->FirstWindow; w; w = w->NextWindow)
-                {
-                    if (w->MenuStrip)
-                    {
-                        menuWin = w;
-                        break;
-                    }
-                }
-            }
-            else if (screen)
-            {
-                struct Window *w;
-                for (w = screen->FirstWindow; w; w = w->NextWindow)
-                {
-                    if (w->MenuStrip && !(w->Flags & WFLG_RMBTRAP))
-                    {
-                        menuWin = w;
-                        break;
-                    }
-                }
-            }
-
-            if (menuWin && menuWin->MenuStrip && screen)
-            {
-                DPRINTF(LOG_DEBUG, "_intuition: MENUDOWN calling _enter_menu_mode at (%d,%d) menuWin=0x%08lx\n",
-                        mouseX, mouseY, (ULONG)menuWin);
-
-                /* Per RKRM: Post IDCMP_MENUVERIFY with MENUHOT to the active
-                 * window before activating menus.  The app can set Code to
-                 * MENUCANCEL before replying to suppress menu activation.
-                 * In lxa's cooperative emulator we cannot block for the reply,
-                 * so we post the notification and proceed immediately. */
-                _post_idcmp_message(menuWin, IDCMP_MENUVERIFY, MENUHOT,
-                                    qualifier, NULL, relX, relY);
-
-                /* Post MENUWAITING to all other MENUVERIFY-interested windows */
-                if (screen)
-                {
-                    struct Window *w;
-                    for (w = screen->FirstWindow; w; w = w->NextWindow)
-                    {
-                        if (w != menuWin && (w->IDCMPFlags & IDCMP_MENUVERIFY))
-                        {
-                            WORD wRelX = mouseX - w->LeftEdge;
-                            WORD wRelY = mouseY - w->TopEdge;
-                            _post_idcmp_message(w, IDCMP_MENUVERIFY, MENUWAITING,
-                                                qualifier, NULL, wRelX, wRelY);
-                        }
-                    }
-                }
-
-                _enter_menu_mode(menuWin, screen, mouseX, mouseY);
-            }
+            _menu_button_down(screen, mouseX, mouseY, qualifier);
         }
         else if (code == MENUUP)
         {
              DPRINTF(LOG_DEBUG, "_intuition: MENUUP at (%d,%d), g_menu_mode=%d, g_active_menu=0x%08lx, g_active_item=0x%08lx\n",
                      mouseX, mouseY, g_menu_mode, (ULONG)g_active_menu, (ULONG)g_active_item);
 
-            if (g_menu_mode && g_menu_window)
-            {
-                _exit_menu_mode(g_menu_window, mouseX, mouseY);
-            }
+            _menu_button_up(screen, mouseX, mouseY, qualifier);
         }
 
         /* a window with a requester up reports no select clicks (3.1) */
         if (window->FirstRequest && (code == SELECTDOWN || code == SELECTUP))
             gadgetUsed = TRUE;
         /* the menu button belongs to the menus unless the window traps it */
-        if ((code == MENUDOWN || code == MENUUP) && !(window->Flags & WFLG_RMBTRAP))
+        if ((code == MENUDOWN || code == MENUUP) && !_menu_button_reported(window))
             gadgetUsed = TRUE;
 
         if (!gadgetUsed)
@@ -5386,24 +5370,23 @@ static VOID _intuition_process_input_events(struct IntuitionBase *IntuitionBase,
             struct IEPointerPixel *pp = (struct IEPointerPixel *)current_event.ie_EventAddress;
             if (current_event.ie_SubClass == IESUBCLASS_PIXEL && pp)
             {
-                mouseX = pp->iepp_Position.X + (pp->iepp_Screen ? pp->iepp_Screen->LeftEdge : 0);
-                mouseY = pp->iepp_Position.Y + (pp->iepp_Screen ? pp->iepp_Screen->TopEdge : 0);
+                _pointer_from_screen(pp->iepp_Screen,
+                                     pp->iepp_Position.X + (pp->iepp_Screen ? pp->iepp_Screen->LeftEdge : 0),
+                                     pp->iepp_Position.Y + (pp->iepp_Screen ? pp->iepp_Screen->TopEdge : 0),
+                                     &mouseX, &mouseY);
             }
             current_event.ie_Class = IECLASS_POINTERPOS;
         }
-        else if (current_event.ie_X != 0 || current_event.ie_Y != 0)
-        {
-            mouseX = current_event.ie_X;
-            mouseY = current_event.ie_Y;
-        }
+        /* other events have no position: a key's ie_X/ie_Y are the keys
+         * pressed before it */
 
         screen = _intuition_resolve_input_screen(IntuitionBase, &current_event, mouseX, mouseY);
         _intuition_update_input_snapshot(IntuitionBase, mouseX, mouseY);
         /* windows, gadgets and menus work in the coordinates of the screen */
         if (screen)
         {
-            mouseX -= screen->LeftEdge;
-            mouseY -= screen->TopEdge;
+            mouseX = screen->MouseX;
+            mouseY = screen->MouseY;
         }
         window = _intuition_resolve_input_window(IntuitionBase, screen, mouseX, mouseY);
 
@@ -6928,6 +6911,7 @@ static UWORD g_menu_selection;              /* Encoded menu selection */
  *
  * NOTE: No initializers — .bss must be in RAM, not ROM .data section. */
 static struct BitMap *g_menu_save_bm;       /* save-behind, sized w x h */
+static struct BitMap *g_menu_bar_bm;        /* what the menu bar covers */
 static WORD   g_menu_save_x;               /* Left edge of saved area on screen */
 static WORD   g_menu_save_y;               /* Top edge of saved area on screen */
 static WORD   g_menu_save_w;               /* Width of saved area in pixels */
@@ -6958,6 +6942,11 @@ static VOID _intuition_discard_menu_runtime_state(VOID)
         FreeBitMap(g_menu_save_bm);
         g_menu_save_bm = NULL;
     }
+    if (g_menu_bar_bm)
+    {
+        FreeBitMap(g_menu_bar_bm);
+        g_menu_bar_bm = NULL;
+    }
 
     if (g_menu_compose_bm)
     {
@@ -6969,6 +6958,8 @@ static VOID _intuition_discard_menu_runtime_state(VOID)
     g_menu_compose_depth = 0;
 
     g_menu_mode = FALSE;
+    if (g_menu_window)
+        g_menu_window->Flags &= ~WFLG_MENUSTATE;
     g_menu_window = NULL;
     g_active_menu = NULL;
     g_active_item = NULL;
@@ -7413,12 +7404,21 @@ static struct MenuItem * _find_item_in_chain_at_pos(struct MenuItem *firstItem, 
 /*
  * AmigaOS 3.1 drop-down geometry (reference: tests/scenarios/gallery-menus.yaml).
  * The items of a menu are placed relative to the "item origin"
- *   x = Menu.LeftEdge + 1 + MenuHBorder,  y = BarHeight + MenuVBorder - 1;
+ *   x = Menu.LeftEdge + BarHBorder,  y = BarHeight + MenuVBorder - 1;
  * the box around them has a 2 pixel frame left and right and a 1 pixel
  * frame at the top and the bottom, MenuHBorder/2 of padding left and right,
- * MenuVBorder - 1 at the top and 1 at the bottom.  The items of a sub-menu are
- * relative to the origin of their parent item.
+ * MenuVBorder - 1 at the top and at the bottom.  The items of a sub-menu are
+ * relative to the origin of their parent item.  When the box would begin left
+ * of the screen (LeftEdge 0 on a low resolution screen) box and items are
+ * drawn further right; the highlight, the sub-menus and the pointer keep to
+ * the item origin (probe intuition/menusym).
  */
+/* a low resolution screen (BarHBorder 2, see OpenScreen) */
+static BOOL _menu_lores(const struct Screen *screen)
+{
+    return screen->BarHBorder != 5;
+}
+
 /* pens of the menu imagery: NewLook menus use the screen's bar pens, the
  * classic look the window's DetailPen (text, frame) and BlockPen (fill) */
 static void _menu_pens(struct Window *window, UWORD *pens)
@@ -7438,7 +7438,7 @@ static void _menu_pens(struct Window *window, UWORD *pens)
 
 static void _menu_item_origin(struct Screen *screen, struct Menu *menu, WORD *ox, WORD *oy)
 {
-    *ox = menu->LeftEdge + 1 + screen->MenuHBorder;
+    *ox = menu->LeftEdge + screen->BarHBorder;
     *oy = screen->BarHeight + screen->MenuVBorder - 1;
 }
 
@@ -7536,13 +7536,13 @@ static WORD _menu_item_text_right(struct Screen *screen, const struct MenuItem *
     return right;
 }
 
-static void _get_menu_item_chain_box(struct Screen *screen, struct MenuItem *firstItem,
-                                     WORD originX, WORD originY, WORD extra, BOOL sub,
+static WORD _get_menu_item_chain_box(struct Screen *screen, struct MenuItem *firstItem,
+                                     WORD originX, WORD originY, struct Menu *menu,
                                      WORD *boxX, WORD *boxY,
                                      WORD *boxWidth, WORD *boxHeight)
 {
     struct MenuItem *item;
-    WORD minx = 0, miny = 0, maxx = 0, maxy = 0;
+    WORD minx = 0, miny = 0, maxx = 0, maxy = 0, shift = 0;
     WORD hb = screen ? screen->MenuHBorder : 4;
     WORD vb = screen ? screen->MenuVBorder : 2;
 
@@ -7552,22 +7552,13 @@ static void _get_menu_item_chain_box(struct Screen *screen, struct MenuItem *fir
             minx = item->LeftEdge;
         if (item == firstItem || item->TopEdge < miny)
             miny = item->TopEdge;
-        if (item->LeftEdge + item->Width > maxx)
-            maxx = item->LeftEdge + item->Width;
         if (item->TopEdge + item->Height > maxy)
             maxy = item->TopEdge + item->Height;
     }
-    /* a menu's item box reaches back to the menu's left edge, a sub-menu box
-     * covers only its sub-items (AmigaOS 3.1, probe intuition/subbox) */
-    if (sub)
-    {
-        maxx = minx;
-        for (item = firstItem; item; item = item->NextItem)
-            if (item->LeftEdge + item->Width > maxx)
-                maxx = item->LeftEdge + item->Width;
-    }
-    else if (minx > 0)
-        minx = 0;
+    maxx = minx;
+    for (item = firstItem; item; item = item->NextItem)
+        if (item->LeftEdge + item->Width > maxx)
+            maxx = item->LeftEdge + item->Width;
     /* the box also reaches to the end of text wider than its item
      * (AmigaOS 3.1: Professional Draw's Output sub-menu, "Dot Matrix   F1"
      * in topaz 9 on 124 pixel items) */
@@ -7577,19 +7568,29 @@ static void _get_menu_item_chain_box(struct Screen *screen, struct MenuItem *fir
         if (r > maxx)
             maxx = r;
     }
-    /* a sub-menu box starts at its first sub-item (3.1: sub-items with
-     * TopEdge 16 leave their parent item visible) */
-    if (miny > 0 && !sub)
-        miny = 0;
+    minx -= hb;
+    maxx += hb;
+    /* a menu's box also covers the width of its title and starts at the
+     * title bar (probe intuition/menubox); a sub-menu box covers only its
+     * sub-items (3.1: sub-items with TopEdge 16 leave their parent item
+     * visible) */
+    if (menu)
+    {
+        if (minx > 0)
+            minx = 0;
+        if (maxx < menu->Width)
+            maxx = menu->Width;
+        if (miny > 0)
+            miny = 0;
+        if (originX + minx < 0)
+            shift = -(originX + minx);
+    }
 
-    if (boxX)
-        *boxX = originX + minx - hb;
-    if (boxY)
-        *boxY = originY + miny - vb;
-    if (boxWidth)
-        *boxWidth = (firstItem ? (maxx - minx) : 0) + 2 * hb + extra;
-    if (boxHeight)
-        *boxHeight = (firstItem ? (maxy - miny) : 0) + vb + 2;
+    *boxX = originX + minx + shift;
+    *boxY = originY + miny - vb;
+    *boxWidth = maxx - minx;
+    *boxHeight = maxy - miny + 2 * vb;
+    return shift;
 }
 
 static BOOL _get_menu_submenu_origin(struct Window *window, struct Menu *menu,
@@ -7623,7 +7624,7 @@ static BOOL _get_menu_submenu_box(struct Window *window,
     if (!_get_menu_submenu_origin(window, menu, item, &ox, &oy))
         return FALSE;
 
-    _get_menu_item_chain_box(window->WScreen, item->SubItem, ox, oy, 0, TRUE,
+    _get_menu_item_chain_box(window->WScreen, item->SubItem, ox, oy, NULL,
                              boxX, boxY, boxWidth, boxHeight);
     return TRUE;
 }
@@ -7758,6 +7759,36 @@ static void _restore_menu_dropdown_area(struct Screen *screen)
     g_menu_save_bm = NULL;
     g_menu_save_w = 0;
     g_menu_save_h = 0;
+}
+
+/*
+ * The menu bar covers the top of the screen whatever is there: the screen's
+ * bar, windows in front of it (A-Talk's window hides the bar), or a quiet
+ * screen's own drawing.  Keep that strip while the menus are open.
+ */
+static void _save_menu_bar_area(struct Screen *screen)
+{
+    struct BitMap *bm = LXA_SCREEN_BITMAP(screen);
+
+    if (g_menu_bar_bm)
+        FreeBitMap(g_menu_bar_bm);
+    g_menu_bar_bm = NULL;
+    if (!bm->Planes[0])
+        return;
+    g_menu_bar_bm = AllocBitMap(screen->Width, screen->BarHeight + 1, bm->Depth, 0,
+                                lxa_rtg_is(bm) ? bm : NULL);
+    if (g_menu_bar_bm)
+        BltBitMap(bm, 0, 0, g_menu_bar_bm, 0, 0, screen->Width, screen->BarHeight + 1, 0xC0, 0xFF, NULL);
+}
+
+static void _restore_menu_bar_area(struct Screen *screen)
+{
+    if (!g_menu_bar_bm)
+        return;
+    BltBitMap(g_menu_bar_bm, 0, 0, LXA_SCREEN_BITMAP(screen), 0, 0,
+              screen->Width, screen->BarHeight + 1, 0xC0, 0xFF, NULL);
+    FreeBitMap(g_menu_bar_bm);
+    g_menu_bar_bm = NULL;
 }
 
 /*
@@ -7982,7 +8013,7 @@ static void _save_dropdown_for_menu(struct Window *window, struct Menu *menu)
 
     screen = window->WScreen;
     _menu_item_origin(screen, menu, &ox, &oy);
-    _get_menu_item_chain_box(screen, menu->FirstItem, ox, oy, 0, FALSE,
+    _get_menu_item_chain_box(screen, menu->FirstItem, ox, oy, menu,
                              &bx, &by, &bw, &bh);
     saveRight = bx + bw;
     saveBottom = by + bh;
@@ -8006,11 +8037,11 @@ static void _render_menu_item_chain(struct Screen *screen, struct RastPort *rp,
                                     struct MenuItem *firstItem,
                                     struct MenuItem *highlightedItem,
                                     WORD ox, WORD oy, struct Window *window, BOOL all_ghosted,
-                                    BOOL sub)
+                                    struct Menu *menu)
 {
     struct MenuItem *item;
     UWORD pens[NUMDRIPENS + 1];
-    WORD bx, by, bw, bh, extra = 0;
+    WORD bx, by, bw, bh, shift;
     UBYTE oldpen, olddm;
 
     if (!rp || !firstItem || !window)
@@ -8019,7 +8050,9 @@ static void _render_menu_item_chain(struct Screen *screen, struct RastPort *rp,
     _menu_pens(window, pens);
     oldpen = rp->FgPen;
     olddm = rp->DrawMode;
-    _get_menu_item_chain_box(screen, firstItem, ox, oy, extra, sub, &bx, &by, &bw, &bh);
+    /* items move right with a box that would begin left of the screen; their
+     * highlight does not (AmigaOS 3.1, probe intuition/menusym) */
+    shift = _get_menu_item_chain_box(screen, firstItem, ox, oy, menu, &bx, &by, &bw, &bh);
 
     /* box: BARBLOCKPEN inside, BARDETAILPEN frame (2 pixels left/right) */
     SetAPen(rp, pens[BARBLOCKPEN]);
@@ -8032,14 +8065,15 @@ static void _render_menu_item_chain(struct Screen *screen, struct RastPort *rp,
 
     for (item = firstItem; item; item = item->NextItem)
     {
-        WORD ix = ox + item->LeftEdge;
+        WORD ix = ox + item->LeftEdge + shift;
         WORD iy = oy + item->TopEdge;
+        WORD top = 0;
         BOOL highlighted = (item == highlightedItem && (item->Flags & ITEMENABLED));
 
         if (_is_separator_menu_item(item))
         {
             /* GadTools bar: two dotted BARDETAILPEN rows */
-            WORD r = ix + item->Width - 3 + extra;
+            WORD r = ix + item->Width - 3;
             SetAPen(rp, pens[BARDETAILPEN]);
             RectFill(rp, ix + 2, iy + 2, r, iy + 3);
             lxa_ghost_rect_pen(rp, ix + 2, iy + 2, r, iy + 3, pens[BARBLOCKPEN], screen->BarHeight);
@@ -8061,19 +8095,22 @@ static void _render_menu_item_chain(struct Screen *screen, struct RastPort *rp,
                 _intuition_DrawImage(IntuitionBase, rp, (struct Image *)item->ItemFill, ix, iy);
         }
 
+        /* the check mark, the Amiga key and its letter stand in the row of
+         * the item's text or image (AmigaOS 3.1, probe intuition/menusym) */
+        if (item->ItemFill)
+            top = (item->Flags & ITEMTEXT) ? ((struct IntuiText *)item->ItemFill)->TopEdge
+                                           : ((struct Image *)item->ItemFill)->TopEdge;
+
         if ((item->Flags & CHECKIT) && (item->Flags & CHECKED))
         {
             struct Image *cm = window ? window->CheckMark : NULL;
             if (cm)
-                _intuition_DrawImage(IntuitionBase, rp, cm, ix, iy + 1);
+                _intuition_DrawImage(IntuitionBase, rp, cm, ix, iy + top);
             else
             {
-                /* scaled for the screen font (probe intuition/sysiscaled) */
-                UWORD mw = 15, mh = 8;
-                lxa_sysi_menu_size(MENUCHECK, screen->RastPort.Font, &mw, &mh);
-                /* one row below the item top, like the text (3.1
-                 * reference: topaz 8 and topaz 11 menus) */
-                lxa_sysi_menu_draw(rp, MENUCHECK, mw, mh, ix, iy + 1, pens);
+                /* one size for every screen font, unlike the DrawInfo's
+                 * objects (probe intuition/menusym) */
+                lxa_sysi_menu_draw(rp, MENUCHECK, _menu_lores(screen) ? 0 : 15, 8, ix, iy + top, pens);
             }
         }
 
@@ -8081,18 +8118,17 @@ static void _render_menu_item_chain(struct Screen *screen, struct RastPort *rp,
         {
             UBYTE c = (UBYTE)item->Command;
             WORD cw = TextLength(rp, (STRPTR)&c, 1);
-            UWORD aw = 23, ah = 8;
+            BOOL lores = _menu_lores(screen);
             WORD cx = ix + item->Width - cw;
 
-            /* scaled for the screen font (probe intuition/sysiscaled) */
-            lxa_sysi_menu_size(AMIGAKEY, screen->RastPort.Font, &aw, &ah);
-            /* vertically centred in the item (rounded up; 3.1 reference) */
-            lxa_sysi_menu_draw(rp, AMIGAKEY, aw, ah, cx - aw - 4, iy + (item->Height - (WORD)ah + 1) / 2, pens);
+            /* one size for every screen font (probe intuition/menusym) */
+            lxa_sysi_menu_draw(rp, AMIGAKEY, lores ? 0 : 23, 8,
+                               cx - (lores ? 14 : 23) - 4, iy + top, pens);
             SetAPen(rp, pens[BARDETAILPEN]);
             SetDrMd(rp, JAM1);
             /* 3.1 reference: the key ends 2 px inside the item, 2 px
              * right of the Amiga key image */
-            Move(rp, cx - 2, iy + 1 + rp->TxBaseline);
+            Move(rp, cx - 2, iy + top + rp->TxBaseline);
             Text(rp, (STRPTR)&c, 1);
         }
 
@@ -8101,6 +8137,7 @@ static void _render_menu_item_chain(struct Screen *screen, struct RastPort *rp,
                                screen->BarHeight);
         else if (highlighted)
         {
+            ix -= shift;
             switch (item->Flags & HIGHFLAGS)
             {
                 case HIGHCOMP:
@@ -8160,12 +8197,12 @@ static void _render_menu_items(struct Window *window)
     menu = g_active_menu;
     _menu_item_origin(screen, menu, &ox, &oy);
     _render_menu_item_chain(screen, &screen->RastPort, menu->FirstItem, g_active_item, ox, oy, window,
-                            !(menu->Flags & MENUENABLED), FALSE);
+                            !(menu->Flags & MENUENABLED), menu);
 
     if (g_active_item && g_active_item->SubItem &&
         _get_menu_submenu_origin(window, menu, g_active_item, &sx, &sy))
         _render_menu_item_chain(screen, &screen->RastPort, g_active_item->SubItem,
-                                g_active_subitem, sx, sy, window, FALSE, TRUE);
+                                g_active_subitem, sx, sy, window, FALSE, NULL);
 }
 
 /*
@@ -8285,17 +8322,9 @@ static void _enter_menu_mode(struct Window *window, struct Screen *screen, WORD 
     if (!window || !window->MenuStrip || !screen)
         return;
     
-    /*
-     * Note: WFLG_RMBTRAP filtering is done by the callers — the
-     * MENUDOWN handler already decides based on whether the mouse
-     * is in the screen title bar (system territory, RMBTRAP ignored)
-     * or over a window (RMBTRAP respected).  We do not re-check it
-     * here so that title-bar menu activation works for programs like
-     * BlitzBasic2 that use RMBTRAP + SetMenuStrip together.
-     */
-    
     g_menu_mode = TRUE;
     g_menu_window = window;
+    window->Flags |= WFLG_MENUSTATE;
     g_active_menu = NULL;
     g_active_item = NULL;
     g_active_subitem = NULL;
@@ -8303,6 +8332,7 @@ static void _enter_menu_mode(struct Window *window, struct Screen *screen, WORD 
     _menu_clear_session_flags(window->MenuStrip);
     
     /* Render the menu bar */
+    _save_menu_bar_area(screen);
     _render_menu_bar(window);
     
     /* Check if mouse is already over a menu */
@@ -8388,6 +8418,8 @@ static void _exit_menu_mode(struct Window *window, WORD mouseX, WORD mouseY)
     /* Clear menu mode state (the drawn-state flags of the final state
      * stay set, as on AmigaOS 3.1) */
     g_menu_mode = FALSE;
+    if (g_menu_window)
+        g_menu_window->Flags &= ~WFLG_MENUSTATE;
     g_menu_window = NULL;
     g_active_menu = NULL;
     g_active_item = NULL;
@@ -8401,6 +8433,7 @@ static void _exit_menu_mode(struct Window *window, WORD mouseX, WORD mouseY)
     if (screen)
     {
         _restore_menu_dropdown_area(screen);
+        _restore_menu_bar_area(screen);
         _render_screen_title_bar(screen);
     }
     else
@@ -8417,6 +8450,74 @@ static void _exit_menu_mode(struct Window *window, WORD mouseX, WORD mouseY)
         g_menu_compose_w = 0;
         g_menu_compose_h = 0;
         g_menu_compose_depth = 0;
+    }
+}
+
+/* the window's requester lets the menu button through, or the window traps
+ * it: both report it as IDCMP_MOUSEBUTTONS (probe intuition/menureq) */
+static BOOL _menu_button_reported(struct Window *window)
+{
+    if (window->FirstRequest)
+        return (window->FirstRequest->Flags & NOISYREQ) != 0;
+    return (window->Flags & WFLG_RMBTRAP) != 0;
+}
+
+/*
+ * The menu button goes down (AmigaOS 3.1, probe intuition/menureq): it opens
+ * the menus of the active window wherever the pointer is.  A requester in
+ * that window or WFLG_RMBTRAP keeps the menus closed, on the title bar too;
+ * a window without menus only hears MENUNULL when the button comes up.
+ * With no window active on this screen the first one with menus answers, so
+ * that a program that forgot WFLG_ACTIVATE can be used at once.
+ */
+static void _menu_button_down(struct Screen *screen, WORD mouseX, WORD mouseY, UWORD qualifier)
+{
+    struct Window *menuWin = IntuitionBase->ActiveWindow;
+    struct Window *w;
+
+    if (!screen)
+        return;
+    if (menuWin && menuWin->WScreen == screen)
+    {
+        if (menuWin->FirstRequest || (menuWin->Flags & WFLG_RMBTRAP))
+            return;
+        w = menuWin;
+        menuWin = _intuition_menu_window((struct LXAIntuitionBase *)IntuitionBase, menuWin);
+        if (!menuWin || !menuWin->MenuStrip)
+            w->Flags |= WFLG_MENUSTATE; /* until the button comes up */
+    }
+    else
+    {
+        for (menuWin = screen->FirstWindow; menuWin; menuWin = menuWin->NextWindow)
+            if (menuWin->MenuStrip && !menuWin->FirstRequest && !(menuWin->Flags & WFLG_RMBTRAP))
+                break;
+    }
+    if (!menuWin || !menuWin->MenuStrip)
+        return;
+
+    /* Per RKRM: IDCMP_MENUVERIFY with MENUHOT to the window whose menus open,
+     * MENUWAITING to the others.  A program could answer MENUCANCEL; lxa does
+     * not wait for the reply. */
+    _post_idcmp_message(menuWin, IDCMP_MENUVERIFY, MENUHOT, qualifier, NULL,
+                        mouseX - menuWin->LeftEdge, mouseY - menuWin->TopEdge);
+    for (w = screen->FirstWindow; w; w = w->NextWindow)
+        if (w != menuWin && (w->IDCMPFlags & IDCMP_MENUVERIFY))
+            _post_idcmp_message(w, IDCMP_MENUVERIFY, MENUWAITING, qualifier, NULL,
+                                mouseX - w->LeftEdge, mouseY - w->TopEdge);
+    _enter_menu_mode(menuWin, screen, mouseX, mouseY);
+}
+
+static void _menu_button_up(struct Screen *screen, WORD mouseX, WORD mouseY, UWORD qualifier)
+{
+    struct Window *w = IntuitionBase->ActiveWindow;
+
+    if (g_menu_mode && g_menu_window)
+        _exit_menu_mode(g_menu_window, mouseX, mouseY);
+    else if (w && (w->Flags & WFLG_MENUSTATE))
+    {
+        w->Flags &= ~WFLG_MENUSTATE;
+        _post_idcmp_message(w, IDCMP_MENUPICK, MENUNULL, qualifier, NULL,
+                            mouseX - w->LeftEdge, mouseY - w->TopEdge);
     }
 }
 
@@ -9262,7 +9363,7 @@ static void _cg_timer(void)
     memset(&ie, 0, sizeof(ie));
     ie.ie_Class = IECLASS_TIMER;
     ie.ie_Qualifier = g_current_qualifier;
-    _cg_handleinput(&ie, IntuitionBase->MouseX, IntuitionBase->MouseY);
+    _cg_handleinput(&ie, g_cg_win->WScreen->MouseX, g_cg_win->WScreen->MouseY);
 }
 
 VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
@@ -9378,7 +9479,12 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
         /* Update IntuitionBase and every screen's MouseX/MouseY with the
          * current mouse position, and the timestamp (Cluster2 polls
          * Screen->MouseX/Y to find the toolbar button it is released on) */
-        _intuition_update_input_snapshot(IntuitionBase, mouseX, mouseY);
+        {
+            WORD bx, by;
+
+            _pointer_from_screen(screen, mouseX, mouseY, &bx, &by);
+            _intuition_update_input_snapshot(IntuitionBase, bx, by);
+        }
 
         /* the pointer position is the display's; windows, gadgets and
          * menus work in the coordinates of the screen under it */
@@ -9455,40 +9561,9 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                  * the pointer; releasing ends menu mode.
                  */
                 if (!window && code == MENUDOWN && screen && mouseY <= screen->BarHeight)
-                {
-                    struct Window *menuWin = IntuitionBase->ActiveWindow;
-                    struct Window *w;
-
-                    if (!menuWin || menuWin->WScreen != screen || !menuWin->MenuStrip)
-                    {
-                        menuWin = NULL;
-                        for (w = screen->FirstWindow; w; w = w->NextWindow)
-                        {
-                            if (w->MenuStrip)
-                            {
-                                menuWin = w;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (menuWin)
-                    {
-                        _post_idcmp_message(menuWin, IDCMP_MENUVERIFY, MENUHOT, qualifier, NULL,
-                                            mouseX - menuWin->LeftEdge, mouseY - menuWin->TopEdge);
-                        for (w = screen->FirstWindow; w; w = w->NextWindow)
-                        {
-                            if (w != menuWin && (w->IDCMPFlags & IDCMP_MENUVERIFY))
-                                _post_idcmp_message(w, IDCMP_MENUVERIFY, MENUWAITING, qualifier, NULL,
-                                                    mouseX - w->LeftEdge, mouseY - w->TopEdge);
-                        }
-                        _enter_menu_mode(menuWin, screen, mouseX, mouseY);
-                    }
-                }
-                else if (!window && code == MENUUP && g_menu_mode && g_menu_window)
-                {
-                    _exit_menu_mode(g_menu_window, mouseX, mouseY);
-                }
+                    _menu_button_down(screen, mouseX, mouseY, qualifier);
+                else if (!window && code == MENUUP)
+                    _menu_button_up(screen, mouseX, mouseY, qualifier);
                 
                 /* a button event a gadget uses is not reported as
                  * IDCMP_MOUSEBUTTONS (AmigaOS 3.1, interactive-custgad_input) */
@@ -9830,104 +9905,14 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                     {
                         DPRINTF(LOG_DEBUG, "_intuition: MENUDOWN(PIE) ENTERED at (%d,%d), window=0x%08lx MenuStrip=0x%08lx\n",
                                 mouseX, mouseY, (ULONG)window, window ? (ULONG)window->MenuStrip : 0);
-                        /* 
-                         * On real AmigaOS, right-clicking activates the menu bar.
-                         * When the mouse is in the screen title bar (above all
-                         * windows), the menu strip of the active window is used
-                         * regardless of WFLG_RMBTRAP, because the title bar is a
-                         * system-level area owned by Intuition, not by any window.
-                         *
-                         * When the mouse is over a window that has WFLG_RMBTRAP,
-                         * the raw MOUSEBUTTONS event is delivered to that window
-                         * and the menu system is NOT activated.
-                         *
-                         * When the mouse is over a window without RMBTRAP and
-                         * with a MenuStrip, that window's menus are shown.
-                         */
-                        struct Window *menuWin = NULL;
-                        BOOL in_title_bar = (screen && mouseY <= screen->BarHeight);
-                        DPRINTF(LOG_DEBUG, "_intuition: MENUDOWN in_title_bar=%d BarHeight=%d\n",
-                                (int)in_title_bar, screen ? (int)screen->BarHeight : -1);
-
-                        /* First, check the window under the mouse */
-                        if (window && !(window->Flags & WFLG_RMBTRAP) &&
-                            _intuition_menu_window((struct LXAIntuitionBase *)IntuitionBase, window)->MenuStrip)
-                        {
-                            menuWin = _intuition_menu_window((struct LXAIntuitionBase *)IntuitionBase, window);
-                        }
-                        else if (in_title_bar)
-                        {
-                            /*
-                             * Mouse is in the screen title bar — this is system
-                             * territory.  Find the first window with a MenuStrip,
-                             * ignoring WFLG_RMBTRAP.  The title bar click belongs
-                             * to the system, not to any window, so RMBTRAP does
-                             * not suppress menu activation here.
-                             */
-                            struct Window *w;
-                            for (w = screen->FirstWindow; w; w = w->NextWindow)
-                            {
-                                DPRINTF(LOG_DEBUG, "_intuition: title_bar walk: w=0x%08lx MenuStrip=0x%08lx\n",
-                                        (ULONG)w, (ULONG)w->MenuStrip);
-                                if (w->MenuStrip)
-                                {
-                                    menuWin = w;
-                                    break;
-                                }
-                            }
-                            DPRINTF(LOG_DEBUG, "_intuition: title_bar resolved menuWin=0x%08lx\n", (ULONG)menuWin);
-                        }
-                        else
-                        {
-                            /* Mouse is over a window area but no direct match.
-                             * Walk the window list and respect WFLG_RMBTRAP. */
-                            struct Window *w;
-                            for (w = screen->FirstWindow; w; w = w->NextWindow)
-                            {
-                                if (w->MenuStrip && !(w->Flags & WFLG_RMBTRAP))
-                                {
-                                    menuWin = w;
-                                    break;
-                                }
-                            }
-                        }
-
-                        DPRINTF(LOG_DEBUG, "_intuition: MENUDOWN final menuWin=0x%08lx MenuStrip=0x%08lx\n",
-                                (ULONG)menuWin, menuWin ? (ULONG)menuWin->MenuStrip : 0);
-                        if (menuWin && menuWin->MenuStrip)
-                        {
-                            /* Per RKRM: Post IDCMP_MENUVERIFY with MENUHOT to the
-                             * active window and MENUWAITING to others before
-                             * activating menus.  See non-PIE handler for full comment. */
-                            _post_idcmp_message(menuWin, IDCMP_MENUVERIFY, MENUHOT,
-                                                qualifier, NULL, relX, relY);
-                            if (screen)
-                            {
-                                struct Window *w;
-                                for (w = screen->FirstWindow; w; w = w->NextWindow)
-                                {
-                                    if (w != menuWin && (w->IDCMPFlags & IDCMP_MENUVERIFY))
-                                    {
-                                        WORD wRelX = mouseX - w->LeftEdge;
-                                        WORD wRelY = mouseY - w->TopEdge;
-                                        _post_idcmp_message(w, IDCMP_MENUVERIFY, MENUWAITING,
-                                                            qualifier, NULL, wRelX, wRelY);
-                                    }
-                                }
-                            }
-
-                            _enter_menu_mode(menuWin, screen, mouseX, mouseY);
-                        }
+                        _menu_button_down(screen, mouseX, mouseY, qualifier);
                     }
                     /* Right mouse button release - exit menu mode and select item */
                     else if (code == MENUUP)
                     {
                         DPRINTF(LOG_DEBUG, "_intuition: MENUUP(PIE) at (%d,%d), g_menu_mode=%d, g_active_menu=0x%08lx, g_active_item=0x%08lx\n",
                                 mouseX, mouseY, g_menu_mode, (ULONG)g_active_menu, (ULONG)g_active_item);
-                        if (g_menu_mode && g_menu_window)
-                        {
-                            _exit_menu_mode(g_menu_window, mouseX, mouseY);
-                        }
+                        _menu_button_up(screen, mouseX, mouseY, qualifier);
                     }
                     
                     /* Post IDCMP_MOUSEBUTTONS for general notification.
@@ -9941,7 +9926,7 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                         (code == SELECTDOWN || code == SELECTUP))
                         postMouseBtn = FALSE;
                     if ((code == MENUDOWN || code == MENUUP) &&
-                        !(window && (window->Flags & WFLG_RMBTRAP)))
+                        !(window && _menu_button_reported(window)))
                     {
                         postMouseBtn = FALSE;
                     }
@@ -13057,32 +13042,20 @@ LONG _intuition_SetMenuStrip ( register struct IntuitionBase * IntuitionBase __a
     window->MenuStrip = menu;
 
     /* Intuition computes each menu's drop-down box (JazzX/JazzY - BeatX/
-     * BeatY, relative to the items' coordinate origin): the items' bounding
-     * box extended by 4 pixels left/up and 3 pixels right/down (AmigaOS 3.1
-     * reference). */
+     * BeatY, relative to the items' coordinate origin; probe
+     * intuition/menubox) */
     for (; menu; menu = menu->NextMenu)
     {
-        struct MenuItem *item = menu->FirstItem;
-        WORD minx, miny, maxx, maxy;
+        WORD w, h;
 
-        if (!item)
+        if (!menu->FirstItem)
             continue;
-
-        minx = item->LeftEdge;
-        miny = item->TopEdge;
-        maxx = item->LeftEdge + item->Width;
-        maxy = item->TopEdge + item->Height;
-        for (item = item->NextItem; item; item = item->NextItem)
-        {
-            if (item->LeftEdge < minx) minx = item->LeftEdge;
-            if (item->TopEdge < miny) miny = item->TopEdge;
-            if (item->LeftEdge + item->Width > maxx) maxx = item->LeftEdge + item->Width;
-            if (item->TopEdge + item->Height > maxy) maxy = item->TopEdge + item->Height;
-        }
-        menu->JazzX = minx - 4;
-        menu->JazzY = miny - 4;
-        menu->BeatX = maxx + 3;
-        menu->BeatY = maxy + 3;
+        /* the origin only keeps the box off the screen's left edge */
+        (void)_get_menu_item_chain_box(window->WScreen, menu->FirstItem, 16384, 0, menu,
+                                       &menu->JazzX, &menu->JazzY, &w, &h);
+        menu->JazzX -= 16384;
+        menu->BeatX = menu->JazzX + w - 1;
+        menu->BeatY = menu->JazzY + h - 1;
     }
 
     return TRUE;
@@ -15314,7 +15287,7 @@ LONG _intuition_ActivateGadget ( register struct IntuitionBase * IntuitionBase _
             g_active_gadget = NULL;
             g_active_window = NULL;
         }
-        _cg_goactive(window, requester, gadget, NULL, IntuitionBase->MouseX, IntuitionBase->MouseY);
+        _cg_goactive(window, requester, gadget, NULL, window->WScreen->MouseX, window->WScreen->MouseY);
         return g_cg_gad == gadget;
     }
     _cg_abort_window(NULL);
@@ -18471,6 +18444,17 @@ VOID _intuition_AddClass ( register struct IntuitionBase * IntuitionBase __asm("
     }
 }
 
+/* the check mark or the Amiga key of a screen's menus (dri_CheckMark, dri_AmigaKey) */
+static struct Image *_menu_image_object(struct DrawInfo *dri, ULONG which)
+{
+    struct TagItem tags[3];
+
+    tags[0].ti_Tag = SYSIA_Which;    tags[0].ti_Data = which;
+    tags[1].ti_Tag = SYSIA_DrawInfo; tags[1].ti_Data = (ULONG)dri;
+    tags[2].ti_Tag = TAG_DONE;       tags[2].ti_Data = 0;
+    return (struct Image *)_intuition_NewObjectA(IntuitionBase, NULL, (CONST_STRPTR)SYSICLASS, tags);
+}
+
 struct DrawInfo * _intuition_GetScreenDrawInfo ( register struct IntuitionBase * IntuitionBase __asm("a6"),
                                                         register struct Screen * screen __asm("a0"))
 {
@@ -18544,6 +18528,19 @@ struct DrawInfo * _intuition_GetScreenDrawInfo ( register struct IntuitionBase *
     drawInfo->dri_Resolution.Y = (screen->ViewPort.Modes & LACE) ? 22 : 44;
     drawInfo->dri_CheckMark  = NULL;
     drawInfo->dri_AmigaKey   = NULL;
+    if (pub)
+    {
+        /* the menu images of the screen, made once (probe intuition/menusym) */
+        struct DrawInfo *own = &((struct LXAPubScreenNode *)pub)->drawInfo;
+
+        own->dri_Font = drawInfo->dri_Font;
+        if (!own->dri_CheckMark)
+            own->dri_CheckMark = _menu_image_object(own, MENUCHECK);
+        if (!own->dri_AmigaKey)
+            own->dri_AmigaKey = _menu_image_object(own, AMIGAKEY);
+        drawInfo->dri_CheckMark = own->dri_CheckMark;
+        drawInfo->dri_AmigaKey  = own->dri_AmigaKey;
+    }
 
     DPRINTF (LOG_DEBUG, "_intuition: GetScreenDrawInfo() -> drawInfo=0x%08lx, Version=%d, NumPens=%d, Font=0x%08lx, Depth=%d, Pens=0x%08lx, Flags=0x%lx\n",
              (ULONG)drawInfo, drawInfo->dri_Version, drawInfo->dri_NumPens,

@@ -318,7 +318,14 @@ BOOL lxa_sysi_menu_size(UWORD which, const struct TextFont *tf, UWORD *width, UW
     return TRUE;
 }
 
-/* draws MENUCHECK/AMIGAKEY in the given size: the reference bitmap of that
+/* the menu symbols of a low resolution screen: one size for every font
+ * (AmigaOS 3.1, probe intuition/menusym) */
+static const UWORD g_lores_check[8] = {
+    0x0180, 0x0200, 0x0200, 0x0400, 0xec00, 0x6800, 0x3800, 0x3000 };
+static const UWORD g_lores_key[8] = {
+    0x7ff0, 0xff1c, 0xfe1c, 0xfc9c, 0xf99c, 0xf01c, 0xc30c, 0x3ff8 };
+
+/* draws MENUCHECK/AMIGAKEY in the given size (width 0: low resolution): the reference bitmap of that
  * size (every Workbench 3.1 font), otherwise the nearest one scaled */
 BOOL lxa_sysi_menu_draw(struct RastPort *rp, UWORD which, UWORD width, UWORD height,
                         WORD x, WORD y, const UWORD *pens)
@@ -329,10 +336,25 @@ BOOL lxa_sysi_menu_draw(struct RastPort *rp, UWORD which, UWORD width, UWORD hei
     UBYTE oldpen;
     WORD px, py;
 
-    if (!rp || !width || !height)
+    if (!rp)
         return FALSE;
     if (!pens)
         pens = g_default_pens;
+    if (!width)
+    {
+        UBYTE bg = rp->BgPen, dm = rp->DrawMode;
+
+        oldpen = rp->FgPen;
+        SetAPen(rp, pens[BARDETAILPEN]);
+        SetBPen(rp, pens[BARBLOCKPEN]);
+        SetDrMd(rp, JAM2);
+        BltTemplate((PLANEPTR)(which == AMIGAKEY ? g_lores_key : g_lores_check), 0, 2, rp, x, y,
+                    which == AMIGAKEY ? 14 : 9, 8);
+        SetAPen(rp, oldpen);
+        SetBPen(rp, bg);
+        SetDrMd(rp, dm);
+        return TRUE;
+    }
     for (i = 0; i < sizeof(g_sysi_menu) / sizeof(g_sysi_menu[0]); i++)
     {
         const struct LXASysIMenu *m = &g_sysi_menu[i];

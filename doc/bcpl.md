@@ -69,6 +69,9 @@ requesters, `makeGVarea`, `holdTask`, `tidyup`, `openDevInfo`,
 
 ## Verification
 
+- The C: commands of the Workbench 1.x disks (0.17.25): Dir, List, Protect,
+  Search, Assign and the others run as on 3.1. Their FileInfoBlocks are only
+  228 bytes long (probe `dos/fibbytes`).
 - Probes `dos/bcpl` and `dos/entryregs` (outputs captured on AmigaOS 3.1).
 - The BCPL programs of the Fred Fish corpus (`python3 -m rdd massrun
   lxa-one ...`): DeliTracker `c/Copy`, `c/Echo`, `c/EndCLI`, Wangle

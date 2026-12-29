@@ -3023,7 +3023,7 @@ static VOID _graphics_BltTemplate ( register struct GfxBase * GfxBase __asm("a6"
                       (LONG)(WORD)xDest, (LONG)(WORD)yDest, (LONG)(WORD)xSize, (LONG)(WORD)ySize);
 }
 
-static VOID _graphics_ClearEOL ( register struct GfxBase * GfxBase __asm("a6"),
+static __attribute__((used)) VOID _graphics_ClearEOL ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct RastPort * rp __asm("a1"))
 {
     UBYTE oldDrMd;
@@ -4970,7 +4970,7 @@ static void gfx_ellipse_draw_plot(void *ctx, WORD dx, WORD dy)
     _graphics_WritePixel(c->gfx, c->rp, (WORD)(c->cx + dx), (WORD)(c->cy + dy));
 }
 
-static VOID _graphics_DrawEllipse ( register struct GfxBase * GfxBase __asm("a6"),
+static __attribute__((used)) VOID _graphics_DrawEllipse ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct RastPort * rp __asm("a1"),
                                                         register WORD xCenter __asm("d0"),
                                                         register WORD yCenter __asm("d1"),
@@ -5502,7 +5502,7 @@ static void gfx_template_blit(struct RastPort *rp, const UBYTE *src, LONG xSrc, 
  *  - INVERSVID inverts the pattern; JAM2 draws clear bits with BgPen,
  *    COMPLEMENT inverts the planes enabled in Mask.
  */
-static VOID _graphics_Draw ( register struct GfxBase * GfxBase __asm("a6"),
+static __attribute__((used)) VOID _graphics_Draw ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct RastPort * rp __asm("a1"),
                                                         register WORD x __asm("d0"),
                                                         register WORD y __asm("d1"))
@@ -6184,7 +6184,7 @@ static VOID _graphics_BltPattern ( register struct GfxBase * GfxBase __asm("a6")
                                                         register LONG yMax __asm("d3"),
                                                         register ULONG maskBPR __asm("d4"));
 
-static VOID _graphics_RectFill ( register struct GfxBase * GfxBase __asm("a6"),
+static __attribute__((used)) VOID _graphics_RectFill ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct RastPort * rp __asm("a1"),
                                                         register WORD xMin __asm("d0"),
                                                         register WORD yMin __asm("d1"),
@@ -7033,7 +7033,7 @@ static BOOL _graphics_Flood ( register struct GfxBase * GfxBase __asm("a6"),
     return success;
 }
 
-static VOID _graphics_PolyDraw ( register struct GfxBase * GfxBase __asm("a6"),
+static __attribute__((used)) VOID _graphics_PolyDraw ( register struct GfxBase * GfxBase __asm("a6"),
                                                         register struct RastPort * rp __asm("a1"),
                                                         register LONG count __asm("d0"),
                                                         register CONST WORD * polyTable __asm("a0"))
@@ -13380,6 +13380,26 @@ extern struct MyDataInit __g_lxa_graphics_DataTab;
 extern struct InitTable  __g_lxa_graphics_InitTab;
 extern APTR              __g_lxa_graphics_EndResident;
 
+/*
+ * These drawing calls leave the RastPort in A1 on AmigaOS 3.1 (probe
+ * graphics/drawregs).  FontEditor 1.19 loads it once and then makes a whole
+ * series of Move() and Draw() calls; the C code may use A1.
+ */
+#define GFX_KEEP_A1(fn)                                        \
+    extern void fn##_keepa1(void);                             \
+    asm(".text\n\t.even\n"                                     \
+        "_" #fn "_keepa1:\n\t"                                 \
+        "move.l  a1,-(sp)\n\t"                                 \
+        "jsr     _" #fn "\n\t"                                 \
+        "movea.l (sp)+,a1\n\t"                                 \
+        "rts\n");
+
+GFX_KEEP_A1(_graphics_ClearEOL)
+GFX_KEEP_A1(_graphics_DrawEllipse)
+GFX_KEEP_A1(_graphics_Draw)
+GFX_KEEP_A1(_graphics_RectFill)
+GFX_KEEP_A1(_graphics_PolyDraw)
+
 static struct Resident __aligned ROMTag =
 {                                 //                               offset
     RTC_MATCHWORD,                // UWORD rt_MatchWord;                0
@@ -13435,7 +13455,7 @@ APTR __g_lxa_graphics_FuncTab [] =
     __g_lxa_graphics_ExtFuncLib,
     _graphics_BltBitMap, // offset = -30
     _graphics_BltTemplate, // offset = -36
-    _graphics_ClearEOL, // offset = -42
+    _graphics_ClearEOL_keepa1, // offset = -42
     _graphics_ClearScreen, // offset = -48
     _graphics_TextLength_A0, // offset = -54
     _graphics_Text, // offset = -60
@@ -13458,7 +13478,7 @@ APTR __g_lxa_graphics_FuncTab [] =
     _graphics_Animate, // offset = -162
     _graphics_GetGBuffers, // offset = -168
     _graphics_InitGMasks, // offset = -174
-    _graphics_DrawEllipse, // offset = -180
+    _graphics_DrawEllipse_keepa1, // offset = -180
     _graphics_AreaEllipse, // offset = -186
     _graphics_LoadRGB4, // offset = -192
     _graphics_InitRastPort, // offset = -198
@@ -13469,7 +13489,7 @@ APTR __g_lxa_graphics_FuncTab [] =
     _graphics_WaitBlit_regs, // offset = -228
     _graphics_SetRast, // offset = -234
     _graphics_Move, // offset = -240
-    _graphics_Draw, // offset = -246
+    _graphics_Draw_keepa1, // offset = -246
     _graphics_AreaMove, // offset = -252
     _graphics_AreaDraw, // offset = -258
     _graphics_AreaEnd, // offset = -264
@@ -13479,12 +13499,12 @@ APTR __g_lxa_graphics_FuncTab [] =
     _graphics_SetRGB4, // offset = -288
     _graphics_QBSBlit, // offset = -294
     _graphics_BltClear_Regs, // offset = -300
-    _graphics_RectFill, // offset = -306
+    _graphics_RectFill_keepa1, // offset = -306
     _graphics_BltPattern, // offset = -312
     _graphics_ReadPixel_Tst, // offset = -318
     _graphics_WritePixel_Tst, // offset = -324
     _graphics_Flood, // offset = -330
-    _graphics_PolyDraw, // offset = -336
+    _graphics_PolyDraw_keepa1, // offset = -336
     _graphics_SetAPen, // offset = -342
     _graphics_SetBPen, // offset = -348
     _graphics_SetDrMd, // offset = -354

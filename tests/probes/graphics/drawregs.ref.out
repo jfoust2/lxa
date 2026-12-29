@@ -1,0 +1,42 @@
+-- window
+SetAPen: a1 kept
+SetBPen: a1 kept
+SetDrMd: a1 kept
+-- solid
+Move: a1 kept
+Draw right: a1 kept
+Draw down: a1 kept
+Draw left: a1 kept
+Draw point: a1 kept
+Draw slanted: a1 kept
+-- patterned
+Move: a1 kept
+Draw right: a1 kept
+Draw down: a1 kept
+Draw left: a1 kept
+Draw point: a1 kept
+Draw slanted: a1 kept
+-- complement
+Move: a1 kept
+Draw right: a1 kept
+Draw down: a1 kept
+Draw left: a1 kept
+Draw point: a1 kept
+Draw slanted: a1 kept
+RectFill: a1 kept
+WritePixel: a1 kept
+WritePixel outside: a1 kept
+ReadPixel outside: a1 kept
+PolyDraw: a1 kept
+DrawEllipse: a1 kept
+ClearEOL: a1 kept
+AskSoftStyle: a1 kept
+SetSoftStyle: a1 kept
+-- bitmap without layer
+SetAPen: a1 kept
+Move: a1 kept
+Draw right: a1 kept
+Draw down: a1 kept
+Draw slanted: a1 kept
+RectFill: a1 kept
+WritePixel: a1 kept

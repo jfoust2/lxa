@@ -1,0 +1,90 @@
+RunCommand = 5
+Input() after it: 0 = 1
+Input() after it: the caller's = 0
+RunCommand = 6
+Output() after it: 0 = 1
+Output() after it: the caller's = 0
+-- look alone
+rc = 0
+commands run = 1
+the last has input = 1
+the last has output = 1
+first letter of its argument = 119
+ReadArgs error = 0
+-- no input, then look
+rc = 0
+commands run = 2
+the last has input = 1
+the last has output = 1
+first letter of its argument = 119
+ReadArgs error = 0
+-- no output, then look
+rc = 0
+commands run = 2
+the last has input = 1
+the last has output = 1
+first letter of its argument = 119
+ReadArgs error = 0
+-- redirected, no input
+rc = 0
+commands run = 2
+the last has input = 1
+the last has output = 1
+first letter of its argument = 119
+ReadArgs error = 0
+-- redirected, no output
+rc = 0
+commands run = 2
+the last has input = 1
+the last has output = 1
+first letter of its argument = 119
+ReadArgs error = 0
+-- two lines
+rc = 0
+commands run = 2
+the last has input = 1
+the last has output = 1
+first letter of its argument = 119
+ReadArgs error = 0
+-- an empty line between
+rc = 0
+commands run = 2
+the last has input = 1
+the last has output = 1
+first letter of its argument = 119
+ReadArgs error = 0
+-- a failing line, then look
+rc = 20
+commands run = 1
+the last has input = 0
+the last has output = 0
+first letter of its argument = 0
+ReadArgs error = 0
+-- look, then a failing line
+rc = 20
+commands run = 2
+the last has input = 1
+the last has output = 1
+first letter of its argument = 119
+ReadArgs error = 0
+-- FailAt 30 and a failing line, then look
+rc = 0
+commands run = 2
+the last has input = 1
+the last has output = 1
+first letter of its argument = 119
+ReadArgs error = 0
+-- an unknown command, then look
+rc = 10
+commands run = 0
+the last has input = 0
+the last has output = 0
+first letter of its argument = 0
+ReadArgs error = 0
+-- EndCLI, then look
+rc = 0
+commands run = 0
+the last has input = 0
+the last has output = 0
+first letter of its argument = 0
+ReadArgs error = 0

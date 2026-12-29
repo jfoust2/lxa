@@ -2886,7 +2886,9 @@ uint32_t _dos_unlockrecord(uint32_t fh68k, uint32_t offset, uint32_t length)
 #define FIB_fib_OwnerUID     224 /* UWORD */
 #define FIB_fib_OwnerGID     226 /* UWORD */
 #define FIB_fib_Reserved     228 /* char[32] */
-#define FIB_SIZE             260
+/* What the file systems write.  fib_Reserved stays untouched: the 1.x C:
+ * commands keep a block of 228 bytes on their stack (probe dos/fibbytes). */
+#define FIB_WRITTEN          228
 
 /* The AmigaOS 3.1 filesystems (FFS, ram-handler) keep no owner information:
  * Examine() reports fib_OwnerUID/GID = 0 and SetOwner() fails with
@@ -2960,7 +2962,7 @@ int _dos_examine(uint32_t lock_id, uint32_t fib68k)
     }
     
     /* Clear the FIB first */
-    for (int i = 0; i < FIB_SIZE; i++) {
+    for (int i = 0; i < FIB_WRITTEN; i++) {
         m68k_write_memory_8(fib68k + i, 0);
     }
     
@@ -3081,7 +3083,7 @@ int _dos_exnext(uint32_t lock_id, uint32_t fib68k)
     }
     
     /* Clear the FIB first */
-    for (int i = 0; i < FIB_SIZE; i++) {
+    for (int i = 0; i < FIB_WRITTEN; i++) {
         m68k_write_memory_8(fib68k + i, 0);
     }
     
@@ -4562,7 +4564,7 @@ int _dos_examinefh(uint32_t fh68k, uint32_t fib68k)
     }
     
     /* Clear the FIB first */
-    for (int i = 0; i < FIB_SIZE; i++) {
+    for (int i = 0; i < FIB_WRITTEN; i++) {
         m68k_write_memory_8(fib68k + i, 0);
     }
     

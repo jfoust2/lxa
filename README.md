@@ -246,6 +246,17 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.25** (2026-12-29) - Productivity programs: twelve commercial programs of 1985 to 1989 compared with AmigaOS 3.1 (`doc/known-good.md`). All of them start and look the same.
+- Menus: the menu button opens the menus of the active window, wherever the pointer is, and no longer those of another window; a window with a requester or with `WFLG_RMBTRAP` opens none, also on the title bar; an active window without menus hears `MENUNULL`; `WFLG_MENUSTATE` is set while the button is held (probe `intuition/menureq`).
+- Menus: the box, check mark and Amiga key are drawn exactly where 3.1 draws them, on low and high resolution screens and with any screen font; low resolution screens have their own narrow check mark and Amiga key; `JazzX` to `BeatY` hold the box (probes `intuition/menusym`, `intuition/menubox`). `DrawInfo` has its check mark and Amiga key images.
+- Menus: a window that covers the screen's title bar gets its top rows back when the menus close (A-Talk, OnLine!). The menu bar stayed there.
+- Input: `IntuitionBase->MouseX/MouseY` and the positions of input events count in 640x400 units on every screen, as on 3.1, so that mouse tools move the pointer to the right place on low resolution screens (probe `intuition/pointerpos`).
+- graphics: `Move()`, `Draw()`, `RectFill()` and other calls leave the RastPort in A1, which old compilers' code relies on (probe `graphics/drawregs`). FontEditor 1.19 hung and drew no grid.
+- dos: `Examine()`, `ExNext()` and `ExamineFH()` write the first 228 bytes of a FileInfoBlock only, so the C: commands of Workbench 1.x (Dir, Protect, Search, Assign) run (probe `dos/fibbytes`). Assigns that a program links into or takes out of the DOS list by hand take effect (probe `dos/assignlink`).
+- Shell: every command gets the Shell's own input and output again after a program that changed them; `System()` runs a string of several lines line by line (probe `dos/runselect`).
+- console.device: no more stray coloured cells where the cursor was, when an interrupt came between a write and drawing the cursor (Fish 162 Labyrinth II).
+- iffparse.library is a file in `LIBS:`, as on 3.1, no longer part of the ROM.
+
 **Version 0.17.24** (2026-12-28) - Music players.
 - Programs get the audio interrupts: a handler set with `SetIntVector()` for AUD0-AUD3 (or put into the vector at $70) runs when a channel starts its buffer. Order of the channels, registers, `Disable()`, `Signal()` and `Cause()` from a handler as on AmigaOS 3.1 (probe `exec/audiovec`).
 - The timers and clocks of the two CIA chips (`src/lxa/lxa_cia.c`), which most music players use for their tempo, with the interrupts of `ciaa.resource` and `ciab.resource`, `AddIntServer()` for PORTS and EXTER, and the vectors at $68 and $78 (probe `exec/ciatimer`). Before, such players loaded their song and stayed silent.

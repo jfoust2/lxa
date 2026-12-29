@@ -32,7 +32,11 @@
 
 #include "util.h"
 
-extern struct UtilityBase *UtilityBase;
+/* a disk library, as on AmigaOS 3.1 (doc/rom-budget.md): its own bases,
+ * initialised so that libnix does not open them */
+struct ExecBase *SysBase = NULL;
+struct DosLibrary *DOSBase = NULL;
+struct UtilityBase *UtilityBase = NULL;
 
 #define VERSION    40
 #define REVISION   1
@@ -44,9 +48,6 @@ char __aligned _g_iffparse_ExLibID   [] = EXLIBNAME EXLIBVER;
 char __aligned _g_iffparse_Copyright [] = "(C)opyright 2025-2026 by G. Bartsch. Licensed under the MIT License.";
 
 char __aligned _g_iffparse_VERSTRING [] = "\0$VER: " EXLIBNAME EXLIBVER;
-
-extern struct ExecBase *SysBase;
-extern struct DosLibrary *DOSBase;
 
 /* iff_Flags bit set by OpenIFF() (observed on AmigaOS 3.1) */
 #define IFFF_OPENED         0x00010000L
@@ -207,7 +208,12 @@ struct IFFParseBase * __g_lxa_iffparse_InitLib ( register struct IFFParseBase *i
                                                   register BPTR                seglist __asm("a0"),
                                                   register struct ExecBase    *sysb __asm("a6"))
 {
+    SysBase = sysb;
     DPRINTF (LOG_DEBUG, "_iffparse: InitLib() called\n");
+    DOSBase = (struct DosLibrary *)OpenLibrary((CONST_STRPTR)"dos.library", 36);
+    UtilityBase = (struct UtilityBase *)OpenLibrary((CONST_STRPTR)"utility.library", 36);
+    if (!DOSBase || !UtilityBase)
+        return NULL;
     iffbase->SegList = seglist;
 
     init_hook(&iffbase->iff_DOSHook, DOSStreamHandler);

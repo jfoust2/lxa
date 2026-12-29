@@ -1,6 +1,6 @@
 # Programs known to work on lxa
 
-Last updated 2026-12-24 (Windows port, branch `windows-port`).
+Last updated 2026-12-29 (Windows port, branch `windows-port`).
 
 This page lists programs that have been run on lxa, grouped by how strong the evidence is. "Works" is
 never a guess here: each entry names what was checked. AmigaOS 3.1 on an emulated A4000 is the reference
@@ -28,7 +28,7 @@ other hardware lxa does not emulate.
 | Sculpt 3D (Byte by Byte) | - | Tri-view editing, vertex creation, menus and sub-menus, dialogs, Observer window. | Menus are on the right mouse button; a vertex is left button held plus a right click. |
 | VideoScape 3D (Aegis) | 2.0 | Loads objects and motions, renders wireframe and solid animation frames; camera values after keypad moves equal 3.1's. | The render screen is driven from the numeric keypad (keypad 0 leaves it); without a keypad hold Control+Alt and use the number row. Open report: some buttons drawn white (not reproduced yet). |
 | Aladdin 4D (Adspec) | 2.1 | Installed under lxa with its own installer; loads `.4d` scenes and renders them as on 3.1. | Version 3.0 needs its hardware dongle on 3.1 as well. |
-| Professional Draw (Gold Disk) | 1.0 | Tool box, menus and sub-menus, About window, text with disk fonts. | Needs the Workbench disk fonts it asks for in `FONTS:`. Old-look menu command keys differ slightly from 3.1 (roadmap Phase 256). |
+| Professional Draw (Gold Disk) | 1.0 | Tool box, menus and sub-menus, About window, text with disk fonts. | Needs the Workbench disk fonts it asks for in `FONTS:`. |
 
 ### Level B - automated tests against AmigaOS 3.1
 
@@ -127,6 +127,16 @@ that stopped it.
 | SuperBack (MKSoft), Quarterback (evaluation), Flow 1.02, Scribble! 2.00, Sculpt 3-D 1.100, 3D Options | same | Dumps identical to 3.1 (NTSC) apart from the volume lists and the items in the roadmap. |
 | EDLP 3.00 slide show | not comparable | Runs its sample edit decision list on lxa; no capture from the reference. |
 | CygnusEd Professional (1992 binary from the A2000 hard disk image) | not comparable | Opens its editor screen on lxa (req.library ships with lxa; the reference has none). The 1988 floppy copy (collection disk 0160) is damaged and fails on 3.1 too. |
+| Butcher 2.0 (Eagle Tree) | same | Menus, file requester, and a picture loaded from its disk: same as 3.1 (0.17.25). |
+| GoldSpell 1.0 (Gold Disk) | same | Menus and the Check Word window same as 3.1; no document checked. |
+| A-Talk 1.1, OnLine! (terminal programs) | same after fix | Menus same as 3.1. The menu bar stayed on their windows after use (0.17.25). No serial connection made. |
+| Professional Page 1.31 (Gold Disk) | same | Tool box and page on its interlaced screen; no document loaded. |
+| FontEditor 1.19 | same after fix | It hung and drew no grid (probe `graphics/drawregs`). The reference misses some gadget pictures: the 1986 program keeps them in fast memory. |
+| Video Page, PrintScript 1.0 | same | |
+| MetaScope 1.0 (debugger) | same | Its status window; nothing debugged. |
+| Lattice C 3.10 | same | Compiles, links and runs a program; compiler messages and object file are identical to 3.1's, the linked program differs in ten bytes and runs the same. |
+| ChartMaster | same | Both stop with a requester: its third-party `iff.library` is not on the disk copy. |
+| SaxonScript | same | Both stop with "Can't Open Preferences!": it is not installed. |
 
 ## Public domain: AMICUS and Fred Fish disks
 

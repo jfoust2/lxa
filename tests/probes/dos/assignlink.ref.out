@@ -1,0 +1,42 @@
+-- before
+entries = 0
+Lock = 0
+IoErr = 218
+entries = 0
+linked at the head = 1
+-- linked
+entries = 1
+Lock = 1
+IoErr = 0
+entries = 1
+unlinked = 1
+-- unlinked
+entries = 0
+Lock = 0
+IoErr = 218
+entries = 0
+linked at the end = 1
+-- linked at the end
+entries = 1
+Lock = 1
+IoErr = 0
+entries = 1
+AssignLock(name, 0) = -1
+-- AssignLock removed it
+entries = 0
+Lock = 0
+IoErr = 218
+entries = 0
+AssignLock = -1
+-- AssignLock made it
+entries = 1
+Lock = 1
+IoErr = 0
+entries = 1
+unlinked = 1
+-- AssignLock's entry unlinked by hand
+entries = 0
+Lock = 0
+IoErr = 218
+entries = 0
+RAM: still there = 1

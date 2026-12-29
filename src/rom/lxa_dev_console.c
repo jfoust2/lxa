@@ -102,6 +102,8 @@ struct LxaConUnit {
     BOOL   cursor_drawn_ghost;   /* drawn dithered: the window was not active */
     WORD   cursor_drawn_x;       /* cell the drawn cursor complements */
     WORD   cursor_drawn_y;
+    volatile UWORD busy;         /* requests being worked on: the VBlank hook keeps off, or both
+                                  * complement the cursor's cell (Fish 162 Labyrinth II) */
     BOOL   in_write;             /* CMD_WRITE in progress: VBlank hook keeps off */
     /* printable characters not yet drawn: AmigaOS 3.1 draws a run of
      * characters of one write with one Text() call (bold/italic glyphs
@@ -2128,7 +2130,7 @@ VOID _console_VBlankHook(void)
     /* Iterate through all registered units */
     for (i = 0; i < MAX_CONSOLE_UNITS; i++) {
         unit = cdb->cdb_Units[i];
-        if (unit && unit->in_write) {
+        if (unit && (unit->in_write || unit->busy)) {
             /* the interrupt came in the middle of a write: the cursor and
              * the text belong to the writer until it is done */
             continue;
@@ -3814,6 +3816,9 @@ static BPTR __g_lxa_console_BeginIO ( register struct Library   *dev   __asm("a6
     ioreq->io_Error = 0;
     iostd->io_Actual = 0;
 
+    if (unit)
+        unit->busy++;
+
     /* The console follows the window's size even when the application's
      * IDCMP takes IDCMP_NEWSIZE (AmigaOS 3.1, tests/console/csi_unit). */
     if (unit && unit->cu.cu_Window &&
@@ -3886,6 +3891,7 @@ static BPTR __g_lxa_console_BeginIO ( register struct Library   *dev   __asm("a6
                     ioreq->io_Flags &= ~IOF_QUICK;
                     
                     /* Don't reply yet - will be completed when input arrives */
+                    unit->busy--;
                     return 0;
                 }
             } else {
@@ -4081,6 +4087,9 @@ static BPTR __g_lxa_console_BeginIO ( register struct Library   *dev   __asm("a6
             break;
     }
     
+    if (unit)
+        unit->busy--;
+
     /* If quick I/O was requested and we completed, return immediately */
     if (!(ioreq->io_Flags & IOF_QUICK))
     {
@@ -4106,7 +4115,9 @@ static ULONG __g_lxa_console_AbortIO ( register struct Library   *dev   __asm("a
         unit->pending_read = NULL;
         
         /* Hide cursor */
+        unit->busy++;
         console_hide_cursor(unit);
+        unit->busy--;
         
         /* Mark as aborted */
         ioreq->io_Error = IOERR_ABORTED;

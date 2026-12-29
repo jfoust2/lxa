@@ -1,0 +1,50 @@
+-- lores
+position 120,60: screen 60,30 base 120,60
+position 121,61: screen 60,30 base 121,61
+move 2,2: screen 61,31 base 123,63
+move 1,1: screen 62,32 base 124,64
+move 1,1: screen 62,32 base 125,65
+move -1,-1: screen 62,32 base 124,64
+move 20,10: screen 72,37 base 144,74
+move -20,-10: screen 62,32 base 124,64
+position 40,100: screen 20,50 base 40,100
+-- lores lace
+position 120,60: screen 60,60 base 120,60
+position 121,61: screen 60,61 base 121,61
+move 2,2: screen 61,63 base 123,63
+move 1,1: screen 62,64 base 124,64
+move 1,1: screen 62,65 base 125,65
+move -1,-1: screen 62,64 base 124,64
+move 20,10: screen 72,74 base 144,74
+move -20,-10: screen 62,64 base 124,64
+position 40,100: screen 20,100 base 40,100
+-- hires
+position 120,60: screen 120,30 base 120,60
+position 121,61: screen 121,30 base 121,61
+move 2,2: screen 123,31 base 123,63
+move 1,1: screen 124,32 base 124,64
+move 1,1: screen 125,32 base 125,65
+move -1,-1: screen 124,32 base 124,64
+move 20,10: screen 144,37 base 144,74
+move -20,-10: screen 124,32 base 124,64
+position 40,100: screen 40,50 base 40,100
+-- hires lace
+position 120,60: screen 120,60 base 120,60
+position 121,61: screen 121,61 base 121,61
+move 2,2: screen 123,63 base 123,63
+move 1,1: screen 124,64 base 124,64
+move 1,1: screen 125,65 base 125,65
+move -1,-1: screen 124,64 base 124,64
+move 20,10: screen 144,74 base 144,74
+move -20,-10: screen 124,64 base 124,64
+position 40,100: screen 40,100 base 40,100
+-- super hires
+position 120,60: screen 240,30 base 120,60
+position 121,61: screen 242,30 base 121,61
+move 2,2: screen 246,31 base 123,63
+move 1,1: screen 248,32 base 124,64
+move 1,1: screen 250,32 base 125,65
+move -1,-1: screen 248,32 base 124,64
+move 20,10: screen 288,37 base 144,74
+move -20,-10: screen 248,32 base 124,64
+position 40,100: screen 80,50 base 40,100

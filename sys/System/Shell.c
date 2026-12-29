@@ -1731,6 +1731,11 @@ static LONG run_line_work(char *line, struct LineWork *w)
         oldin = SelectInput(infh);
     }
 
+    if (!outfh)
+        oldout = Output();
+    if (!infh)
+        oldin = Input();
+
     last_result2 = 0;
     b = find_builtin(name);
     if (b && b->fn != cmd_delegate) {
@@ -1746,14 +1751,15 @@ static LONG run_line_work(char *line, struct LineWork *w)
     }
     Flush(Output());
 
-    if (infh) {
-        SelectInput(oldin);
+    /* a command may end with no input or output selected (the 1.x BCPL
+     * C:Type closes its file and selects nothing): the next one gets the
+     * shell's own again (3.1, probe dos/runselect) */
+    SelectInput(oldin);
+    SelectOutput(oldout);
+    if (infh)
         Close(infh);
-    }
-    if (outfh) {
-        SelectOutput(oldout);
+    if (outfh)
         Close(outfh);
-    }
 
     /* C:Execute handed a command file over */
     if (cli->cli_CurrentInput && ninputs && cli->cli_CurrentInput != inputs[ninputs - 1].fh)
@@ -1818,6 +1824,7 @@ int main(void)
     static char line[LINE_MAX_LEN];
     static char from_script[256];
     char *argstr;
+    const char *rest = NULL;
     BOOL command_mode;
 
     me = (struct Process *)FindTask(NULL);
@@ -1877,11 +1884,12 @@ int main(void)
     command_mode = (*skip_ws(line) != '\0');
 
     if (command_mode) {
-        /* System(): one command line (and the command files it starts) */
+        /* System(): the lines of the string (and the command files they
+         * start), up to one that fails (3.1, probe dos/runselect) */
         cli->cli_Interactive = DOSFALSE;
         cli->cli_Background = DOSTRUE;
         cli->cli_CurrentInput = 0;
-        run_line(line);
+        rest = argstr;
     } else {
         interactive = IsInteractive(Input()) ? TRUE : FALSE;
         cli->cli_Interactive = interactive ? DOSTRUE : DOSFALSE;
@@ -1910,7 +1918,20 @@ int main(void)
         }
     }
 
-    while (running && ninputs) {
+    while (running && (ninputs || rest)) {
+        if (!ninputs) {
+            size_t n = strcspn(rest, "\n");
+
+            if (last_rc >= cli->cli_FailLevel)
+                break;
+            memcpy(line, rest, n < sizeof(line) ? n : sizeof(line) - 1);
+            line[n < sizeof(line) ? n : sizeof(line) - 1] = '\0';
+            trim_right(line);
+            rest = rest[n] && rest[n + 1] ? rest + n + 1 : NULL;
+            if (*skip_ws(line))
+                run_line(line);
+            continue;
+        }
         if (interactive && ninputs == 1)
             show_prompt();
         if (!read_line(line, sizeof(line))) {

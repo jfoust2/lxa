@@ -1,0 +1,54 @@
+-- RAM:fibdir
+-- Examine file
+ok = -1
+last byte written = 227
+bytes written from 228 on = 0
+name area behind the name touched = 1
+owner = 0x00000000
+-- Examine directory
+ok = -1
+last byte written = 227
+bytes written from 228 on = 0
+name area behind the name touched = 1
+owner = 0x00000000
+-- ExNext
+ok = -1
+last byte written = 227
+bytes written from 228 on = 0
+name area behind the name touched = 1
+owner = 0x00000000
+ExNext at the end = 0
+long at 228 = 0xa5a5a5a5
+-- ExamineFH
+ok = -1
+last byte written = 227
+bytes written from 228 on = 0
+name area behind the name touched = 1
+owner = 0x00000000
+-- FFS:fibdir
+-- Examine file
+ok = -1
+last byte written = 227
+bytes written from 228 on = 0
+name area behind the name touched = 1
+owner = 0x00000000
+-- Examine directory
+ok = -1
+last byte written = 227
+bytes written from 228 on = 0
+name area behind the name touched = 1
+owner = 0x00000000
+-- ExNext
+ok = -1
+last byte written = 227
+bytes written from 228 on = 0
+name area behind the name touched = 1
+owner = 0x00000000
+ExNext at the end = 0
+long at 228 = 0xa5a5a5a5
+-- ExamineFH
+ok = -1
+last byte written = 227
+bytes written from 228 on = 0
+name area behind the name touched = 1
+owner = 0x00000000

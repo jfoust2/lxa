@@ -8726,36 +8726,116 @@ static void lxa_dos_add_floppies(struct DosLibrary *DOSBase, struct DosInfo *inf
  * back afterwards).  The host's assign table is what names are resolved
  * with, so before a name is resolved every assign whose dol_Lock changed
  * is assigned to that lock's directory.  A multi-directory assign becomes
- * a plain one by that.
+ * a plain one by that.  The 1.x C:Assign links entries of its own into the
+ * list and takes entries out of it (probe dos/assignlink): a new one is
+ * assigned on the host too, one that is gone is removed there.
  */
-static void lxa_dos_adopt_assigns(struct DosLibrary *DOSBase)
-{
-    int i;
+#define LXA_DOS_FOREIGN ((BPTR)1)       /* g_lxa_dosown: the program's memory, never freed here */
 
-    if (g_lxa_dos_busy || !g_lxa_dosents)
-        return;
+/* the assign entry of a name (C string) in the list */
+static struct DosList *lxa_dos_find_assign(struct DosInfo *info, const char *name)
+{
+    struct DosList *dl;
+    int n = strlen(name), i;
+
+    for (dl = (struct DosList *)BADDR(info->di_DevInfo); dl; dl = (struct DosList *)BADDR(dl->dol_Next))
+    {
+        UBYTE *b = (UBYTE *)BADDR(dl->dol_Name);
+        if (dl->dol_Type != DLT_DIRECTORY || !b || b[0] != n)
+            continue;
+        for (i = 0; i < n && ((b[i + 1] ^ name[i]) & 0xdf) == 0; i++)
+            ;
+        if (i == n)
+            return dl;
+    }
+    return NULL;
+}
+
+/* Entries of ours are gone from the list: their memory may be free
+ * already, so the host's assigns are compared with the list by name. */
+static void lxa_dos_drop_unlinked(struct DosInfo *info)
+{
+    UBYTE *buf = AllocVec(4096, MEMF_CLEAR | MEMF_PUBLIC), *p;
+    struct DosList *dl;
+    int i, n = 0;
+
+    if (buf)
+    {
+        emucall2(EMU_CALL_DOS_DEVICE_LIST, (ULONG)buf, 4096);
+        for (p = buf; *p; p += strlen((char *)p) + 1)
+            if (p[0] != 'D' && p[0] != 'V' && !lxa_dos_find_assign(info, (char *)p + 1))
+                emucall1(EMU_CALL_DOS_ASSIGN_REMOVE, (ULONG)(p + 1));
+        FreeVec(buf);
+    }
     for (i = 0; i < g_lxa_ndosents; i++)
     {
-        struct DosList *dl = g_lxa_dosents[i];
-        BPTR cur;
-        char name[40], path[256];
-        UBYTE *b;
-        int n;
-
-        if (dl->dol_Type != DLT_DIRECTORY || (cur = dl->dol_Lock) == g_lxa_dosseen[i])
+        for (dl = (struct DosList *)BADDR(info->di_DevInfo); dl && dl != g_lxa_dosents[i];
+             dl = (struct DosList *)BADDR(dl->dol_Next))
+            ;
+        if (!dl)
             continue;
-        g_lxa_dosseen[i] = cur;
+        g_lxa_dosents[n] = dl;
+        g_lxa_dosown[n] = g_lxa_dosown[i];
+        g_lxa_dosseen[n++] = g_lxa_dosseen[i];
+    }
+    g_lxa_ndosents = n;
+}
+
+static void lxa_dos_adopt_assigns(struct DosLibrary *DOSBase)
+{
+    struct RootNode *root;
+    struct DosInfo *info;
+    struct DosList *dl;
+    char name[40], path[256];
+    int i = 0, j, n, found = 0;
+
+    if (g_lxa_dos_busy || !g_lxa_dosents || !g_lxa_ndosents)
+        return;
+    root = initRootNode();
+    if (!root || !(info = (struct DosInfo *)BADDR(root->rn_Info)))
+        return;
+    g_lxa_dos_busy = TRUE;
+    /* our entries follow each other in the order of g_lxa_dosents */
+    for (dl = (struct DosList *)BADDR(info->di_DevInfo); dl; dl = (struct DosList *)BADDR(dl->dol_Next))
+    {
+        BPTR cur;
+        UBYTE *b;
+
+        if (i < g_lxa_ndosents && dl == g_lxa_dosents[i])
+            j = i;
+        else
+            for (j = 0; j < g_lxa_ndosents && dl != g_lxa_dosents[j]; j++)
+                ;
+        if (j < g_lxa_ndosents)
+        {
+            i = j + 1;
+            found++;
+        }
+        if (dl->dol_Type != DLT_DIRECTORY || !(cur = dl->dol_Lock) ||
+            (j < g_lxa_ndosents && cur == g_lxa_dosseen[j]))
+            continue;
+        if (j == g_lxa_ndosents)
+        {
+            if (g_lxa_ndosents == LXA_MAX_DOSLIST)
+                continue;
+            g_lxa_dosents[j] = dl;
+            g_lxa_dosown[j] = LXA_DOS_FOREIGN;
+            g_lxa_ndosents++;
+            found++;
+        }
+        g_lxa_dosseen[j] = cur;
         b = (UBYTE *)BADDR(dl->dol_Name);
-        if (!cur || !b || b[0] >= sizeof(name))
+        if (!b || b[0] >= sizeof(name))
             continue;
         for (n = 0; n < b[0]; n++)
             name[n] = b[n + 1];
         name[n] = 0;
-        g_lxa_dos_busy = TRUE;
         if (_dos_NameFromLock(DOSBase, cur, (STRPTR)path, sizeof(path)))
             emucall3(EMU_CALL_DOS_ASSIGN_ADD, (ULONG)name, (ULONG)path, ASSIGN_TYPE_LOCK);
-        g_lxa_dos_busy = FALSE;
     }
+    if (found < g_lxa_ndosents)
+        lxa_dos_drop_unlinked(info);
+    g_lxa_dos_busy = FALSE;
 }
 
 static void lxa_dos_sync_doslist(struct DosLibrary *DOSBase)
@@ -8802,6 +8882,8 @@ static void lxa_dos_sync_doslist(struct DosLibrary *DOSBase)
     Permit();
     for (i = 0; i < g_lxa_ndosents; i++)
     {
+        if (g_lxa_dosown[i] == LXA_DOS_FOREIGN)
+            continue;
         /* a lock the program wrote there is the program's; ours is then
          * kept, the program may write it back */
         if (g_lxa_dosents[i]->dol_Type == DLT_DIRECTORY &&
@@ -8826,6 +8908,7 @@ static void lxa_dos_sync_doslist(struct DosLibrary *DOSBase)
             {
                 dl->dol_Next = 0;
                 DateStamp(&dl->dol_misc.dol_volume.dol_VolumeDate);
+                g_lxa_dosown[g_lxa_ndosents] = g_lxa_dosseen[g_lxa_ndosents] = 0;
                 g_lxa_dosents[g_lxa_ndosents++] = dl;
                 if (last)
                     last->dol_Next = MKBADDR(dl);

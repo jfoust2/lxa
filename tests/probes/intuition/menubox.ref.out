@@ -1,0 +1,30 @@
+-- lores
+20 60 6 40 10 40 4 0 : box x 22-81 y 11-40 text 35 jazz 0,-4 beat 59,27
+20 60 10 40 10 40 4 0 : box x 22-81 y 11-40 text 39 jazz 0,-4 beat 59,27
+20 60 0 40 0 40 4 0 : box x 18-81 y 11-40 text 29 jazz -4,-4 beat 59,27
+20 60 0 60 0 60 4 0 : box x 18-85 y 11-40 text 29 jazz -4,-4 beat 63,27
+20 60 6 40 10 40 0 0 : box x 22-81 y 11-40 text 31 jazz 0,-4 beat 59,27
+20 60 10 40 6 40 0 0 : box x 22-81 y 11-40 text 35 jazz 0,-4 beat 59,27
+20 20 6 40 10 40 0 0 : box x 22-75 y 11-40 text 31 jazz 0,-4 beat 53,27
+20 100 6 40 10 40 0 0 : box x 22-121 y 11-40 text 31 jazz 0,-4 beat 99,27
+20 100 30 40 30 40 0 0 : box x 22-121 y 11-40 text 55 jazz 0,-4 beat 99,27
+20 60 80 40 80 40 0 0 : box x 22-145 y 11-40 text 105 jazz 0,-4 beat 123,27
+40 60 -20 40 -20 40 0 0 : box x 18-101 y 11-40 text 25 jazz -24,-4 beat 59,27
+40 60 -20 100 -20 40 0 0 : box x 18-125 y 11-40 text 25 jazz -24,-4 beat 83,27
+20 60 2 58 2 58 0 0 : box x 20-85 y 11-40 text 27 jazz -2,-4 beat 63,27
+20 60 0 40 0 40 0 6 : box x 18-81 y 11-46 text 25 jazz -4,-4 beat 59,33
+-- hires
+20 60 6 40 10 40 4 0 : box x 25-84 y 11-36 text 38 jazz 0,-2 beat 59,25
+20 60 10 40 10 40 4 0 : box x 25-84 y 11-36 text 42 jazz 0,-2 beat 59,25
+20 60 0 40 0 40 4 0 : box x 21-84 y 11-36 text 32 jazz -4,-2 beat 59,25
+20 60 0 60 0 60 4 0 : box x 21-88 y 11-36 text 32 jazz -4,-2 beat 63,25
+20 60 6 40 10 40 0 0 : box x 25-84 y 11-36 text 34 jazz 0,-2 beat 59,25
+20 60 10 40 6 40 0 0 : box x 25-84 y 11-36 text 38 jazz 0,-2 beat 59,25
+20 20 6 40 10 40 0 0 : box x 25-78 y 11-36 text 34 jazz 0,-2 beat 53,25
+20 100 6 40 10 40 0 0 : box x 25-124 y 11-36 text 34 jazz 0,-2 beat 99,25
+20 100 30 40 30 40 0 0 : box x 25-124 y 11-36 text 58 jazz 0,-2 beat 99,25
+20 60 80 40 80 40 0 0 : box x 25-148 y 11-36 text 108 jazz 0,-2 beat 123,25
+40 60 -20 40 -20 40 0 0 : box x 21-104 y 11-36 text 28 jazz -24,-2 beat 59,25
+40 60 -20 100 -20 40 0 0 : box x 21-128 y 11-36 text 28 jazz -24,-2 beat 83,25
+20 60 2 58 2 58 0 0 : box x 23-88 y 11-36 text 30 jazz -2,-2 beat 63,25
+20 60 0 40 0 40 0 6 : box x 21-84 y 11-42 text 28 jazz -4,-2 beat 59,31

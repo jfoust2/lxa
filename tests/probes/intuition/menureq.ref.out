@@ -1,0 +1,75 @@
+-- one window with a menu
+title bar
+  menu state w1
+  released
+  w1 MENUPICK 0xf800
+in the window
+  menu state w1
+  released
+  w1 MENUPICK 0xf800
+beside the window
+  menu state w1
+  released
+  w1 MENUPICK 0xf800
+-- a requester in it
+Request = TRUE
+title bar
+  no menu state w1
+  released
+in the requester
+  no menu state w1
+  released
+in the window
+  no menu state w1
+  released
+beside the window
+  no menu state w1
+  released
+title bar after EndRequest
+  menu state w1
+  released
+  w1 MENUPICK 0xf800
+Request noisy = TRUE
+title bar
+  no menu state w1
+  w1 MOUSEBUTTONS 0x0069
+  released
+  w1 MOUSEBUTTONS 0x00e9
+in the requester
+  no menu state w1
+  w1 MOUSEBUTTONS 0x0069
+  released
+  w1 MOUSEBUTTONS 0x00e9
+-- WFLG_RMBTRAP
+title bar
+  no menu state w1
+  w1 MOUSEBUTTONS 0x0069
+  released
+  w1 MOUSEBUTTONS 0x00e9
+in the window
+  no menu state w1
+  w1 MOUSEBUTTONS 0x0069
+  released
+  w1 MOUSEBUTTONS 0x00e9
+beside the window
+  no menu state w1
+  w1 MOUSEBUTTONS 0x0069
+  released
+  w1 MOUSEBUTTONS 0x00e9
+-- the active window has no menu, another one has
+title bar
+  no menu state w1 w2
+  released
+  w2 MENUPICK 0xffff
+in the active window
+  no menu state w1 w2
+  released
+  w2 MENUPICK 0xffff
+in the other window
+  no menu state w1 w2
+  released
+  w2 MENUPICK 0xffff
+beside both
+  no menu state w1 w2
+  released
+  w2 MENUPICK 0xffff
