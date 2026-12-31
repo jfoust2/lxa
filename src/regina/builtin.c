@@ -1610,7 +1610,12 @@ streng *std_arg( tsd_t *TSD, cparamboxptr parms )
    if (number==0)
    {
       for (retval=0,tmpval=1; ptr; ptr=ptr->next, tmpval++)
+#ifdef LXA_AMIGA
+         /* LXA: omitted trailing arguments count: f(1,) has two, f() none */
+         if (ptr->value || tmpval > 1 || ptr->next)
+#else
          if (ptr->value)
+#endif
             retval = tmpval ;
 
       value = rx64_to_streng( TSD, retval ) ;

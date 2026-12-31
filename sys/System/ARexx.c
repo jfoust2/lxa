@@ -40,6 +40,7 @@
 struct RxsLib *RexxSysBase = NULL;
 
 #include "../Rexxc/rexx_common.h"
+#include "../../src/include/lxa_rexxport.h"
 #include "lxa_arexx.h"
 
 unsigned long __stack = LXA_REXX_STACK;
@@ -390,7 +391,7 @@ static LONG APIENTRY cmd_exit(LONG fn, LONG sub, PEXIT parm)
                 UBYTE *r = (UBYTE *)rm->rm_Result2;
                 set_var("RESULT", (char *)r, LengthArgstring(r));
                 DeleteArgstring(r);
-            } else {
+            } else if (rc == 0) {       /* after a return code it keeps its value */
                 set_var("RESULT", NULL, 0);
             }
         }
@@ -481,6 +482,7 @@ static LONG search_libraries(RXFNCCAL_PARM *p)
         int nargs = p->rxfnc_argc > MAXRMARG ? MAXRMARG : p->rxfnc_argc;
         LONG rc;
         UBYTE *result = NULL;
+        BOOL is_lib = libs[i].type == RRT_LIB;
 
         rm = new_packet(RXFUNC | RXFF_RESULT | nargs);
         if (!rm)
@@ -491,7 +493,7 @@ static LONG search_libraries(RXFNCCAL_PARM *p)
                 rm->rm_Args[j + 1] = (STRPTR)CreateArgstring((STRPTR)p->rxfnc_argv[j].strptr,
                                                              p->rxfnc_argv[j].strlength);
 
-        if (libs[i].type == RRT_LIB) {
+        if (is_lib) {
             struct Library *base = OpenLibrary((STRPTR)libs[i].name, libs[i].version);
             if (!base) {
                 free_packet(rm);
@@ -514,8 +516,9 @@ static LONG search_libraries(RXFNCCAL_PARM *p)
         }
         free_packet(rm);
         free(libs);
+        /* a library names the error itself, a host only has a return code */
         if (rc != 0)
-            lxa_arexx_raise(12);        /* error return from function */
+            lxa_arexx_raise(is_lib && rc > 0 && rc <= 48 ? rc : 12);
         if (result) {
             set_retc(&p->rxfnc_retc, (char *)result, LengthArgstring(result));
             DeleteArgstring(result);
@@ -855,6 +858,7 @@ int main(int argc, char **argv)
         run_job();
     }
     fflush(stdout);
+    lxa_rexxport_close_all(SysBase);    /* OPENPORT() without CLOSEPORT() */
 
     Forbid();
     if (RexxSysBase) {

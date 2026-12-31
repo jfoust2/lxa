@@ -344,7 +344,14 @@ static streng *getfilenames( tsd_t *TSD, const streng *sep )
     while ( var != NULL && var->realbox != NULL )
       var = var->realbox;
 
+#ifdef LXA_AMIGA
+    /* LXA: open files only: not the name buffer, not closed ones; stderr
+     * is no ARexx file unless the program opens one */
+    if ( var != NULL && var->stem && (var->flag & (VFLAG_STR | VFLAG_NUM))
+         && !( var->name->len == 6 && memcmp( var->name->value, "STDERR", 6 ) == 0 ) )
+#else
     if ( var != NULL && ( (var->flag & (VFLAG_STR | VFLAG_NUM)) || var->stem ) )
+#endif
     {
       if ( first )
       {
@@ -402,7 +409,15 @@ static void rmfile( tsd_t *TSD, const streng *name )
 
   TSD->currlevel = atsd->amilevel;
 
+#ifdef LXA_AMIGA
+  /* LXA: the entry is the stem's, not a variable called like the file
+   * (upstream dropped that one: the name could not be opened again, and
+   * a second CLOSE() closed the same FILE twice) */
+  setvalue( TSD, _fname, Str_dup_TSD( TSD, name ), -1 );
+  drop_var( TSD, _fstem );
+#else
   drop_var( TSD, name );
+#endif
 
   TSD->currlevel = oldlevel;
 }
@@ -462,7 +477,14 @@ streng *arexx_open( tsd_t *TSD, cparamboxptr parm1 )
       break;
   }
 
+#ifdef LXA_AMIGA
+  /* LXA: appending needs an existing file */
+  file = fopen( filename, mode == 2 ? "r+" : modestrings[mode] );
+  if ( file != NULL && mode == 2 )
+    fseek( file, 0, SEEK_END );
+#else
   file = fopen( filename, modestrings[mode] );
+#endif
   FreeTSD( filename );
 
   if ( file==NULL )

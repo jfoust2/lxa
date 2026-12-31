@@ -124,6 +124,11 @@ add_disk_library(mathieeesingtrans_disklib mathieeesingtrans.library
         ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/lxa_mathieeesingtrans.c
 )
 
+add_disk_library(rexxsupport_disklib rexxsupport.library
+    SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/lxa_rexxsupport.c
+)
+
 add_disk_library(asl_disklib asl.library
     SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/lxa_asl.c
@@ -316,6 +321,7 @@ add_custom_command(
             -s -o ${AREXX_OUTPUT} ${CMAKE_CURRENT_SOURCE_DIR}/System/ARexx.c ${REGINA_OBJECTS} -lm
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/System/ARexx.c ${REGINA_OBJECTS} ${REGINA_HEADERS}
             ${CMAKE_CURRENT_SOURCE_DIR}/Rexxc/rexx_common.h
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/include/lxa_rexxport.h
     COMMENT "Building System:ARexx"
 )
 list(APPEND ALL_COMMANDS ${AREXX_OUTPUT})
@@ -337,6 +343,7 @@ foreach(cmd ${REXXC_COMMANDS})
         DEPENDS ${src} ${CMAKE_CURRENT_SOURCE_DIR}/Rexxc/rexx_common.h
                 ${CMAKE_CURRENT_SOURCE_DIR}/Rexxc/rexx_errtext.h
                 ${CMAKE_CURRENT_SOURCE_DIR}/Rexxc/rexx_packet.h
+                ${CMAKE_CURRENT_SOURCE_DIR}/../src/include/lxa_rexxport.h
         COMMENT "Building Rexxc:${cmd}"
     )
     list(APPEND ALL_COMMANDS ${output})

@@ -19,9 +19,13 @@ LXA_AMIGA (defined in config.h):
 
   config.h, configur.h  configuration for m68k-amigaos-gcc/libnix
   error.c          ARexx error numbers and "+++ Error N in line L: text"
-  builtin.c        the ARexx error texts (ERRORTEXT)
+  builtin.c        the ARexx error texts (ERRORTEXT); ARG() counts omitted
+                   trailing arguments (so does client.c)
   funcs.c          only the built-in functions of ARexx 1.15
-  arxfuncs.c       TRIM() fix; SHOW() through the glue
+  arxfuncs.c       TRIM() fix; SHOW() through the glue; CLOSE() removes the
+                   file's own entry; append needs an existing file
+  parsing.c        PARSE keeps the blank before the last word; only spaces
+                   separate words
   client.c         RC of host commands; the function exit runs before
                    external routines (the ARexx Library List)
   envir.c          every host command goes to the RXCMD exit; RC, FAILAT

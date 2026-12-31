@@ -1,0 +1,416 @@
+version = 34
+revision = 9
+lib_NegSize = 32
+lib_PosSize = 46
+lib_Flags = 4
+lib_OpenCnt = 1
+FORBID D0 = 0
+  A0 = "0" len=1 ra_Length=1 ra_Flags=0x46 ra_Hash=0x30
+PERMIT D0 = 0
+  A0 = "-1" len=2 ra_Length=2 ra_Flags=0x46 ra_Hash=0x5e
+null D0 = 1
+NOSUCH D0 = 1
+DELAY D0 = 17
+DELAY D0 = 18
+sup1 rc = 0
+allocmem() -> error 17
+length(allocmem(100)) -> 4
+length(allocmem(100,'00010001'x)) -> 4
+c2x(import(allocmem(16,'00010001'x),16)) -> 00000000000000000000000000000000
+allocmem(0) -> error 18
+allocmem(-5) -> error 18
+allocmem('abc') -> error 18
+allocmem(100,'1'x,3) -> error 17
+length(allocmem(100,1)) -> error 18
+allocmem(100000000) -> error 3
+freemem(allocmem(64),64) -> 1
+freemem(allocmem(64)) -> error 17
+freemem() -> error 17
+freemem('abc',4) -> error 18
+freemem(null(),4) -> error 18
+null() -> <0x00><0x00><0x00><0x00>
+c2x(null()) -> 00000000
+null(1) -> error 17
+c2x(next('00000004'x))==c2x('00000004'x) -> 0
+c2x(next('00000004'x))==c2x(import('00000004'x,4)) -> 1
+c2x(next('00000000'x,4))==c2x(import('00000004'x,4)) -> 1
+next() -> error 17
+next('abc') -> error 18
+c2x(offset('00000004'x,16)) -> 00000014
+c2x(offset('00000014'x,-16)) -> 00000004
+c2x(offset('00000004'x)) -> error 17
+offset() -> error 17
+offset('abc',4) -> error 18
+c2x(offset(null(),4)) -> 00000004
+c2x(baddr('00000004'x)) -> 00000010
+baddr() -> error 17
+baddr('ab') -> error 18
+c2x(baddr('40000001'x)) -> 00000004
+delay(1) -> 0
+delay() -> error 17
+delay(-1) -> error 18
+delay(1,2) -> error 17
+forbid() -> 0
+forbid() -> 1
+permit() -> 0
+permit() -> -1
+permit(1) -> error 17
+makedir('RAM:rsd') -> 1
+makedir('RAM:rsd') -> 0
+makedir() -> error 17
+makedir('RAM:rsd/sub') -> 1
+showdir('RAM:rsd') -> sub two one
+showdir('RAM:rsd','a') -> sub two one
+showdir('RAM:rsd','ALL',';') -> sub;two;one
+showdir('RAM:rsd','f') -> two one
+showdir('RAM:rsd','File','+') -> two+one
+showdir('RAM:rsd','d','ab') -> sub
+showdir('RAM:rsd',,'/') -> sub/two/one
+showdir('RAM:rsd','','') -> sub two one
+showdir() -> error 17
+showdir('RAM:nothere') -> 
+showdir('RAM:rsd/one') -> 
+showdir('RAM:rsd/sub') -> 
+words(statef('RAM:rsd/one')) -> 7
+subword(statef('RAM:rsd/one'),1,4) -> FILE 5 1 ----RWED
+subword(statef('RAM:rsd'),1,4) -> DIR 0 1 ----RWED
+subword(statef('RAM:rsd/one'),1,4) -> FILE 5 1 -S--RWED
+subword(statef('RAM:rsd/one'),8) -> a note here
+subword(statef('RAM:rsd/one'),1,4) -> FILE 5 1 ----R--D
+statef('RAM:rsd/one') -> FILE 5 1 ----RWED 4811 847 450 a note here
+statef('RAM:nothere')='' -> 1
+statef() -> error 17
+rename('RAM:rsd/one','RAM:rsd/uno') -> 1
+rename('RAM:rsd/one','RAM:rsd/uno') -> 0
+rename('RAM:rsd/uno') -> error 17
+rename('RAM:rsd/uno','RAM:rsd/two') -> 0
+delete('RAM:rsd') -> 0
+delete('RAM:rsd/uno') -> 1
+delete('RAM:rsd/uno') -> 0
+delete('RAM:rsd/two') -> 1
+delete('RAM:rsd/sub') -> 1
+delete('RAM:rsd') -> 1
+delete() -> error 17
+delete('a','b') -> error 17
+showlist('l','exec.library') -> 1
+showlist('L','nosuch.library') -> 0
+showlist('Libraries','dos.library') -> 1
+showlist('p','REXX') -> 1
+showlist('d','timer.device') -> 1
+showlist('i')='' -> 1
+showlist('t','Exec') -> 0
+showlist('w','input.device') -> 1
+showlist('h','RAM') -> 1
+showlist('v','Ram Disk') -> 0
+showlist('v','ram disk') -> 0
+showlist('a','S') -> 1
+showlist('a','LIBS') -> 1
+showlist('a','NOSUCH') -> 0
+showlist('q') -> error 18
+showlist() -> error 17
+showlist('') -> error 18
+showlist('l','exec.library',,'a')=c2x(import('00000004'x,4)) -> 0
+showlist('l','exec.library',,'a')==import('00000004'x,4) -> 1
+c2x(showlist('l','nosuch',,'a')) -> 00000000
+length(showlist('a','S',,'a')) -> 4
+showlist('l','EXEC.LIBRARY') -> 0
+typepkt() -> error 17
+typepkt('abc') -> error 18
+getarg() -> error 17
+getpkt() -> error 17
+reply() -> error 17
+waitpkt() -> error 17
+openport() -> error 17
+closeport() -> error 17
+forward() -> error 17
+sup2 rc = 0
+allocmem(,'00000001'x) -> error 17
+freemem(,4) -> error 17
+freemem(null(),) -> error 17
+offset(,4) -> error 17
+makedir(,) -> error 17
+rename(,'x') -> error 17
+showdir(,'a') -> error 17
+showlist(,'x') -> error 17
+length(allocmem(8,)) -> error 18
+showlist('l','exec.library',,'') -> error 18
+delay('') -> error 18
+delay(1.5) -> error 18
+delay(' 2 ') -> 0
+delay('1e1') -> 0
+delay('2.0') -> 0
+delay('- 1') -> error 18
+delay('+1') -> 0
+delay('10e-1') -> 0
+delay('0x1') -> error 18
+c2x(offset(null(),'2147483647')) -> 7FFFFFFF
+c2x(offset(null(),1000000000000)) -> error 18
+c2x(offset('00000001'x,'1e3')) -> 000003E9
+blocks FILE 0 1
+blocks FILE 1 1
+blocks FILE 1023 1
+blocks FILE 1024 2
+blocks FILE 1025 2
+blocks FILE 20000 20
+rsb6 rsb5 rsb4 rsb3 rsb2 rsb1
+openport('zz') -> 1
+showlist('p','zz') -> 1
+showlist('p','ZZ') -> 0
+length(showlist('p','zz',,'a')) -> 4
+showlist('p','zz',',') -> 1
+waitpkt('ZZ','x') -> error 17
+getpkt('zz','x') -> error 17
+closeport('zz','x') -> error 17
+closeport('zz') -> 1
+freemem(allocmem(8,'00000002'x),8) -> 1
+allocmem(8,'0002'x) -> error 18
+allocmem(8,'') -> error 18
+allocmem(8,'7fffffff'x) -> error 3
+freemem(allocmem(8),0) -> error 18
+makedir('RAM:q','x') -> error 17
+rename('RAM:q','RAM:r','x') -> error 17
+statef('RAM:','x') -> error 17
+showdir('RAM:','a',' ','x') -> error 17
+showlist('l','exec.library',,'a','b') -> error 17
+showlist('b') -> error 18
+showlist('l','') -> 0
+showlist('h','ram') -> 0
+showlist('h','RAM:') -> 0
+showlist('v','RAM DISK') -> 1
+showlist('a','MixedCase') -> 0
+showlist('a','MIXEDCASE') -> 1
+pos(' exec.library',' 'showlist('l'))>0 -> 1
+pos('+exec.library+','+'showlist('l',,'+x')'+')>0 -> 1
+showlist('l',,'+')==showlist('l',,'+','a') -> 1
+c2x(import(offset(showlist('h','RAM',,'a'),4),4)) -> 00000000
+c2x(import(offset(showlist('v','RAM DISK',,'a'),4),4)) -> 00000002
+import(import(offset(showlist('l','exec.library',,'a'),10),4)) -> exec.library
+nosuchfn(1) -> error 15
+sup3 rc = 0
+openport('MYP') -> 1
+openport('MYP') -> 0
+openport('') -> 1
+openport('A','B') -> error 17
+showlist('p','MYP') -> 1
+length(getpkt('MYP')) -> 4
+c2x(getpkt('MYP')) -> 00000000
+c2x(getpkt('NOSUCH')) -> error 18
+waitpkt('NOSUCH') -> error 18
+c2x(getpkt('REXX')) -> error 18
+closeport('NOSUCH') -> 0
+getarg(null()) -> error 18
+reply(null()) -> error 18
+reply(null(),0) -> error 18
+getarg('abc') -> error 18
+reply('abc',0) -> error 18
+openport('MYQ') -> 1
+packet 1
+getarg(p) -> command 1 Hello
+getarg(p,0) -> command 1 Hello
+getarg(p,1) -> 
+getarg(p,2) -> 
+getarg(p,16) -> 
+getarg(p,'x') -> error 18
+typepkt(p) -> <0x01><0x02><0x00><0x00>
+typepkt(p,'a') -> 0
+typepkt(p,'c') -> 1
+typepkt(p,'f') -> 0
+typepkt(p,'Command') -> 1
+typepkt(p,'x') -> error 18
+reply(p) -> 1
+packet 2
+getarg(p) -> command 2 Hello
+getarg(p,0) -> command 2 Hello
+getarg(p,1) -> 
+getarg(p,2) -> 
+getarg(p,16) -> 
+getarg(p,'x') -> error 18
+typepkt(p) -> <0x01><0x02><0x00><0x00>
+typepkt(p,'a') -> 0
+typepkt(p,'c') -> 1
+typepkt(p,'f') -> 0
+typepkt(p,'Command') -> 1
+typepkt(p,'x') -> error 18
+reply(p,5) -> 1
+packet 3
+getarg(p) -> command 3 Hello
+getarg(p,0) -> command 3 Hello
+getarg(p,1) -> 
+getarg(p,2) -> 
+getarg(p,16) -> 
+getarg(p,'x') -> error 18
+typepkt(p) -> <0x01><0x02><0x00><0x00>
+typepkt(p,'a') -> 0
+typepkt(p,'c') -> 1
+typepkt(p,'f') -> 0
+typepkt(p,'Command') -> 1
+typepkt(p,'x') -> error 18
+reply(p,0,'the result') -> 1
+packet 4
+getarg(p) -> command 4 Hello
+getarg(p,0) -> command 4 Hello
+getarg(p,1) -> 
+getarg(p,2) -> 
+getarg(p,16) -> 
+getarg(p,'x') -> error 18
+typepkt(p) -> <0x01><0x02><0x00><0x00>
+typepkt(p,'a') -> 0
+typepkt(p,'c') -> 1
+typepkt(p,'f') -> 0
+typepkt(p,'Command') -> 1
+typepkt(p,'x') -> error 18
+reply(p,7,'second') -> 1
+packet 5
+getarg(p) -> command 5 Hello
+getarg(p,0) -> command 5 Hello
+getarg(p,1) -> 
+getarg(p,2) -> 
+getarg(p,16) -> 
+getarg(p,'x') -> error 18
+typepkt(p) -> <0x01><0x02><0x00><0x00>
+typepkt(p,'a') -> 0
+typepkt(p,'c') -> 1
+typepkt(p,'f') -> 0
+typepkt(p,'Command') -> 1
+typepkt(p,'x') -> error 18
+reply(p,'x') -> error 18
+getarg(p,-1) -> error 18
+getarg(p,15) -> 
+getarg(p,1000) -> 
+typepkt(p,'a','b') -> error 17
+getarg(p,1,2) -> error 17
+reply(p,-1) -> error 18
+reply(p,1,) -> 1
+packet 6
+getarg(p) -> command 6 Hello
+getarg(p,0) -> command 6 Hello
+getarg(p,1) -> 
+getarg(p,2) -> 
+getarg(p,16) -> 
+getarg(p,'x') -> error 18
+typepkt(p) -> <0x01><0x02><0x00><0x00>
+typepkt(p,'a') -> 0
+typepkt(p,'c') -> 1
+typepkt(p,'f') -> 0
+typepkt(p,'Command') -> 1
+typepkt(p,'x') -> error 18
+reply(p,0,'a','b') -> error 17
+reply(p,0,'') -> 1
+packet 7
+getarg(p) -> command 7 Hello
+getarg(p,0) -> command 7 Hello
+getarg(p,1) -> 
+getarg(p,2) -> 
+getarg(p,16) -> 
+getarg(p,'x') -> error 18
+typepkt(p) -> <0x01><0x02><0x00><0x00>
+typepkt(p,'a') -> 0
+typepkt(p,'c') -> 1
+typepkt(p,'f') -> 0
+typepkt(p,'Command') -> 1
+typepkt(p,'x') -> error 18
+reply(p,0) -> 1
+packet 8
+getarg(p) -> command 8 Hello
+getarg(p,0) -> command 8 Hello
+getarg(p,1) -> 
+getarg(p,2) -> 
+getarg(p,16) -> 
+getarg(p,'x') -> error 18
+typepkt(p) -> <0x01><0x00><0x00><0x00>
+typepkt(p,'a') -> 0
+typepkt(p,'c') -> 1
+typepkt(p,'f') -> 0
+typepkt(p,'Command') -> 1
+typepkt(p,'x') -> error 18
+reply(p,0) -> 1
+packet 9
+getarg(p) -> MYFUNC
+getarg(p,0) -> MYFUNC
+getarg(p,1) -> one
+getarg(p,2) -> two
+getarg(p,16) -> 
+getarg(p,'x') -> error 18
+typepkt(p) -> <0x02><0x02><0x00><0x02>
+typepkt(p,'a') -> 2
+typepkt(p,'c') -> 0
+typepkt(p,'f') -> 1
+typepkt(p,'Command') -> 0
+typepkt(p,'x') -> error 18
+reply(p,0,'fnresult') -> 1
+packet 10
+getarg(p) -> MYFUNC2
+getarg(p,0) -> MYFUNC2
+getarg(p,1) -> 
+getarg(p,2) -> 
+getarg(p,16) -> 
+getarg(p,'x') -> error 18
+typepkt(p) -> <0x02><0x02><0x00><0x00>
+typepkt(p,'a') -> 0
+typepkt(p,'c') -> 0
+typepkt(p,'f') -> 1
+typepkt(p,'Command') -> 0
+typepkt(p,'x') -> error 18
+reply(p,12) -> 1
+packet 11
+getarg(p) -> last
+getarg(p,0) -> last
+getarg(p,1) -> 
+getarg(p,2) -> 
+getarg(p,16) -> 
+getarg(p,'x') -> error 18
+typepkt(p) -> <0x01><0x00><0x00><0x00>
+typepkt(p,'a') -> 0
+typepkt(p,'c') -> 1
+typepkt(p,'f') -> 0
+typepkt(p,'Command') -> 1
+typepkt(p,'x') -> error 18
+reply(p,0) -> 1
+closeport('MYP') -> 1
+showlist('p','MYP') -> 0
+closeport('MYP') -> 0
+forward() -> error 17
+b 1 rc 0 result RESULT
+b 2 rc 5 result -
+b 3 rc 0 result the result
+b 4 rc 7 result -
+b 5 rc 1 result -
+b 6 rc 0 result 
+b 7 rc 0 result RESULT
+b 8 rc 0 result -
+b fn fnresult
+b error 12 line 15
+b last 0
+sup4 rc = 0
+got hello 1
+close 1
+got hello 3
+to nowhere 0 hello 3
+1
+leaves SUPC open
+sup5 rc = 0
+left 0 0
+sender 1 rc 10 result 1
+sender 2 rc 10 result 1
+sender 3 rc 4 result 1
+sender 4 rc 10 result 1
+sender 5 rc 10 result 1
+0 Result1 = 0
+  Result2 = 0
+0 Result1 = 0
+  Result2 = 0
+0 text Result1 = 0
+  Result2 = 0
+0 text Result1 = 0
+  Result2 = " text" len=5 ra_Length=5 ra_Flags=0x46 ra_Hash=0xe5
+5 text Result1 = 5
+  Result2 = 0
+5 123 Result1 = 5
+  Result2 = 0
+123456 Result1 = 123456
+  Result2 = 0
+NONE Result1 = 0
+  Result2 = 0
+waiting = 1
+HI rc = 0
+after HI = 0

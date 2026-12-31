@@ -1232,7 +1232,12 @@ static void MakeParams(const tsd_t *TSD, cparamboxptr parms)
    /* Detect the index of the last valid parameter */
    for (i=0,p=parms; p; p=p->next,i++)
    {
+#ifdef LXA_AMIGA
+      /* LXA: omitted trailing arguments count: f(1,) has two, f() none */
+      if (p->value || i || p->next)
+#else
       if (p->value)
+#endif
          ct->StringsCount=i+1 ;
    }
 

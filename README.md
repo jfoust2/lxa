@@ -208,7 +208,7 @@ lxa -d -v myprogram
 - **scsi.device**: Hosted `HD_SCSICMD` support for core SCSI-direct commands (`INQUIRY`, `REQUEST SENSE`, `MODE SENSE(6)`, `READ CAPACITY`, `READ/WRITE` 6/10/12, and sync/cache no-ops), encoded unit validation, per-unit logical block storage, autosense/check-condition coverage, and deferred-expunge lifetime tests
 - **console.device**: Terminal I/O with CSI escape sequences, keyboard input, `CONU_LIBRARY` access, and covered keymap command/query support
 - **trackdisk.device**: Hosted `.adf`-backed sector I/O (`TD_READ` / `TD_WRITE` / `TD_FORMAT` / `TD_SEEK`, plus `ETD_*` variants and raw track `TD_RAWREAD` / `TD_RAWWRITE`) with geometry/status support, classic error handling, covered `TD_ADDCHANGEINT`/`TD_REMCHANGEINT` request lifetime semantics, and deferred-expunge plus abort coverage
-- **rexxsyslib.library + ARexx**: rexxsyslib.library (disk library), `SYS:System/RexxMast` and the `SYS:Rexxc` commands (`rx`, `hi`, `ts`/`te`, ...); the interpreter `SYS:System/ARexx` is Regina REXX (LGPL) with ARexx error numbers, built-ins, the Library List, function hosts, the clip list and host-port commands as on AmigaOS 3.1
+- **rexxsyslib.library + ARexx**: rexxsyslib.library and rexxsupport.library (disk libraries), `SYS:System/RexxMast` and the `SYS:Rexxc` commands (`rx`, `hi`, `ts`/`te`, ...); the interpreter `SYS:System/ARexx` is Regina REXX (LGPL) with ARexx error numbers, built-ins, the Library List, function hosts, the clip list and host-port commands as on AmigaOS 3.1
 - **audio.device**: Channel allocation, timed `CMD_WRITE` playback, `ADCMD_SETPREC` / `ADCMD_PERVOL` / `ADCMD_FINISH` / `ADCMD_WAITCYCLE`, and end-of-sample audio interrupt delivery
 
 ### System Commands
@@ -246,6 +246,14 @@ Built-in C: commands with full AmigaDOS template support:
 - **[roadmap.md](roadmap.md)** - Project roadmap and status
 
 ## Current Status
+
+**Version 0.17.29** (2026-12-31) - `rexxsupport.library`, and ARexx details compared with AmigaOS 3.1.
+
+- New disk library `rexxsupport.library`, the ARexx support library of Workbench 3.1, with all 23 functions: message ports (`OPENPORT`, `WAITPKT`, `GETPKT`, `GETARG`, `TYPEPKT`, `REPLY`, `FORWARD`, `CLOSEPORT`), files (`SHOWDIR`, `STATEF`, `MAKEDIR`, `DELETE`, `RENAME`), system lists (`SHOWLIST`), memory and addresses, `FORBID`/`PERMIT` and `DELAY`. Results and error numbers are 3.1's (probe `rexx/support`). Packets a program leaves unanswered are returned with code 10 when it closes the port or ends, and `HI` stops a program waiting in `WAITPKT()`. `FORWARD()` to an existing port crashes 3.1; here it works.
+- ARexx: a file name used in `OPEN()` can be used again after `CLOSE()`. The second `OPEN()` failed and the program could crash.
+- ARexx: an error in a function library's function stops the program with the library's own error number (17, 18, ...), not always 12.
+- ARexx: `PARSE` keeps the blanks in front of the last word, and tabs do not separate words. Omitted arguments at the end count in `ARG()`. `RESULT` keeps its value after a command that returned a code. `SHOW('F')` lists only the open files, and appending needs an existing file (probe `rexx/language`).
+- dos: `fib_NumBlocks` in RAM: counts 1 KB blocks plus one, and files created within the same moment are listed newest first there, as on 3.1.
 
 **Version 0.17.28** (2026-12-31) - `mathieeesingtrans.library`.
 

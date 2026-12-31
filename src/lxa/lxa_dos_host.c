@@ -397,7 +397,40 @@ static struct timespec host_birth_time(const char *path)
     return ts;
 }
 
-typedef struct { char *name; struct timespec born; } exscan_sort_t;
+typedef struct { char *name; struct timespec born; unsigned long made; } exscan_sort_t;
+
+/* The files and drawers created last, in order: the host's creation times
+ * are too coarse for that (several files within one clock tick), and
+ * Windows gives a file made again under its old name the old time. */
+#define MADE_RING 256
+static struct { dev_t dev; ino_t ino; unsigned long seq; } g_made[MADE_RING];
+static unsigned long g_made_seq;
+
+static void _note_created(const char *path)
+{
+    struct stat st;
+
+    if (stat(path, &st) == 0) {
+        unsigned long seq = ++g_made_seq;
+
+        g_made[seq % MADE_RING].dev = st.st_dev;
+        g_made[seq % MADE_RING].ino = st.st_ino;
+        g_made[seq % MADE_RING].seq = seq;
+    }
+}
+
+/* its place in that order, 0: not among the last ones */
+static unsigned long _created_order(const char *path)
+{
+    struct stat st;
+    unsigned long best = 0;
+
+    if (g_made_seq && stat(path, &st) == 0)
+        for (int i = 0; i < MADE_RING; i++)
+            if (g_made[i].seq > best && g_made[i].ino == st.st_ino && g_made[i].dev == st.st_dev)
+                best = g_made[i].seq;
+    return best;
+}
 
 /* AmigaOS 3.1's RAM disk lists a directory newest entry first
  * (probe dos/exall: an ExAll() buffer for three entries gets the last
@@ -405,11 +438,28 @@ typedef struct { char *name; struct timespec born; } exscan_sort_t;
 static int exscan_newest_first(const void *a, const void *b)
 {
     const exscan_sort_t *x = a, *y = b;
+    if (x->made != y->made)
+        return x->made < y->made ? 1 : -1;
     if (x->born.tv_sec != y->born.tv_sec)
         return x->born.tv_sec < y->born.tv_sec ? 1 : -1;
     if (x->born.tv_nsec != y->born.tv_nsec)
         return x->born.tv_nsec < y->born.tv_nsec ? 1 : -1;
     return strcmp(x->name, y->name);
+}
+
+/* fib_NumBlocks: ram-handler counts in 1 KB blocks and one for the entry,
+ * 3.1 (probe rexx/support) */
+static bool path_in_ram_disk(const char *path);
+static uint32_t _fib_size(const char *path, const struct stat *st)
+{
+    return S_ISDIR(st->st_mode) && path_in_ram_disk(path) ? 0 : (uint32_t)st->st_size;
+}
+
+static uint32_t _fib_blocks(const char *path, const struct stat *st)
+{
+    if (path_in_ram_disk(path))
+        return (S_ISDIR(st->st_mode) ? 0 : (uint32_t)(st->st_size / 1024)) + 1;
+    return (uint32_t)((st->st_size + 511) / 512);
 }
 
 static bool path_below(const char *path, const char *dir)
@@ -477,6 +527,7 @@ static void exscan_read(exscan_t *x, const char *path)
                 e[i].name = x->names[i];
                 snprintf(full, sizeof(full), "%s/%s", path, x->names[i]);
                 e[i].born = host_birth_time(full);
+                e[i].made = _created_order(full);
             }
             qsort(e, x->count, sizeof(*e), exscan_newest_first);
             for (int i = 0; i < x->count; i++)
@@ -1452,7 +1503,8 @@ int _dos_open (uint32_t path68k, uint32_t accessMode, uint32_t fh68k)
             }
         }
 
-        bool is_new = accessMode == MODE_READWRITE && g_notify_active && access (lxpath, F_OK) != 0;
+        bool creates = accessMode != MODE_OLDFILE && access (lxpath, F_OK) != 0;
+        bool is_new = accessMode == MODE_READWRITE && g_notify_active && creates;
         int fd = accessMode == MODE_OLDFILE ? _open_existing (lxpath) : open (lxpath, flags, mode);
         int err = errno;
 
@@ -1460,6 +1512,8 @@ int _dos_open (uint32_t path68k, uint32_t accessMode, uint32_t fh68k)
 
         if (fd >= 0)
         {
+            if (creates && path_in_ram_disk (lxpath))
+                _note_created (lxpath);
             fd = lxa_fd_virtualize(fd);
             m68k_write_memory_32 (fh68k+36, fd);                // fh_Args
             m68k_write_memory_32 (fh68k+32, FILE_KIND_REGULAR); // fh_Func3
@@ -2991,8 +3045,8 @@ int _dos_examine(uint32_t lock_id, uint32_t fib68k)
     m68k_write_memory_8(fib68k + FIB_fib_FileName + namelen, 0);  /* Null terminator */
     
     m68k_write_memory_32(fib68k + FIB_fib_Protection, _amiga_protection_path(lock->linux_path, st.st_mode));
-    m68k_write_memory_32(fib68k + FIB_fib_Size, st.st_size);
-    m68k_write_memory_32(fib68k + FIB_fib_NumBlocks, (st.st_size + 511) / 512);
+    m68k_write_memory_32(fib68k + FIB_fib_Size, _fib_size(lock->linux_path, &st));
+    m68k_write_memory_32(fib68k + FIB_fib_NumBlocks, _fib_blocks(lock->linux_path, &st));
     
     _unix_timespec_to_datestamp(st.st_mtime, st.st_mtim.tv_nsec, fib68k + FIB_fib_Date);
     
@@ -3103,8 +3157,8 @@ int _dos_exnext(uint32_t lock_id, uint32_t fib68k)
     m68k_write_memory_8(fib68k + FIB_fib_FileName + namelen, 0);  /* Null terminator */
     
     m68k_write_memory_32(fib68k + FIB_fib_Protection, _amiga_protection_path(fullpath, st.st_mode));
-    m68k_write_memory_32(fib68k + FIB_fib_Size, st.st_size);
-    m68k_write_memory_32(fib68k + FIB_fib_NumBlocks, (st.st_size + 511) / 512);
+    m68k_write_memory_32(fib68k + FIB_fib_Size, _fib_size(fullpath, &st));
+    m68k_write_memory_32(fib68k + FIB_fib_NumBlocks, _fib_blocks(fullpath, &st));
     
     _unix_timespec_to_datestamp(st.st_mtime, st.st_mtim.tv_nsec, fib68k + FIB_fib_Date);
     
@@ -3357,6 +3411,8 @@ uint32_t _dos_createdir(uint32_t name68k)
             g_dos_last_error = ERROR_OBJECT_IN_USE;
         return 0;
     }
+    if (path_in_ram_disk(linux_path))
+        _note_created(linux_path);
     
     /* Return a lock on the new directory */
     int lock_id = _lock_alloc();
@@ -4569,7 +4625,7 @@ int _dos_examinefh(uint32_t fh68k, uint32_t fib68k)
     }
     
     /* Get the filename from the fd */
-    char linux_path[PATH_MAX];
+    char linux_path[PATH_MAX] = "";
     const char *filename = "";
     if (_get_path_from_fd(fd, linux_path, sizeof(linux_path))) {
         const char *last_slash = strrchr(linux_path, '/');
@@ -4592,8 +4648,8 @@ int _dos_examinefh(uint32_t fh68k, uint32_t fib68k)
     m68k_write_memory_8(fib68k + FIB_fib_FileName + namelen, 0);
     
     m68k_write_memory_32(fib68k + FIB_fib_Protection, _amiga_protection_fd(fd, st.st_mode));
-    m68k_write_memory_32(fib68k + FIB_fib_Size, st.st_size);
-    m68k_write_memory_32(fib68k + FIB_fib_NumBlocks, (st.st_size + 511) / 512);
+    m68k_write_memory_32(fib68k + FIB_fib_Size, _fib_size(linux_path, &st));
+    m68k_write_memory_32(fib68k + FIB_fib_NumBlocks, _fib_blocks(linux_path, &st));
     
     _unix_timespec_to_datestamp(st.st_mtime, st.st_mtim.tv_nsec, fib68k + FIB_fib_Date);
     

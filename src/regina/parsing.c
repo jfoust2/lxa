@@ -284,11 +284,20 @@ static const streng *handle_var( tsd_t *TSD, nodeptr thisptr )
  * characters to be parsed by this function. 'len' gives the length
  * of the string to be parsed by this function.
  */
+#ifdef LXA_AMIGA
+/* LXA: only spaces separate words in ARexx, a tab is part of a word */
+# define PARSE_BLANK(c) ((c) == ' ')
+#else
+# define PARSE_BLANK(c) rx_isspace(c)
+#endif
+
 static void doparse3( tsd_t *TSD, cnodeptr thisptr, const char *start, int len )
 {
    int wordlen ;
    streng *tptr ;
+#ifndef LXA_AMIGA
    int CutLast = 0; /* see below */
+#endif
 
    recurse:
    assert(len >= 0);
@@ -305,14 +314,14 @@ static void doparse3( tsd_t *TSD, cnodeptr thisptr, const char *start, int len )
        * We shall only fetch out one word. First skip leading spaces,
        * then find the end of the next word.
        */
-      while (len && rx_isspace(*start))
+      while (len && PARSE_BLANK(*start))
       {
          start++;
          len--;
       }
 
       wordlen = 0;
-      while ((wordlen < len) && !rx_isspace(start[wordlen]))
+      while ((wordlen < len) && !PARSE_BLANK(start[wordlen]))
          wordlen++;
    }
    else
@@ -323,14 +332,18 @@ static void doparse3( tsd_t *TSD, cnodeptr thisptr, const char *start, int len )
        *      cut the first char if it is a space AND it is not
        *      the only pattern to match.
        */
+#ifndef LXA_AMIGA  /* LXA: ARexx keeps that space, "a b" gives "a" and " b" */
       if (CutLast && len && rx_isspace(*start))
       {
          start++;
          len--;
       }
+#endif
       wordlen = len;
    }
+#ifndef LXA_AMIGA
    CutLast = 1;
+#endif
 
    /*
     * We have found the word to be parsed into something. Now we have

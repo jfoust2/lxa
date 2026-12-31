@@ -13,6 +13,7 @@
 #include <proto/exec.h>
 #include <proto/dos.h>
 #include <proto/rexxsyslib.h>
+#include "../../src/include/lxa_rexxport.h"
 
 struct RxsLib *RexxSysBase = NULL;
 
@@ -30,6 +31,7 @@ int main(void)
     LockRexxBase(0);
     rl->rl_Flags |= (1 << RLFB_HALT);
     UnlockRexxBase(0);
+    lxa_rexxport_wake_all(SysBase);     /* programs in WAITPKT() */
     CloseLibrary((struct Library *)RexxSysBase);
     return RETURN_OK;
 }
