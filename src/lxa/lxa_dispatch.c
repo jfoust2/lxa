@@ -30,6 +30,7 @@ static float host_float_from_bits(uint32_t bits);
 static uint32_t host_float_to_bits(float value);
 static float host_float_from_m68k_register(int reg);
 static void host_float_to_m68k_register(float value, int reg);
+static uint32_t ieeesp_transcendental(uint32_t func, uint32_t arg, uint32_t arg2);
 static double host_double_from_words(uint32_t hi, uint32_t lo);
 static void host_double_to_words(double value, uint32_t *hi, uint32_t *lo);
 static uint64_t ieee_dp_from_m68k_registers(int hi_reg, int lo_reg);
@@ -4308,6 +4309,36 @@ int op_illg(int level)
             break;
         }
 
+        case EMU_CALL_IEEESP_SINCOS:
+        {
+            uint32_t arg = m68k_get_reg(NULL, M68K_REG_D1);
+
+            m68k_write_memory_32(m68k_get_reg(NULL, M68K_REG_A0),
+                                 ieeesp_transcendental(EMU_CALL_IEEESP_COS, arg, 0));
+            m68k_set_reg(M68K_REG_D0, ieeesp_transcendental(EMU_CALL_IEEESP_SIN, arg, 0));
+            break;
+        }
+
+        case EMU_CALL_IEEESP_ATAN:
+        case EMU_CALL_IEEESP_SIN:
+        case EMU_CALL_IEEESP_COS:
+        case EMU_CALL_IEEESP_TAN:
+        case EMU_CALL_IEEESP_SINH:
+        case EMU_CALL_IEEESP_COSH:
+        case EMU_CALL_IEEESP_TANH:
+        case EMU_CALL_IEEESP_EXP:
+        case EMU_CALL_IEEESP_LOG:
+        case EMU_CALL_IEEESP_POW:
+        case EMU_CALL_IEEESP_SQRT:
+        case EMU_CALL_IEEESP_TIEEE:
+        case EMU_CALL_IEEESP_FIEEE:
+        case EMU_CALL_IEEESP_ASIN:
+        case EMU_CALL_IEEESP_ACOS:
+        case EMU_CALL_IEEESP_LOG10:
+            m68k_set_reg(M68K_REG_D0, ieeesp_transcendental(d0, m68k_get_reg(NULL, M68K_REG_D1),
+                                                            m68k_get_reg(NULL, M68K_REG_D2)));
+            break;
+
         default:
         {
             /*
@@ -4371,6 +4402,62 @@ static uint32_t host_float_to_bits(float value)
 
     bits.f = value;
     return bits.u;
+}
+
+/*
+ * mathieeesingtrans.library: calculated in double precision and rounded
+ * once.  Special cases as AmigaOS 3.1's library has them on a machine with
+ * an FPU (probe math/singtrans): what has no result is 0x7fffffff, a NaN
+ * argument comes back quieted; IEEESPPow(): x^0 = 1 also for a NaN, 0^y = 0
+ * for every other y, x < 0 with a fractional y = 0, (+-1)^(+-inf) = NaN.
+ */
+static uint32_t ieeesp_transcendental(uint32_t func, uint32_t arg, uint32_t arg2)
+{
+    const bool is_pow = func == EMU_CALL_IEEESP_POW;
+    float f, f2, result;
+    double x, r;
+    uint32_t bits;
+
+    if (func == EMU_CALL_IEEESP_TIEEE || func == EMU_CALL_IEEESP_FIEEE)
+        return arg;
+    memcpy(&f, &arg, sizeof(f));
+    memcpy(&f2, &arg2, sizeof(f2));
+    if (is_pow && f2 == 0.0f)
+        return 0x3f800000;
+    if (isnan(f))
+        return arg | 0x00400000;
+    if (is_pow && isnan(f2))
+        return arg2 | 0x00400000;
+    x = f;
+    switch (func)
+    {
+        case EMU_CALL_IEEESP_ATAN:   r = atan(x);  break;
+        case EMU_CALL_IEEESP_SIN:    r = sin(x);   break;
+        case EMU_CALL_IEEESP_COS:    r = cos(x);   break;
+        case EMU_CALL_IEEESP_TAN:    r = tan(x);   break;
+        case EMU_CALL_IEEESP_SINH:   r = sinh(x);  break;
+        case EMU_CALL_IEEESP_COSH:   r = cosh(x);  break;
+        case EMU_CALL_IEEESP_TANH:   r = tanh(x);  break;
+        case EMU_CALL_IEEESP_EXP:    r = exp(x);   break;
+        case EMU_CALL_IEEESP_LOG:    r = log(x);   break;
+        case EMU_CALL_IEEESP_SQRT:   r = sqrt(x);  break;
+        case EMU_CALL_IEEESP_ASIN:   r = asin(x);  break;
+        case EMU_CALL_IEEESP_ACOS:   r = acos(x);  break;
+        case EMU_CALL_IEEESP_LOG10:  r = log10(x); break;
+        default: /* EMU_CALL_IEEESP_POW */
+            if (x == 0.0 || (x < 0.0 && isfinite(x) && isfinite(f2) && floor((double)f2) != (double)f2))
+                r = 0.0;
+            else if ((x == 1.0 || x == -1.0) && isinf(f2))
+                r = NAN;
+            else
+                r = pow(x, f2);
+            break;
+    }
+    if (isnan(r))
+        return 0x7fffffff;
+    result = (float)r;
+    memcpy(&bits, &result, sizeof(bits));
+    return bits;
 }
 
 static float host_float_from_m68k_register(int reg)

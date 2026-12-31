@@ -197,6 +197,7 @@ lxa -d -v myprogram
 - **keymap.library**: Default-keymap queries/updates plus `MapRawKey()` / `MapANSI()` translation coverage, including dead-key and string-sequence handling
 - **diskfont.library**: Font loading from `FONTS:` bitmap `.font` files, including proportional and multi-plane color bitmap fonts, covered `NewFontContents()` / `DisposeFontContents()` helpers and diskfont control-tag queries, plus Phase 88 outline-font wrappers (`E*Engine`, `OpenOutlineFont()` / `CloseOutlineFont()`), font-file write helpers, and built-in charset metadata queries
 - **mathieeesingbas.library**: IEEE single-precision basic math (12 functions)
+- **mathieeesingtrans.library**: IEEE single-precision transcendental math (17 functions)
 - **mathieeedoubbas.library**: IEEE double-precision basic math (12 functions)
 - **input.device**: Handler-chain management (`IND_ADDHANDLER` / `IND_REMHANDLER`), held-qualifier snapshots via `PeekQualifier()`, transient qualifier-bit preservation on injected events, repeat timing configuration, and direct event injection/dispatch coverage for `IND_WRITEEVENT` / `IND_ADDEVENT`
 - **gameport.device**: Covered init/open/close/expunge lifetime semantics, controller-type and trigger query/set commands, `NSCMD_DEVICEQUERY`, pending `GPD_READEVENT` requests with `AbortIO()`, and hosted mouse-event delivery through the shared input stack
@@ -245,6 +246,10 @@ Built-in C: commands with full AmigaDOS template support:
 - **[roadmap.md](roadmap.md)** - Project roadmap and status
 
 ## Current Status
+
+**Version 0.17.28** (2026-12-31) - `mathieeesingtrans.library`.
+
+- New disk library `mathieeesingtrans.library`: sine, logarithm, power and the other 14 functions in IEEE single precision. Its results are those of AmigaOS 3.1's library on a machine with an FPU: special cases in probe `math/singtrans`, and 3,000 pseudo-random arguments per function, bit for bit.
 
 **Version 0.17.27** (2026-12-31) - Lattice C 4.0, the debugger MetaScope and Express Paint 2.0 compared with AmigaOS 3.1 (`doc/known-good.md`).
 

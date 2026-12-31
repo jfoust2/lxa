@@ -119,6 +119,11 @@ add_disk_library(version_disklib version.library
         ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/lxa_versionlib.c
 )
 
+add_disk_library(mathieeesingtrans_disklib mathieeesingtrans.library
+    SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/lxa_mathieeesingtrans.c
+)
+
 add_disk_library(asl_disklib asl.library
     SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/lxa_asl.c

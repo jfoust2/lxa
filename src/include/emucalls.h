@@ -337,6 +337,30 @@
 #define EMU_CALL_FFP_FLOOR           5137  /* SPFloor:  d1=ffp -> d0=ffp */
 #define EMU_CALL_FFP_CEIL            5138  /* SPCeil:   d1=ffp -> d0=ffp */
 
+/*
+ * IEEE single precision transcendental functions (5140-5156), in the order
+ * of mathieeesingtrans.library's vectors: d1 = argument (IEEESPPow: base),
+ * d2 = exponent (IEEESPPow), a0 = address for the cosine (IEEESPSincos)
+ * -> d0 = result
+ */
+#define EMU_CALL_IEEESP_ATAN         5140
+#define EMU_CALL_IEEESP_SIN          5141
+#define EMU_CALL_IEEESP_COS          5142
+#define EMU_CALL_IEEESP_TAN          5143
+#define EMU_CALL_IEEESP_SINCOS       5144
+#define EMU_CALL_IEEESP_SINH         5145
+#define EMU_CALL_IEEESP_COSH         5146
+#define EMU_CALL_IEEESP_TANH         5147
+#define EMU_CALL_IEEESP_EXP          5148
+#define EMU_CALL_IEEESP_LOG          5149
+#define EMU_CALL_IEEESP_POW          5150
+#define EMU_CALL_IEEESP_SQRT         5151
+#define EMU_CALL_IEEESP_TIEEE        5152
+#define EMU_CALL_IEEESP_FIEEE        5153
+#define EMU_CALL_IEEESP_ASIN         5154
+#define EMU_CALL_IEEESP_ACOS         5155
+#define EMU_CALL_IEEESP_LOG10        5156
+
 /* Phase 203: stub telemetry.  d1=lib name, d2=function name, d3=detail
  * (all C strings in emulated memory).  Reported by LXA_UNIMPLEMENTED(). */
 #define EMU_CALL_UNIMPLEMENTED       5200

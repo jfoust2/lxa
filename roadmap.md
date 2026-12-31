@@ -41,7 +41,7 @@ lxa has a strong core: a 68030 CPU, about 150k lines of library code, a host-sid
 4. **Facades break the "no stubs" mandate, and nothing tracks them.**
    - commodities.library, rexxsyslib.library and amigaguide.library are entirely stubbed.
    - There are no datatype classes, and the BOOPSI class set is incomplete (frameiclass, itexticlass, frbuttonclass, groupgclass, fillrectclass, pointerclass are missing).
-   - These are absent: mathieeesingtrans, lowlevel, nonvolatile and bullet libraries; battclock, misc, potgo and disk resources; and trackdisk I/O.
+   - These are absent: lowlevel, nonvolatile and bullet libraries; battclock, misc, potgo and disk resources; and trackdisk I/O.
    - `AttnFlags` hides the FPU, and the chip revision is reported inconsistently (`exec.c:5765` says ECS, `lxa_graphics.c:9314` says AA).
 5. **The "100% coverage" mandate cannot be checked.** No gcov, lcov or ROM coverage tooling exists.
 6. **The app corpus is thin.** There are 19 apps and only 2 manifests. Meanwhile the reference machine already has about 40 apps installed, MUI among them, plus 1002 unpacked Fred Fish disks at `~/media/sys/amiga/pd/unpacked/fish`.
@@ -183,7 +183,9 @@ The order below is provisional. After Phase 231/232 it is re-sorted by how often
 
 ### Phase 255 — Missing libraries, resources & exec/dos slots
 - [ ] C:Mount and DOS handler loading (deferred from Phase 221).
-- [ ] Libraries: mathieeesingtrans, lowlevel, nonvolatile, rexxsupport (the ARexx support library of WB 3.1: ALLOCMEM, OPENPORT, GETPKT, SHOWDIR, ...; loaded by ADDLIB from ARexx programs, Phase 250 left it out).
+- [ ] Libraries: lowlevel, nonvolatile, rexxsupport (the ARexx support library of WB 3.1: ALLOCMEM, OPENPORT, GETPKT, SHOWDIR, ...; loaded by ADDLIB from ARexx programs, Phase 250 left it out). mathieeesingtrans is done (0.17.28).
+- [ ] Transcendental functions against 3.1, 3,000 pseudo-random arguments per function (2026-12-31): mathieeedoubtrans differs in the last bit of up to 4 % of the values, IEEEDPPow in two thirds of them by up to 29 units (3.1 on an FPU is the less exact one). mathtrans: 3.1's software routines are less exact than lxa's (SPSinh, SPTanh, SPSincos and SPAtan from the third digit on for small arguments); decide whether a program needs their errors. SPFieee() gives 0 for values near 1e-20 whose FFP exponent is 0; 3.1 keeps the mantissa.
+- [ ] 3.1's own mathieeesingtrans.library runs wild on the Copperline reference without a 68881/68882 (error 8000000B, also on the 68040 without 68040.library): find out whether that is the emulator; its software results are not compared.
 - [ ] Resources: battclock, battmem, FileSystem (misc.resource since 237b, disk.resource since 237c, potgo.resource since 237d). SysInfo needs these (Phase 234). Fish 535 SetBatt (A3000 SCSI settings in battery RAM) exits with 'Failed to open "battmem.resource"' where 3.1 on the A4000 reads and prints the bits: probe Read/WriteBattMem of each documented bit range on the reference first.
 - [ ] (from Phase 237d) cia.resource timers and ICR interrupts with running CIA timers (Fish GurusGuide cia waits for 10 CIA-B timer A interrupts).
 - [ ] exec: `RawIOInit`/`RawMayGetChar`/`RawPutChar` (routed to `lxa.log`), `Child*`, `ObtainQuickVector`, plus `Alert` (logged guru plus host dialog) and the `Cache*` functions (flush the CPU core).

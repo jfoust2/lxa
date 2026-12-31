@@ -128,22 +128,6 @@
   "symbol": "_exec_Debug"
  },
  {
-  "lib": "exec",
-  "function": "Cause",
-  "kind": "partial",
-  "detail": "partial: runs the handler immediately in caller context, no softint queue/priority (Phase 255)",
-  "file": "src/rom/exec.c",
-  "symbol": "_exec_Cause"
- },
- {
-  "lib": "exec",
-  "function": "SetExcept",
-  "kind": "partial",
-  "detail": "partial: pending exception deferred to next task switch instead of immediate (Phase 255)",
-  "file": "src/rom/exec.c",
-  "symbol": "_exec_SetExcept"
- },
- {
   "lib": "68040",
   "function": "Private1",
   "kind": "private",
@@ -521,22 +505,6 @@
  },
  {
   "lib": "graphics",
-  "function": "LockLayerRom",
-  "kind": "partial",
-  "detail": "partial: no-op, layer is not locked (Phase 256)",
-  "file": "src/rom/lxa_graphics.c",
-  "symbol": "__attribute__"
- },
- {
-  "lib": "graphics",
-  "function": "UnlockLayerRom",
-  "kind": "partial",
-  "detail": "partial: no-op, layer is not locked (Phase 256)",
-  "file": "src/rom/lxa_graphics.c",
-  "symbol": "__attribute__"
- },
- {
-  "lib": "graphics",
   "function": "AttemptLockLayerRom",
   "kind": "partial",
   "detail": "partial: always succeeds, layer is not locked (Phase 256)",
@@ -558,14 +526,6 @@
   "detail": "private/reserved slot",
   "file": "src/rom/lxa_graphics.c",
   "symbol": "_graphics_private3"
- },
- {
-  "lib": "graphics",
-  "function": "private5",
-  "kind": "private",
-  "detail": "private/reserved slot",
-  "file": "src/rom/lxa_graphics.c",
-  "symbol": "_graphics_private5"
  },
  {
   "lib": "graphics",
