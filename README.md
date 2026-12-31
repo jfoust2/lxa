@@ -246,6 +246,15 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.27** (2026-12-31) - Lattice C 4.0, the debugger MetaScope and Express Paint 2.0 compared with AmigaOS 3.1 (`doc/known-good.md`).
+
+- A child process that returns now ends whatever it stored in `pr_ReturnAddr`. Lattice C 4.0's `lc` puts a code address there in every process it starts, and each of its compiler and linker runs crashed when it had finished: the output was complete, but the process and its memory were never freed (probe `dos/childreturn`).
+- `pr_ReturnAddr` of a new process points at the stack size above its return address, as on 3.1, and `Exit()` returns through it.
+- A process's `NP_ExitCode` routine gets the return code in D0 and `NP_ExitData` in D1. It got neither.
+- The `ILLEGAL` instruction ($4AFC) always belongs to the program: lxa's calls to the host have an opcode of their own ($4AFB). Debuggers set breakpoints with `ILLEGAL`, and with a small number in D0 lxa took them for host calls, so MetaScope lost them (probe `exec/illegal`).
+- `SetRGB4()` and `SetRGB4CM()` treat values above 15 as 3.1 does. Express Paint passes -6 for 10 and got slightly darker colours (probe `graphics/rgb4range`), and both `SetRGB4()` and `LoadRGB4()` leave zero in D1 (Fish 549 Reversi, probe `graphics/rgb4regs`).
+- The borders of a borderless window are filled like any other window's, and a top border made higher by the program's gadgets is filled below the title bar's own gadgets too (Express Paint, probe `intuition/widebord`).
+
 **Version 0.17.26** (2026-12-29) - Compilers, assemblers, linkers, TeX and Gizmoz compared with AmigaOS 3.1 (`doc/known-good.md`). What Aztec C 5.2 and 3.6a write (objects, programs, debug files) is byte for byte the same as on 3.1.
 - dos: `fh_Buf`, `fh_Pos` and `fh_End` of a FileHandle are the buffer in use, as on 3.1. Aztec C's `make` and `cc` hand a program its arguments through them; that crashed lxa (probe `dos/fhbuf`).
 - exec: library and device vectors are called where they are, whatever instruction is there. Aztec C's `set` keeps a library whose vectors are branches; its second use crashed (probe `exec/brvector`).

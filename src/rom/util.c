@@ -58,7 +58,7 @@ ULONG emucall0 (ULONG func)
 {
     ULONG res;
     asm volatile ( "move.l    %1, d0\n\t"
-         "illegal\n\t"
+         ".word 0x4afb\n\t"
          "move.l    d0, %0\n"
         : "=r" (res)
         : "r" (func)
@@ -72,7 +72,7 @@ ULONG emucall1 (ULONG func, ULONG param1)
     ULONG res;
     asm volatile( "move.l    %1, d0\n\t"
          "move.l    %2, d1\n\t"
-         "illegal\n\t"
+         ".word 0x4afb\n\t"
          "move.l    d0, %0\n"
         : "=r" (res)
         : "r" (func), "r" (param1)
@@ -87,7 +87,7 @@ ULONG emucall2 (ULONG func, ULONG param1, ULONG param2)
     asm volatile( "move.l    %1, d0\n\t"
          "move.l    %2, d1\n\t"
          "move.l    %3, d2\n\t"
-         "illegal\n\t"
+         ".word 0x4afb\n\t"
          "move.l    d0, %0\n"
         : "=r" (res)
         : "r" (func), "r" (param1), "r" (param2)
@@ -103,7 +103,7 @@ ULONG emucall3 (ULONG func, ULONG param1, ULONG param2, ULONG param3)
          "move.l    %2, d1\n\t"
          "move.l    %3, d2\n\t"
          "move.l    %4, d3\n\t"
-         "illegal\n\t"
+         ".word 0x4afb\n\t"
          "move.l    d0, %0\n"
         : "=r" (res)
         : "r" (func), "r" (param1), "r" (param2), "r" (param3)
@@ -120,7 +120,7 @@ ULONG emucall4 (ULONG func, ULONG param1, ULONG param2, ULONG param3, ULONG para
          "move.l    %3, d2\n\t"
          "move.l    %4, d3\n\t"
          "move.l    %5, d4\n\t"
-         "illegal\n\t"
+         ".word 0x4afb\n\t"
          "move.l    d0, %0\n"
         : "=r" (res)
         : "r" (func), "r" (param1), "r" (param2), "r" (param3), "r" (param4)
@@ -138,7 +138,7 @@ ULONG emucall5 (ULONG func, ULONG param1, ULONG param2, ULONG param3, ULONG para
          "move.l    %4, d3\n\t"
          "move.l    %5, d4\n\t"
          "move.l    %6, d5\n\t"
-         "illegal\n\t"
+         ".word 0x4afb\n\t"
          "move.l    d0, %0\n"
         : "=r" (res)
         : "r" (func), "r" (param1), "r" (param2), "r" (param3), "r" (param4), "r" (param5)
@@ -152,7 +152,7 @@ void emu_stop (ULONG rv)
     emucall1 (EMU_CALL_STOP, rv);
     //asm( "move.l    #2, d0 /* EMU_CALL_STOP */\n\t"
     //     "move.l    %0, d1\n\t"
-    //     "illegal\n\t"
+    //     ".word 0x4afb\n\t"
     //    : /* no outputs */
     //    : "r" (rv)
     //    : "cc", "d0", "d1", "d2"
@@ -164,7 +164,7 @@ void  emu_trace (BOOL enable)
     emucall1 (EMU_CALL_TRACE, (ULONG) enable);
     //asm( "move.l    #3, d0 /* EMU_CALL_TRACE */\n\t"
     //     "move.l    %0, d1\n\t"
-    //     "illegal\n\t"
+    //     ".word 0x4afb\n\t"
     //    : /* no outputs */
     //    : "r" ((ULONG) enable)
     //    : "cc", "d0", "d1", "d2"
@@ -289,7 +289,7 @@ void lputc (int level, char c)
     asm( "move.l    #1, d0 /* EMU_CALL_LPUTC */\n\t"
          "move.l    %0, d1\n\t"
          "move.l    %1, d2\n\t"
-         "illegal"
+         ".word 0x4afb"
         : /* no outputs */
         : "r" (level), "r" (c)
         : "cc", "d0", "d1", "d2"
@@ -301,7 +301,7 @@ void lputs (int lvl, const char *s)
     asm( "move.l    #4, d0 /* EMU_CALL_LPUTS */\n\t"
          "move.l    %0, d1\n\t"
          "move.l    %1, d2\n\t"
-         "illegal"
+         ".word 0x4afb"
         : /* no outputs */
         : "r" (lvl), "r" (s)
         : "cc", "d0", "d1", "d2"
@@ -927,6 +927,9 @@ void U_prepareProcess (struct Process *process, APTR initPC, APTR finalPC, ULONG
         ULONG *top = (ULONG *)process->pr_Task.tc_SPReg;
         *(--top) = stacksize;
         process->pr_Task.tc_SPReg = top;
+        /* Exit() unwinds with sp = pr_ReturnAddr - 4; rts, in a child
+         * process as in a command (probe dos/childreturn) */
+        process->pr_ReturnAddr = top;
     }
 
 	U_prepareTask (&process->pr_Task, initPC, finalPC, args);
@@ -989,7 +992,6 @@ void U_prepareProcess (struct Process *process, APTR initPC, APTR finalPC, ULONG
     }
 
     process->pr_CLI                     = 0;
-    process->pr_ReturnAddr				= 0;
     process->pr_PktWait                 = NULL;
     /* 0: DOS requesters on the default public screen, as for a command
      * run from a 3.1 shell (probe dos/winptr; Fred Fish WatcherPrefs,

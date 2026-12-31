@@ -88,7 +88,7 @@ asm(
 "_mathieeesingbas_IEEESPFix:                                  \n"
 "   move.l  d0, d1              | d1 = float input             \n"
 "   move.l  #5100, d0           | EMU_CALL_IEEESP_FIX          \n"
-"   illegal                                                    \n"
+"   .word 0x4afb                                               \n"
 "   rts                         | d0 = LONG result             \n"
 );
 extern void mathieeesingbas_IEEESPFix(void);
@@ -105,7 +105,7 @@ asm(
 "_mathieeesingbas_IEEESPFlt:                                  \n"
 "   move.l  d0, d1              | d1 = LONG input              \n"
 "   move.l  #5101, d0           | EMU_CALL_IEEESP_FLT          \n"
-"   illegal                                                    \n"
+"   .word 0x4afb                                               \n"
 "   rts                         | d0 = float result            \n"
 );
 extern void mathieeesingbas_IEEESPFlt(void);
@@ -126,7 +126,7 @@ asm(
 "   move.l  d1, d2              | d2 = right                   \n"
 "   move.l  d0, d1              | d1 = left                    \n"
 "   move.l  #5102, d0           | EMU_CALL_IEEESP_CMP          \n"
-"   illegal                                                    \n"
+"   .word 0x4afb                                               \n"
 "   move.l  (sp)+, d2           | restore d2                   \n"
 "   tst.l   d0                  | set condition codes          \n"
 "   rts                                                        \n"
@@ -145,7 +145,7 @@ asm(
 "_mathieeesingbas_IEEESPTst:                                  \n"
 "   move.l  d0, d1              | d1 = float input             \n"
 "   move.l  #5103, d0           | EMU_CALL_IEEESP_TST          \n"
-"   illegal                                                    \n"
+"   .word 0x4afb                                               \n"
 "   move.l  d0, d1              | X = sign (AmigaOS 3.1, probe \n"
 "   add.l   d1, d1              |   math/cmpccr)               \n"
 "   tst.l   d0                  | set condition codes          \n"
@@ -165,7 +165,7 @@ asm(
 "_mathieeesingbas_IEEESPAbs:                                  \n"
 "   move.l  d0, d1              | d1 = float input             \n"
 "   move.l  #5104, d0           | EMU_CALL_IEEESP_ABS          \n"
-"   illegal                                                    \n"
+"   .word 0x4afb                                               \n"
 "   rts                         | d0 = float result            \n"
 );
 extern void mathieeesingbas_IEEESPAbs(void);
@@ -182,7 +182,7 @@ asm(
 "_mathieeesingbas_IEEESPNeg:                                  \n"
 "   move.l  d0, d1              | d1 = float input             \n"
 "   move.l  #5105, d0           | EMU_CALL_IEEESP_NEG          \n"
-"   illegal                                                    \n"
+"   .word 0x4afb                                               \n"
 "   rts                         | d0 = float result            \n"
 );
 extern void mathieeesingbas_IEEESPNeg(void);
@@ -202,7 +202,7 @@ asm(
 "   move.l  d1, d2              | d2 = right                   \n"
 "   move.l  d0, d1              | d1 = left                    \n"
 "   move.l  #5106, d0           | EMU_CALL_IEEESP_ADD          \n"
-"   illegal                                                    \n"
+"   .word 0x4afb                                               \n"
 "   move.l  (sp)+, d2           | restore d2                   \n"
 "   rts                         | d0 = float result            \n"
 );
@@ -223,7 +223,7 @@ asm(
 "   move.l  d1, d2              | d2 = right                   \n"
 "   move.l  d0, d1              | d1 = left                    \n"
 "   move.l  #5107, d0           | EMU_CALL_IEEESP_SUB          \n"
-"   illegal                                                    \n"
+"   .word 0x4afb                                               \n"
 "   move.l  (sp)+, d2           | restore d2                   \n"
 "   rts                         | d0 = float result            \n"
 );
@@ -244,7 +244,7 @@ asm(
 "   move.l  d1, d2              | d2 = factor2                 \n"
 "   move.l  d0, d1              | d1 = factor1                 \n"
 "   move.l  #5108, d0           | EMU_CALL_IEEESP_MUL          \n"
-"   illegal                                                    \n"
+"   .word 0x4afb                                               \n"
 "   move.l  (sp)+, d2           | restore d2                   \n"
 "   rts                         | d0 = float result            \n"
 );
@@ -265,7 +265,7 @@ asm(
 "   move.l  d1, d2              | d2 = divisor                 \n"
 "   move.l  d0, d1              | d1 = dividend                \n"
 "   move.l  #5109, d0           | EMU_CALL_IEEESP_DIV          \n"
-"   illegal                                                    \n"
+"   .word 0x4afb                                               \n"
 "   move.l  (sp)+, d2           | restore d2                   \n"
 "   rts                         | d0 = float result            \n"
 );
@@ -283,7 +283,7 @@ asm(
 "_mathieeesingbas_IEEESPFloor:                                \n"
 "   move.l  d0, d1              | d1 = float input             \n"
 "   move.l  #5110, d0           | EMU_CALL_IEEESP_FLOOR        \n"
-"   illegal                                                    \n"
+"   .word 0x4afb                                               \n"
 "   rts                         | d0 = float result            \n"
 );
 extern void mathieeesingbas_IEEESPFloor(void);
@@ -300,7 +300,7 @@ asm(
 "_mathieeesingbas_IEEESPCeil:                                 \n"
 "   move.l  d0, d1              | d1 = float input             \n"
 "   move.l  #5111, d0           | EMU_CALL_IEEESP_CEIL         \n"
-"   illegal                                                    \n"
+"   .word 0x4afb                                               \n"
 "   rts                         | d0 = float result            \n"
 );
 extern void mathieeesingbas_IEEESPCeil(void);

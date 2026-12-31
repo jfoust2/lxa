@@ -23,7 +23,13 @@ static struct Screen *open_screen(int r, int b)
     struct Screen *s = OpenScreen(&ns);
 
     if (s)
-        SetRGB4(&s->ViewPort, 0, r, 0, b);
+    {
+        /* not SetRGB4(): GCC's stub loads only the low byte of a gun, and
+         * 3.1 uses the bits above it (probe graphics/rgb4range) */
+        UWORD color = (UWORD)((r << 8) | b);
+
+        LoadRGB4(&s->ViewPort, &color, 1);
+    }
     return s;
 }
 

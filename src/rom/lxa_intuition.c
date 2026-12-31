@@ -11769,24 +11769,22 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
 
     _window_title_area(window, &title_left, &title_right);
 
-    if (window->Flags & WFLG_BORDERLESS)
     {
-        /* a borderless window with a title bar still gets its title
-         * strip filled between the gadgets, without any frame lines
-         * (AmigaOS 3.1, probe intuition/borderless; Turbo Silver) */
-        if ((_window_has_title_bar(window->Flags, window->Title) || (window->Flags & WFLG_DRAGBAR)) &&
-            bt > 2 && title_right >= title_left)
-        {
-            SetAPen(rp, fill);
-            RectFill(rp, title_left, 1, title_right, bt - 2);
-        }
-    }
-    else
-    {
-        /* border fill */
+        BOOL borderless = (window->Flags & WFLG_BORDERLESS) != 0;
+        /* first row below the title bar's gadgets: a program's gadget can
+         * make the top border higher than that */
+        WORD below = window->WScreen->WBorTop + window->WScreen->Font->ta_YSize + 1;
+
+        /* Border fill.  A borderless window's borders (a title bar, or room
+         * for gadgets in the border) are filled like any other's, only the
+         * lines are missing (AmigaOS 3.1, probes intuition/borderless and
+         * intuition/widebord; Turbo Silver, Express Paint). */
         SetAPen(rp, fill);
-        if (bt > 2)
+        if (bt > 2 && title_right >= title_left &&
+            (!borderless || _window_has_title_bar(window->Flags, window->Title) || (window->Flags & WFLG_DRAGBAR)))
             RectFill(rp, title_left, 1, title_right, bt - 2);
+        if (bt - 2 >= below)
+            RectFill(rp, 1, below, W - 2, bt - 2);
         if (bl > 2)
             RectFill(rp, 1, 1, bl - 2, H - 2);
         if (br > 2 && (bt > 0 ? bt - 1 : 1) <= H - 2)
@@ -11794,13 +11792,16 @@ static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets)
         if (bb > 2)
             RectFill(rp, 1, H - bb + 1, W - 2, H - 2);
 
-        _render_border_lines(window, rp, pens);
-
-        /* separator left of the right title bar gadgets */
-        if (title_right < W - 2 && bt > 2)
+        if (!borderless)
         {
-            SetAPen(rp, pens[SHADOWPEN]);
-            RectFill(rp, title_right + 1, 1, title_right + 1, bt - 2);
+            _render_border_lines(window, rp, pens);
+
+            /* separator left of the right title bar gadgets */
+            if (title_right < W - 2 && bt > 2)
+            {
+                SetAPen(rp, pens[SHADOWPEN]);
+                RectFill(rp, title_right + 1, 1, title_right + 1, bt - 2 < below ? bt - 2 : below - 1);
+            }
         }
     }
 

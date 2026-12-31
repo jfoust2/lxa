@@ -204,7 +204,9 @@ struct lxa_dos_runcommand_block
     BOOL *done;
 };
 
-static void lxa_dos_process_exit_cleanup(LONG return_code, LONG exit_data);
+static void lxa_dos_process_exit_cleanup(register LONG return_code __asm("d0"),
+                                         register LONG exit_data   __asm("d1"));
+void lxa_dos_call_exitcode(APTR code, LONG return_code, LONG exit_data);
 
 struct MsgPort *lxa_dos_host_console_port(void);
 BOOL lxa_dos_try_handle_special_port(struct MsgPort *port, struct Message *message);
@@ -222,7 +224,8 @@ static BPTR lxa_dos_alloc_temp_console_handle(LONG arg1, struct FileHandle **fh_
 
 void lxa_dos_io_discard(void);
 
-static void lxa_dos_runcommand_exit_cleanup(LONG return_code, LONG exit_data)
+static void lxa_dos_runcommand_exit_cleanup(register LONG return_code __asm("d0"),
+                                            register LONG exit_data   __asm("d1"))
 {
     struct lxa_dos_runcommand_block *blk =
         (struct lxa_dos_runcommand_block *)exit_data;
@@ -3990,10 +3993,8 @@ void _dos_Exit ( register struct DosLibrary * __libBase __asm("a6"),
     if (me->pr_ExitCode)
     {
         DPRINTF (LOG_DEBUG, "_dos: Exit() calling pr_ExitCode callback\n");
-        /* Call the exit code function with the return code */
-        typedef void (*exitCodeFn_t)(LONG, LONG);
-        exitCodeFn_t exitFn = (exitCodeFn_t)me->pr_ExitCode;
-        exitFn(___returnCode, me->pr_ExitData);
+        /* return code in d0, pr_ExitData in d1 (probe dos/childreturn) */
+        lxa_dos_call_exitcode(me->pr_ExitCode, ___returnCode, me->pr_ExitData);
     }
 
     /* a shell's RC, Result2, process and aliases (Tests/Dos/ScriptInput) */
@@ -10117,7 +10118,20 @@ ULONG _dos_GetSegListInfo ( register struct DosLibrary * __dos_a6 __asm("a6"),
     return count;
 }
 
-static void lxa_dos_process_exit_cleanup(LONG return_code, LONG exit_data)
+asm(
+"        .text                                                                              \n"
+"        .even                                                                              \n"
+"_lxa_dos_call_exitcode:                                                                    \n"
+"        movem.l    d2-d7/a2-a6, -(sp)                                                      \n"
+"        movem.l    48(sp), a0                      | code                                  \n"
+"        movem.l    52(sp), d0-d1                   | return code, pr_ExitData              \n"
+"        jsr        (a0)                                                                    \n"
+"        movem.l    (sp)+, d2-d7/a2-a6                                                      \n"
+"        rts                                                                                \n"
+);
+
+static void lxa_dos_process_exit_cleanup(register LONG return_code __asm("d0"),
+                                         register LONG exit_data   __asm("d1"))
 {
     struct lxa_dos_exit_cleanup *cleanup = (struct lxa_dos_exit_cleanup *)exit_data;
     APTR  user_exit_code;
@@ -10149,8 +10163,7 @@ static void lxa_dos_process_exit_cleanup(LONG return_code, LONG exit_data)
      * own teardown). */
     if (user_exit_code)
     {
-        typedef void (*exitFn_t)(LONG, LONG);
-        ((exitFn_t)user_exit_code)(return_code, user_exit_data);
+        lxa_dos_call_exitcode(user_exit_code, return_code, user_exit_data);
     }
 }
 

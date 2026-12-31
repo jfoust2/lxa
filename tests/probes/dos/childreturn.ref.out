@@ -1,0 +1,8 @@
+child returns 5: ended yes, exit code routine: data 42, rc 5
+pr_ReturnAddr set = TRUE
+pr_ReturnAddr - entry sp = 4
+(pr_ReturnAddr) = stack size = TRUE
+-4(pr_ReturnAddr) = return address at entry = TRUE
+child stores a code address, returns 5: ended yes, exit code routine: data 42, rc 5
+child stores NULL, returns 5: ended yes, exit code routine: data 42, rc 5
+child calls Exit(7): ended yes, exit code routine: data 42, rc 7

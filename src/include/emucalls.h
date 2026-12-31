@@ -1,6 +1,11 @@
 #ifndef HAVE_EMUCALLS_H
 #define HAVE_EMUCALLS_H
 
+/* The instruction of an emulator call: an opcode no 68k CPU defines, with
+ * the call number in d0.  m68k code writes it as ".word 0x4afb".  Not
+ * ILLEGAL ($4AFC): that one belongs to the programs. */
+#define LXA_EMUCALL_OPCODE  0x4afb
+
 #define EMU_CALL_LPUTC         1
 #define EMU_CALL_STOP          2
 #define EMU_CALL_TRACE         3

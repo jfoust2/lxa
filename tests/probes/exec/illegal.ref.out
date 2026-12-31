@@ -1,3 +1,17 @@
 ILLEGAL with d0 0x00000000: trap 4 count 1
 ILLEGAL with d0 0xdead0000: trap 4 count 1
 ILLEGAL with d0 0x0001869f: trap 4 count 1
+ILLEGAL with d0 0x00000001: trap 4 count 1
+ILLEGAL with d0 0x00000002: trap 4 count 1
+ILLEGAL with d0 0x00000003: trap 4 count 1
+ILLEGAL with d0 0x00000005: trap 4 count 1
+ILLEGAL with d0 0x00000006: trap 4 count 1
+ILLEGAL with d0 0x00000008: trap 4 count 1
+ILLEGAL with d0 0x0000000c: trap 4 count 1
+ILLEGAL with d0 0x0000000e: trap 4 count 1
+ILLEGAL with d0 0x0000007f: trap 4 count 1
+ILLEGAL with d0 0x000003e8: trap 4 count 1
+ILLEGAL with d0 0x000003ec: trap 4 count 1
+ILLEGAL with d0 0x000007d0: trap 4 count 1
+ILLEGAL with d0 0x00000bb8: trap 4 count 1
+ILLEGAL with d0 0x00001388: trap 4 count 1

@@ -2679,6 +2679,10 @@ void _defaultTaskExitRC (LONG rc)
     if (me->tc_Node.ln_Type == NT_PROCESS)
     {
         DPUTS(LOG_DEBUG, "_exec: _defaultTaskExit() -> calling Exit(rc) for process\n");
+        /* the process has returned: what it left in pr_ReturnAddr no longer
+         * counts (Lattice C 4.0's lc puts the address of its start-up stub
+         * there; probe dos/childreturn) */
+        ((struct Process *)me)->pr_ReturnAddr = NULL;
         asm(
             "    move.l  %0, a6     \n" // DOSBase -> a6
             "    move.l  %1, d1     \n" // returnCode
@@ -6763,7 +6767,7 @@ void _bootstrap(void)
     __asm__ __volatile__ (
         "move.l    %0, %%d0\n\t"   /* EMU_CALL_STOP = 2 */
         "move.l    %1, %%d1\n\t"   /* return value */
-        "illegal"
+        ".word 0x4afb"
         : /* no outputs */
         : "i" (2), "r" (rv)        /* EMU_CALL_STOP = 2 */
         : "d0", "d1", "cc"

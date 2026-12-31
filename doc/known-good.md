@@ -142,7 +142,9 @@ that stopped it.
 | TransNet (TranSoft terminal program) | same | Language and dialling prefix menus. No connection made. |
 | FontEditor 1.19 | same after fix | It hung and drew no grid (probe `graphics/drawregs`). The reference misses some gadget pictures: the 1986 program keeps them in fast memory. |
 | Video Page, PrintScript 1.0 | same | |
-| MetaScope 1.0 (debugger) | same | Its status window; nothing debugged. |
+| MetaScope 1.16 (debugger) | same after fix | Loads a program and stops at its first instruction; menus, Symbol and Memory windows, single steps and running to the end are identical to 3.1 (0.17.27; its breakpoints were lost before). |
+| Express Paint 2.0 | same after fix | Set-up window, paint screen, menus, tool panels and font list are pixel-identical to 3.1 apart from the pointer (0.17.27: palette, border fill). A brush was stamped twice; one stamp was 4 pixels further left than on 3.1, not explained. Loading, saving and printing untested; 488 bytes of the program are unreadable on the floppy. |
+| Lattice C 4.0 (1987) | same after fix | The `lc` driver, Blink 7.2, `omd`, `fd2pragma`, `LCompact`, start-up code and `lc.lib`: messages, objects, libraries and the programs' output (a floating point and stdio test among them) are identical to 3.1's; linked programs and one `omd` listing differ only in bytes the tools never set, link maps in the date. `lc1`, `lc2`, `asm`, `oml`, `amiga.lib` and `lcm.lib` are damaged on the floppy: those of Lattice C 3.10 (and SAS/C 6.0's `asm`) stood in, so 4.0's own compiler passes are untested (0.17.27). |
 | Lattice C 3.10 | same | Compiles, links and runs a program; compiler messages and object file are identical to 3.1's, the linked program differs in ten bytes and runs the same. |
 | ChartMaster | same | Both stop with a requester: its third-party `iff.library` is not on the disk copy. |
 | SaxonScript | same | Both stop with "Can't Open Preferences!": it is not installed. |

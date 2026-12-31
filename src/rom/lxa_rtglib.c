@@ -31,7 +31,7 @@ ULONG emucall5(ULONG func, ULONG param1, ULONG param2, ULONG param3, ULONG param
          "move.l    %4, d3\n\t"
          "move.l    %5, d4\n\t"
          "move.l    %6, d5\n\t"
-         "illegal\n\t"
+         ".word 0x4afb\n\t"
          "move.l    d0, %0\n"
         : "=r" (res)
         : "r" (func), "r" (param1), "r" (param2), "r" (param3), "r" (param4), "r" (param5)

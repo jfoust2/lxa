@@ -5081,6 +5081,7 @@ static VOID _graphics_LoadRGB4 ( register struct GfxBase * GfxBase __asm("a6"),
             graphics_viewport_push_color(vp, (ULONG)i, r8, g8, b8);
         }
     }
+    __asm volatile ("moveq #0,d1" : : : "d1", "cc");    /* as SetRGB4() */
 }
 
 static VOID _graphics_InitRastPort ( register struct GfxBase * GfxBase __asm("a6"),
@@ -6092,15 +6093,17 @@ static VOID _graphics_SetRGB4 ( register struct GfxBase * GfxBase __asm("a6"),
     if (!vp)
         return;
 
-    /* Each gun is the low byte of its register folded to 8 bits as
-     * (v << 4) | v: 0..15 give n * 0x11, a value with more bits set is
-     * not masked to four bits (0xf0 -> 0xf0, 0x13 -> 0x33, 0x78 -> 0xf8).
+    /* Each gun is its register rotated left by four and ORed with itself,
+     * low byte: 0..15 give n * 0x11, a value with more bits set is not
+     * masked to four bits (0xf0 -> 0xf0, 0x13 -> 0x33), and the top nibble
+     * of the register comes round (0x80000001 -> 0x19, Express Paint's
+     * -6 -> 0xff; probe graphics/rgb4range).
      * The high nibbles go to ColorTable, the low ones to LowColorBits
      * (probe graphics/setrgb4wide; Fish 958 Test Maker passes such
      * values).  SetRGB4CM() treats wide values differently. */
-    red   = ((red << 4) | red) & 0xFF;
-    green = ((green << 4) | green) & 0xFF;
-    blue  = ((blue << 4) | blue) & 0xFF;
+    red   = ((red << 4) | (red >> 28) | red) & 0xFF;
+    green = ((green << 4) | (green >> 28) | green) & 0xFF;
+    blue  = ((blue << 4) | (blue >> 28) | blue) & 0xFF;
     if (vp->ColorMap && index >= 0 && index < vp->ColorMap->Count && vp->ColorMap->ColorTable)
     {
         struct ColorMap *cm = vp->ColorMap;
@@ -6115,6 +6118,10 @@ static VOID _graphics_SetRGB4 ( register struct GfxBase * GfxBase __asm("a6"),
     graphics_viewport_push_color(vp,
                                  (ULONG)index,
                                  red, green, blue);
+    /* 3.1 leaves zero in D1.  Programs with 16-bit ints load only the low
+     * word of the next colour's red, and what is above it counts (Fish 549
+     * Reversi; probe graphics/rgb4regs). */
+    __asm volatile ("moveq #0,d1" : : : "d1", "cc");
 }
 
 static VOID _graphics_QBSBlit ( register struct GfxBase * GfxBase __asm("a6"),
@@ -6453,7 +6460,7 @@ static inline LONG gfx_pixel_call(ULONG func, struct RastPort *rp, WORD x, WORD 
     register ULONG d1 __asm("d1") = (ULONG)rp;
     register ULONG d2 __asm("d2") = ((ULONG)(UWORD)x << 16) | (UWORD)y;
 
-    __asm volatile ("illegal" : "+d" (d0) : "d" (d1), "d" (d2) : "cc", "memory");
+    __asm volatile (".word 0x4afb" : "+d" (d0) : "d" (d1), "d" (d2) : "cc", "memory");
     return (LONG)d0;
 }
 
@@ -9554,12 +9561,12 @@ static VOID _graphics_SetRGB4CM ( register struct GfxBase * GfxBase __asm("a6"),
     if (!ct)
         return;
     
-    /* 3.1 masks only red to four bits and ORs green and blue in with
-     * their low byte, so a green or blue above 15 spills into the gun to
-     * its left; the same word goes to LowColorBits (probe
-     * graphics/setrgb4wide). */
+    /* 3.1 masks only red to four bits and ORs in green's low byte and
+     * blue's low twelve bits, so a green or blue above 15 spills into the
+     * guns to its left; the same word goes to LowColorBits (probes
+     * graphics/setrgb4wide, graphics/rgb4range). */
     {
-        UWORD v = (UWORD)((((red & 0xF) << 8) | ((green & 0xFF) << 4) | (blue & 0xFF)) & 0x0FFF);
+        UWORD v = (UWORD)((((red & 0xF) << 8) | ((green & 0xFF) << 4) | (blue & 0xFFF)) & 0x0FFF);
 
         ct[index] = (ct[index] & 0xF000) | v;
         if ((colorMap->Type > COLORMAP_TYPE_V1_2) && colorMap->LowColorBits)

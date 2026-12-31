@@ -1,8 +1,9 @@
 /*
  * Probe (Phase 237b): a program's ILLEGAL instruction ($4AFC) takes the
- * illegal-instruction exception, whatever D0 holds.  lxa uses $4AFC with a
- * call number in D0 for its emulator calls; an unknown number used to end
- * the emulator silently (Fred Fish Scrambler executes ILLEGAL on purpose).
+ * illegal-instruction exception, whatever D0 holds.  lxa used $4AFC with a
+ * call number in D0 for its own emulator calls: a debugger's breakpoint
+ * was lost when D0 happened to hold one (MetaScope), and an unknown number
+ * ended the emulator (Fred Fish Scrambler executes ILLEGAL on purpose).
  * The task's tc_TrapCode records the exception number and skips the
  * instruction.
  */
@@ -35,13 +36,13 @@ static void illegal_with(ULONG d0val)
 
 int main(void)
 {
-    static const ULONG values[] = {0, 0xdead0000, 99999};
+    static const ULONG values[] = {0, 0xdead0000, 99999, 1, 2, 3, 5, 6, 8, 12, 14, 127, 1000, 1004, 2000, 3000, 5000};
     struct Task *me = FindTask(NULL);
     APTR old = me->tc_TrapCode;
     int i;
 
     me->tc_TrapCode = (APTR)trap_handler;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < (int)(sizeof(values) / sizeof(values[0])); i++) {
         trap_num = 0;
         trap_count = 0;
         illegal_with(values[i]);

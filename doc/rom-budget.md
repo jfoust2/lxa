@@ -55,7 +55,7 @@ at `-Os`. Together with `romhdr.s` and `exceptions.s` (1.5 kB) they are the whol
    commodities alone are about 59 kB at `-Os`. They then
    exist as files in `LIBS:`, as on 3.1. asl went first, because the ROM with
    3.1's file requester was 8,352 bytes too large; iffparse followed when it was
-   332 bytes too large. Version 0.17.26 has 5,224 bytes free. Devices need
+   332 bytes too large. Version 0.17.27 has 5,160 bytes free. Devices need
    a `DEVS:` loader first. Interactions to check: library override mode
    (§6.26) and the stub inventory.
 3. **Last resort: `-Os` for hot code.** intuition, graphics and dos would give

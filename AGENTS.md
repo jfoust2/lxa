@@ -543,6 +543,9 @@ The built-in library stays private to lxa's ROM and `OpenLibrary()` loads `LIBS:
 - Output parity is checked by `tests/shell_parity/*.script` against WB 3.1's own commands; add a script line rather than a hand-written expectation when you change a command.
 
 - **A command is found and loaded before its redirection files are opened** (`locate()` / `run_found()` in `Shell.c`): what cannot be loaded leaves the files alone and is reported on the shell's own output, RC 10 with LoadSeg's error. The first file of that name ends the search even when it is no program; a drawer's name is an implicit `CD` when nothing else has it (`shell_parity/notfound`).
+- **How a process ends** (probe `dos/childreturn`): returning never looks at `pr_ReturnAddr` (Lattice's `lc` leaves a code address there); `Exit()` is `sp = pr_ReturnAddr - 4; rts`; exit routines get D0 = return code, D1 = `NP_ExitData` and are called with `lxa_dos_call_exitcode()`.
+- **Host calls are the opcode `$4AFB`** (`LXA_EMUCALL_OPCODE`, `src/include/emucalls.h`; write `.word 0x4afb`), never `illegal`: `$4AFC` belongs to the program, debuggers use it for breakpoints (probe `exec/illegal`).
+- **GCC's inline stubs load only the low byte or word of narrow-looking arguments**: a probe about a register's upper bits must load it in assembler (`graphics/rgb4range`).
 - **`fh_Buf`/`fh_Pos`/`fh_End` are dos's live buffer state** (probe `dos/fhbuf`), not copies: programs read and set them (Aztec C's `fexecv()` puts the argument line there). Keep no private position beside them.
 - **Vectors may hold any instruction** (`bra.s`, `rts`): call Open/Close/Expunge/BeginIO/AbortIO at `base - n`, never read an address out of a "JMP" (probe `exec/brvector`).
 

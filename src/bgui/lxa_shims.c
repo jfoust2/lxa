@@ -116,7 +116,7 @@ static void lxa_emu_lputc(char c)
     register unsigned long d1 __asm("d1") = LXA_LOG_INFO;
     register unsigned long d2 __asm("d2") = (unsigned char)c;
     __asm__ volatile (
-        "illegal"
+        ".word 0x4afb"
         : "+d"(d0), "+d"(d1), "+d"(d2)
         :
         : "cc", "memory"
@@ -129,7 +129,7 @@ static void lxa_emu_lputs(const char *s)
     register unsigned long d1 __asm("d1") = LXA_LOG_INFO;
     register const char    *d2 __asm("d2") = s;
     __asm__ volatile (
-        "illegal"
+        ".word 0x4afb"
         : "+d"(d0), "+d"(d1), "+d"(d2)
         :
         : "cc", "memory"
