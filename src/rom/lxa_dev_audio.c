@@ -202,6 +202,14 @@ static void audio_divmod_u64_u32(ULONG num_hi,
     *rem = r;
 }
 
+/* the chips count words in 16 bits: an odd byte at the end is not played, and
+ * nothing means 131072 bytes (probe audio/length) */
+static ULONG audio_played_length(struct IOAudio *io)
+{
+    ULONG words = (io->ioa_Length >> 1) & 0xffff;
+    return words ? words << 1 : 131072;
+}
+
 static ULONG audio_compute_cycle_micros(struct IOAudio *io, UWORD use_period)
 {
     ULONG product_hi;
@@ -212,15 +220,11 @@ static ULONG audio_compute_cycle_micros(struct IOAudio *io, UWORD use_period)
     ULONG length;
 
     period = use_period;
-    length = io->ioa_Length;
+    length = audio_played_length(io);
 
     if (period < 124)
     {
         period = 124;
-    }
-    if (length < 2)
-    {
-        length = 2;
     }
 
     /* one cycle is length samples of period colour clocks (PAL, as the
@@ -337,7 +341,7 @@ static void audio_dispatch_irq(UBYTE channel)
 
 static void audio_host_start_write(struct AudioChannel *channel, struct IOAudio *io)
 {
-    if (!io->ioa_Data || io->ioa_Length < 2)
+    if (!io->ioa_Data)
     {
         return;
     }
@@ -345,7 +349,7 @@ static void audio_host_start_write(struct AudioChannel *channel, struct IOAudio 
     emucall5(EMU_CALL_AUDIO_PLAY,
              ((ULONG)io->ioa_Cycles << 8) | channel->ac_Channel,
              (ULONG)io->ioa_Data,
-             io->ioa_Length,
+             audio_played_length(io),
              channel->ac_Period,
              channel->ac_Volume);
 }
@@ -917,7 +921,7 @@ static BOOL audio_handle_write(struct AudioBase *audio, struct IOAudio *io)
     audio_clear_request_mask(io);
     io->ioa_Request.io_Error = 0;
 
-    if (channel_num >= AUDIO_CHANNELS || !io->ioa_Data || io->ioa_Length < 2 || (io->ioa_Length & 1))
+    if (channel_num >= AUDIO_CHANNELS || !io->ioa_Data)
     {
         io->ioa_Request.io_Error = (channel_num >= AUDIO_CHANNELS) ? ADIOERR_NOALLOCATION : IOERR_BADLENGTH;
         return TRUE;

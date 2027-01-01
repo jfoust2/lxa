@@ -635,6 +635,9 @@ The built-in library stays private to lxa's ROM and `OpenLibrary()` loads `LIBS:
 - **An object draws itself when `DTA_Visible*` or `DTA_Total*` arrive** by OM_SET or OM_UPDATE, changed or not (text only until it was drawn once; `has_sizes()`): MultiView shows a text by nothing else (probe `datatypes/redraw`).
 - **A program that stalls in a BOOPSI notification chain**: patch the library functions on both systems with SetFunction(), log the calls with their tag lists and compare. MultiView's stall was `RefreshTagItemClones()`, three calls before the first visible difference.
 - **GFLG_RELSPECIAL makes a gadget get GM_LAYOUT** when it is added: a class that lays itself out must set it in OM_NEW.
+- **sound.datatype plays from a process of its own** ("Sound_ObjectHandler"): the dispatcher leaves orders and signals it. To see what a class asks of a device, patch the device's BeginIO/AbortIO vectors with `SetFunction()` and print the requests (`tests/probes/datatypes/sndplay.h`).
+- **Never put Commodore's artwork into a reference file**: a probe of a class with a picture of its own prints where something is drawn, not the pixels.
+- **A probe without any output on 3.1 crashed it or needed more time**: run it in parts at the same time, and with a longer wait, before believing either.
 - 3.1 crashes on ILBM files with a mask plane and decodes leftover bytes when the body is too short: keep both out of probes.
 - **A GIMMEZEROZERO window has two layers.** Whatever moves, sizes or re-orders `WLayer` must do the same with `_window_border_layer()` (probe `intuition/gzzlayers`).
 

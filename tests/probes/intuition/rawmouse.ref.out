@@ -1,0 +1,8 @@
+pointerpos 200,100: pointer 200,100
+move 20,10 without the flag: pointer 220,110
+button down 0,0 without the flag: pointer 220,110
+button up 30,40 without the flag: pointer 250,150
+pointerpos 200,100: pointer 200,100
+move 20,10: pointer 220,110
+button down 4,2: pointer 224,112
+button up -4,-2: pointer 220,110

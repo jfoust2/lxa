@@ -1,8 +1,8 @@
 /*
  * Probe (Phase 253): which data type files have - ObtainDataTypeA() of IFF
  * files, text, guides and binaries, names and priorities, and
- * NewDTObjectA() of those whose class lxa has (pictures; text, sound,
- * animation and guide objects follow with their classes, Phase 253/254).
+ * NewDTObjectA() of those whose class lxa has (pictures and
+ * sounds here; texts and guides have their own probes, animations follow).
  */
 #include "dtprobe.h"
 
@@ -24,7 +24,7 @@ static void file(const char *name, const char *data, LONG len)
         probe_s((char *)h->dth_Name); probe_ch(' '); probe_s((char *)h->dth_BaseName); probe_ch(' '); probe_s((char *)h->dth_Pattern);
         probe_ch(' '); probe_hex(h->dth_GroupID, 8); probe_ch(' '); probe_hex(h->dth_ID, 8);
         probe_s(" len "); probe_dec(h->dth_MaskLen); probe_s(" flags "); probe_hex(h->dth_Flags, 4); probe_s(" pri "); probe_dec(h->dth_Priority);
-        make = h->dth_GroupID == GID_SYSTEM || h->dth_GroupID == GID_PICTURE;
+        make = h->dth_GroupID == GID_SYSTEM || h->dth_GroupID == GID_PICTURE || h->dth_GroupID == GID_SOUND;
         ReleaseDataType(dt);
     }
     else { probe_s("NULL "); probe_dec(IoErr()); }
@@ -46,7 +46,7 @@ static void file(const char *name, const char *data, LONG len)
 
 int main(void)
 {
-    static const ULONG gr[] = { GID_SYSTEM, GID_DOCUMENT, GID_PICTURE, 0x12345678 };
+    static const ULONG gr[] = { GID_SYSTEM, GID_DOCUMENT, GID_PICTURE, GID_SOUND, 0x12345678 };
     struct DataType *dt;
     Object *o;
     int i;
@@ -63,7 +63,7 @@ int main(void)
     file("RAM:half", "abcdefghijklmnopqrstuvwxyz\1\2\3\4abcdefgh\1", 39);
     file("RAM:guide", "@database test\n@node main\nhello\n@endnode\n", -1);
     file("RAM:GUIDE2", "@DATABASE test\n@node main\nhello\n@endnode\n", -1);
-    file("RAM:svx", "FORM\0\0\0\50" "8SVXVHDR\0\0\0\24\0\0\0\4\0\0\0\0\0\0\0\0\37\100\1\0\0\1\0\0BODY\0\0\0\4\1\2\3\4", 52);
+    file("RAM:svx", "FORM\0\0\0\54" "8SVXVHDR\0\0\0\24\0\0\0\4\0\0\0\0\0\0\0\0\37\100\1\0\0\1\0\0BODY\0\0\0\4\1\2\3\4", 52);
     file("RAM:ftxt", "FORM\0\0\0\20FTXTCHRS\0\0\0\4abcd", 24);
     file("RAM:smus", "FORM\0\0\0\20SMUSSHDR\0\0\0\4abcd", 24);
     file("RAM:form", "FORM\0\0\0\4ILBM", 12);
@@ -72,7 +72,7 @@ int main(void)
     P_SECTION("others");
     { BPTR l = Lock((STRPTR)"RAM:", ACCESS_READ); dt = ObtainDataTypeA(DTST_FILE, (APTR)l, NULL); P_STR("directory", dt ? (char *)dt->dtn_Header->dth_Name : NULL); if (dt) ReleaseDataType(dt); UnLock(l); }
     SetIoErr(0); o = NewDTObjectA((APTR)"RAM:", NULL); P_NULL("object of a directory", o); P_LONG("IoErr", IoErr());
-    for (i = 0; i < 4; i++)
+    for (i = 0; i < 5; i++)
     {
         struct TagItem t[3];
         t[0].ti_Tag = DTA_SourceType; t[0].ti_Data = DTST_RAM; t[1].ti_Tag = DTA_GroupID; t[1].ti_Data = gr[i]; t[2].ti_Tag = TAG_DONE;

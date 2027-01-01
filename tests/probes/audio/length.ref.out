@@ -1,0 +1,12 @@
+open = 0
+unit = 1
+8000: error 0 unit 1 length 8000 a second
+8001: error 0 unit 1 length 8001 a second
+31: error 0 unit 1 length 31 at once
+3: error 0 unit 1 length 3 at once
+2: error 0 unit 1 length 2 at once
+1: error 0 unit 1 length 1 long
+0: error 0 unit 1 length 0 long
+131072: error 0 unit 1 length 131072 long
+131073: error 0 unit 1 length 131073 long
+131074: error 0 unit 1 length 131074 at once

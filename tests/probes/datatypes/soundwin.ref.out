@@ -1,0 +1,42 @@
+object = non-NULL
+  scroll 0 0 0 0 0 0 gadget 16 30 100 50 0xc000 domain 0 0 0 0
+AddDTObject = 1
+added:
+  update code 0 GA_ID=5 Busy=0 Title=a.8svx TotHoriz=54 HorizUnit=1 VisHoriz=54 TotVert=24 VertUnit=1 VisVert=24 Sync=1
+  scroll 0 0 0 0 0 0 gadget 16 30 100 50 0xc000 domain 16 30 100 50
+before refresh: nothing drawn
+refreshed:
+  scroll 0 0 0 0 0 0 gadget 16 30 100 50 0xc000 domain 16 30 100 50
+drawn: drawn from 16,50 to 69,73
+so far: no signal
+TopVert 5 = 0
+after:
+  scroll 0 0 0 0 0 0 gadget 16 30 100 50 0xc000 domain 16 30 100 50
+scrolled: drawn from 16,50 to 69,73
+button down:
+  class 0x00000020
+held: drawn from 16,50 to 69,73
+button up:
+  class 0x00000040
+click: no signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 1000 per 443 vol 64 cyc 1 data 0x00 0x07 0x0e 0x15 by Sound_ObjectHandler
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+released: drawn from 16,50 to 69,73
+click beside the picture:
+  class 0x00000020
+  class 0x00000040
+click: no signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 443 vol 64 cyc 1 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 1000 per 443 vol 64 cyc 1 data 0x00 0x07 0x0e 0x15 by Sound_ObjectHandler
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+bigger = 0
+bigger:
+bigger: drawn from 16,50 to 69,73
+small = 0
+small:
+small: drawn from 16,50 to 69,73
+RemoveDTObject = 1
+disposed: no signal

@@ -371,6 +371,7 @@ set(TESTS_LIST
     "../tests/expansion/dos_binding|main|Tests/Expansion/DosBinding"
     "../tests/exec/disklib_stubs|main|Tests/Exec/DisklibStubs"
     "../tests/datatypes/test_basic|main|Tests/Datatypes/Basic"
+    "../tests/datatypes/soundstream|main|Tests/Datatypes/SoundStream"
 )
 
 # === Copy Test Data Files ===

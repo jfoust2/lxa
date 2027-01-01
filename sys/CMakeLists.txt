@@ -153,7 +153,7 @@ add_disk_library(datatypes_disklib datatypes.library
 )
 
 # The data type classes (Phase 253), LIBS:datatypes/#?.datatype
-foreach(dtclass picture ilbm text ascii amigaguide)
+foreach(dtclass picture ilbm text ascii amigaguide sound 8svx)
     add_disk_library(${dtclass}_datatype_disklib datatypes/${dtclass}.datatype
         SOURCES
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/gadgets/classlib.c

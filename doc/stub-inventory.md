@@ -44,7 +44,7 @@ implementing the function, never by deleting the macro.
 
 ## datatypes
 
-- `NewDTObjectA` — partial: only the classes in LIBS:datatypes exist - picture, ilbm, text and ascii (Phase 253) (`src/rom/lxa_datatypes.c`)
+- `NewDTObjectA` — partial: only the classes in LIBS:datatypes exist - no animation and anim (Phase 253) (`src/rom/lxa_datatypes.c`)
 - `ObtainDataTypeA` — partial: descriptors with a comparison routine (DTCD) are skipped (Phase 253) (`src/rom/lxa_datatypes.c`)
 - `PrintDTObjectA` — stub: no printing (Phase 253) (`src/rom/datatypes/amigaguide.c`)
 - `PrintDTObjectA` — stub: no printing (Phase 253) (`src/rom/datatypes/picture.c`)

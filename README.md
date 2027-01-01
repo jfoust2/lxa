@@ -247,6 +247,12 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.34** (2027-01-01) - Sounds through datatypes.library, odd-length samples, raw mouse events.
+
+- datatypes.library: `sound.datatype` and `8svx.datatype` load, play, save and copy IFF 8SVX sounds, plain or Fibonacci-packed, as on AmigaOS 3.1 (probes `datatypes/sound`, `soundplay`, `soundplay2`, `soundwin`: the same requests to audio.device in the same order). Workbench 3.1's MultiView shows a sound and plays it on a click. Different on purpose: the loudspeaker picture is lxa's own; streams (`SDTA_Continuous`) work as documented, where 3.1 starts with noise and never asks for the next buffer; a file with a sample rate of 0 loads, where 3.1 crashes. Animation classes and printing are still missing.
+- audio.device: samples with an odd length play without their last byte; they were refused and stayed silent (probe `audio/length`).
+- input: `IECLASS_RAWMOUSE` events move the pointer by their distance with or without `IEQUALIFIER_RELATIVEMOUSE`; without it the pointer jumped to a position (probe `intuition/rawmouse`).
+
 **Version 0.17.33** (2027-01-01) - AmigaGuide: hypertext help, and the Help key in programs.
 
 - `amigaguide.library` is complete: `OpenAmigaGuide()` and `OpenAmigaGuideAsync()` with window, menus, keys, messages and ARexx port, contexts, cross references (`LoadXRef()`), programs that supply pages themselves (`AddAmigaGuideHost()`), and the ARexx functions. It was 18 stubs. Probes `amigaguide/*`.

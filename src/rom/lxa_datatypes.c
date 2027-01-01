@@ -939,7 +939,7 @@ APTR _datatypes_NewDTObjectA ( register struct Library *DataTypesBase __asm("a6"
     }
     else
     {
-        LXA_UNIMPLEMENTED("datatypes", "NewDTObjectA", "partial: only the classes in LIBS:datatypes exist - picture, ilbm, text and ascii (Phase 253)");
+        LXA_UNIMPLEMENTED("datatypes", "NewDTObjectA", "partial: only the classes in LIBS:datatypes exist - no animation and anim (Phase 253)");
         err = DTERROR_UNKNOWN_DATATYPE;
     }
     if (!o)

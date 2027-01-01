@@ -1,0 +1,89 @@
+-- memory
+fast memory: signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 1000 per 400 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+disposed: no signal
+31 bytes: signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 31 per 400 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+disposed: no signal
+2 bytes: signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 2 per 400 vol 64 cyc 1 data 0x00 0x00 0x00 0x00 (the sample) by Sound_ObjectHandler
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+disposed: no signal
+fast memory, three times: signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 1000 per 400 vol 64 cyc 3 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+disposed: no signal
+fast memory, 9000 bytes twice: signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 400 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 808 per 400 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+disposed: no signal
+-- nothing to play
+play = 0
+no sample: no signal
+disposed: no signal
+-- long
+140000 bytes: signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 131072 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8928 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+disposed: no signal
+fast memory, twice: signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8192 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 736 per 124 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 by Sound_ObjectHandler
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+disposed: no signal
+-- other triggers
+trigger 0 = 0
+trigger 1 = 0
+trigger 3 = 0
+trigger 8 = 0
+trigger 13 = 0
+trigger 18 = 0
+trigger 23 = 0
+-- no free channel
+play = 1
+taken: no signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+free again: no signal
+play: signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 1000 per 400 vol 64 cyc 1 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+disposed: no signal

@@ -174,3 +174,11 @@ TEST_F(DataTypesTest, NewAndDisposeObject) {
         << "DisposeDTObject failed.\nOutput:\n" << output;
     (void)result;
 }
+
+/**
+ * Streams of sound.datatype: the first buffer is played, the task is signalled
+ * for the next one, silence while there is none.
+ */
+TEST_F(DataTypesTest, SoundStream) {
+    RunDTTest("SoundStream", 20000);
+}

@@ -1,0 +1,79 @@
+-- once
+made: no signal
+play = 1
+played: signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 1000 per 400 vol 50 cyc 1 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+again = 1
+played: signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 400 vol 50 cyc 1 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 1000 per 400 vol 50 cyc 1 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+disposed: no signal
+-- changes
+playing: no signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8000 per 400 vol 50 cyc 1 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+volume: no signal
+  pervol flags 0x01 unit 1 pri 0 len 8000 per 400 vol 20 cyc 1 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+period: no signal
+  pervol flags 0x01 unit 1 pri 0 len 8000 per 300 vol 20 cyc 1 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+volume 99: no signal
+  pervol flags 0x01 unit 1 pri 0 len 8000 per 300 vol 99 cyc 1 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+volume: no signal
+  pervol flags 0x01 unit 1 pri 0 len 8000 per 300 vol 20 cyc 1 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+same volume: no signal
+play while playing = 1
+play: no signal
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+  allocate flags 0x41 unit 0 pri 0 len 4 per 400 vol 50 cyc 1 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8000 per 300 vol 20 cyc 1 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+end: signal
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+volume after the end: no signal
+disposed: no signal
+-- cycles
+three: signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 1000 per 400 vol 64 cyc 3 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+none: no signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 1000 per 400 vol 64 cyc 0 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+disposed: signal
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+-- dispose while playing
+playing: no signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8000 per 400 vol 64 cyc 3 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+disposed: signal
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+-- sample and process
+made: handler, priority 0
+playing: no signal
+  allocate flags 0x41 unit 0 pri 0 len 4 per 0 vol 0 cyc 0 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 8000 per 400 vol 50 cyc 1 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+both: no signal
+  pervol flags 0x01 unit 1 pri 0 len 8000 per 500 vol 10 cyc 1 data 0x00 0x03 0x06 0x09 (the sample) by Sound_ObjectHandler
+cycles: no signal
+sample: no signal
+length: no signal
+played again: no signal
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+  allocate flags 0x41 unit 0 pri 0 len 4 per 400 vol 50 cyc 1 data 0x01 0x02 0x04 0x08 by Sound_ObjectHandler
+  write flags 0x10 unit 1 pri 0 len 3000 per 500 vol 10 cyc 2 data 0x00 0x07 0x0e 0x15 (the sample) by Sound_ObjectHandler
+end: signal
+  flush flags 0x01 unit 1 pri 0 by Sound_ObjectHandler
+  free flags 0x01 unit 15 pri 0 by Sound_ObjectHandler
+ended: handler, priority 0
+disposed: no handler
+the first sample is still allocated = 1

@@ -5471,15 +5471,14 @@ static VOID _intuition_process_input_events(struct IntuitionBase *IntuitionBase,
 
         current_event.ie_NextEvent = NULL;
 
-        if (current_event.ie_Class == IECLASS_RAWMOUSE &&
-            (current_event.ie_Qualifier & IEQUALIFIER_RELATIVEMOUSE))
+        if (current_event.ie_Class == IECLASS_RAWMOUSE)
         {
-            /* mouse driver events carry deltas */
+            /* deltas, with IEQUALIFIER_RELATIVEMOUSE or without (probe
+             * intuition/rawmouse) */
             mouseX = IntuitionBase->MouseX + current_event.ie_X;
             mouseY = IntuitionBase->MouseY + current_event.ie_Y;
         }
-        else if (current_event.ie_Class == IECLASS_RAWMOUSE ||
-                 current_event.ie_Class == IECLASS_POINTERPOS)
+        else if (current_event.ie_Class == IECLASS_POINTERPOS)
         {
             mouseX = current_event.ie_X;
             mouseY = current_event.ie_Y;

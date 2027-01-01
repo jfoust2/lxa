@@ -9,7 +9,7 @@ RAM:binary: binary binary (null) 0x73797374 0x62696e61 len 0 flags 0x0000 pri 0 
 RAM:half: binary binary (null) 0x73797374 0x62696e61 len 0 flags 0x0000 pri 0 -> NULL 2000
 RAM:guide: AmigaGuide amigaguide #? 0x646f6375 0x616d6967 len 9 flags 0x0001 pri 0
 RAM:GUIDE2: AmigaGuide amigaguide #? 0x646f6375 0x616d6967 len 9 flags 0x0001 pri 0
-RAM:svx: 8SVX 8svx #? 0x736f756e 0x38737678 len 12 flags 0x0002 pri 0
+RAM:svx: 8SVX 8svx #? 0x736f756e 0x38737678 len 12 flags 0x0002 pri 0 -> 8svx.datatype sound.datatype datatypesclass gadgetclass rootclass
 RAM:ftxt: FTXT ascii #? 0x74657874 0x66747874 len 12 flags 0x0002 pri 0
 RAM:smus: iff iff (null) 0x73797374 0x69666600 len 0 flags 0x0002 pri 0 -> NULL 2000
 RAM:form: ILBM ilbm #? 0x70696374 0x696c626d len 12 flags 0x0002 pri 0 -> NULL 219
@@ -22,6 +22,7 @@ IoErr = 0
 memory 0x73797374: NULL 115
 memory 0x646f6375: NULL 2000
 memory 0x70696374: picture.datatype datatypesclass gadgetclass rootclass 
+memory 0x736f756e: sound.datatype datatypesclass gadgetclass rootclass 
 memory 0x12345678: NULL 115
 memory without a group = NULL
 IoErr = 0
