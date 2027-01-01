@@ -24,8 +24,9 @@
 /* the interpreter RexxMast starts for every RXCOMM/RXFUNC packet */
 #define LXA_REXX_INTERPRETER "SYS:System/ARexx"
 
-/* stack of an interpreter process (Regina recurses deeply) */
-#define LXA_REXX_STACK 200000
+/* stack of an interpreter process; it grows in pieces when a program
+ * nests deeply (src/regina/lxa_stack.c) */
+#define LXA_REXX_STACK 24576
 
 #include "rexx_errtext.h"
 

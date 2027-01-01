@@ -1,0 +1,126 @@
+-- memory
+ClearMem 16 0x230x230x230x230x000x000x000x000x000x000x000x000x000x000x000x000x000x000x000x000x230x230x230x23
+ClearMem 6 0x230x230x230x230x000x000x000x000x000x000x000x000x230x230x230x230x230x230x230x230x230x230x230x23
+-- lists
+empty = TRUE
+type = 255
+A0 == D0 = TRUE
+one type 0 pri 0 name one elsewhere func 0 no base size 32 args 0 0
+two type 0 pri 0 name two elsewhere func 0 no base size 100 args 0 0
+none type 0 pri 0 name (NULL) elsewhere func 0 no base size 40 args 0 0
+one again type 0 pri 0 name one elsewhere func 0 no base size 33 args 0 0
+list: one two (NULL) one
+find two type 0 pri 0 name two elsewhere func 0 no base size 100 args 0 0
+A0 == D0 = TRUE
+find TWO NULL
+find none NULL
+find two type 5 type 5 pri 0 name two elsewhere func 0 no base size 100 args 0 0
+find two type 0 type 5 pri 0 name two elsewhere func 0 no base size 100 args 0 0
+removed: one (NULL) one
+all removed:
+-- clips
+clip type 5 pri 0 name clip elsewhere func -444 base size 32 args 99999 0
+clip value = "value" len=7 ra_Length=7 ra_Flags=0x46 ra_Hash=0x95
+clip2 type 5 pri 0 name clip2 elsewhere func -444 base size 32 args 99999 0
+names ' ' = "clip clip2" len=10 ra_Length=10 ra_Flags=0x46 ra_Hash=0x00
+names ',' = "clip,clip2" len=10 ra_Length=10 ra_Flags=0x46 ra_Hash=0x00
+clip2 removed: clip
+all removed:
+names, none = "" len=0 ra_Length=0 ra_Flags=0x46 ra_Hash=0x00
+-- ports
+signal == mp_SigBit = TRUE
+signal > 15 = TRUE
+A1 == port = TRUE
+type = 4
+pri = 0
+flags = 0
+name = TRUE
+task = TRUE
+messages empty = TRUE
+public = FALSE
+freed: type = 255
+freed: sigbit = 31
+freed: task = TRUE
+public port type 2 pri 0 name rxp.pub elsewhere func -204 base size 80 args 0 0
+found = TRUE
+is the node's = TRUE
+pri = 0
+same name = TRUE
+again = non-NULL
+list: rxp.pub rxp.pub
+closed: rxp.pub
+found = TRUE
+-- files
+ExistF = 1
+ExistF none = 0
+open type 0 pri 0 name log elsewhere func -342 base size 256 args 99999 0
+   ptr 0 left 0 size 204 file no lock
+ReadStr 0 = 0 A1 == buffer = TRUE
+    [####################]
+ReadStr 4 = 4 A1 == buffer = TRUE
+    [firs################]
+ReadStr 50 = 6 A1 == buffer = TRUE
+    [t line##############]
+   ptr 11 left 12 size 204 file no lock
+ReadF 3 = 115
+    [####################]
+SeekF +1 = 13
+ReadStr 50 = 4 A1 == buffer = TRUE
+    [cond################]
+ReadStr 50 = 0 A1 == buffer = TRUE
+    [####################]
+ReadStr 50 = 4 A1 == buffer = TRUE
+    [last################]
+ReadStr 50 = 0 A1 == buffer = TRUE
+    [####################]
+ReadStr 50 = 0 A1 == buffer = TRUE
+    [####################]
+ReadStr 50 = 0 A1 == buffer = TRUE
+    [####################]
+ReadF 5 = -1
+    [####################]
+SeekF begin = 6
+ReadF 30 = 108
+    [####################]
+SeekF end = 19
+ReadF 4 = 108
+    [####################]
+WriteF, read only = 1
+CloseF = 256
+list: rxp.pub
+write
+open type 0 pri 0 name (NULL) elsewhere func -342 base size 256 args 99999 0
+   ptr 0 left 0 size 204 file no lock
+WriteF 5 = 5
+WriteF 0 = 0
+   ptr 0 left 0 size 204 file no lock
+SeekF begin = 1
+ReadF 2 = 101
+    [####################]
+WriteF 1 = 1
+CloseF = 256
+file: helloJ
+append ptr 0 left 0 size 204 file no lock
+WriteF 4 = 4
+CloseF = 256
+file: helloJmore
+read, none = NULL
+append, none = NULL
+list: rxp.pub
+ReadStr long 350 = 300 A1 == buffer = TRUE
+    [abcdefghiabcdefghiab]
+ReadStr long 300 = 3 A1 == buffer = TRUE
+    [end#################]
+ReadStr long 100 = 0 A1 == buffer = TRUE
+    [####################]
+ReadStr long 100 = 0 A1 == buffer = TRUE
+    [####################]
+-- packets
+A0 == D0 = TRUE
+name is the packet = TRUE
+link is the message = TRUE
+reply port = FALSE
+packet port = FALSE
+length = 0
+type = 0
+done

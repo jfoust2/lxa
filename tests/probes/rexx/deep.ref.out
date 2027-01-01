@@ -1,0 +1,30 @@
+1 20 rc = 0
+: 20
+1 300 rc = 0
+: 300
+2 20 rc = 0
+: 21
+3 20 rc = 0
+: 0 40
+3 300 rc = 0
+: 0 600
+4 20 rc = 0
+: 0
+4 300 rc = 0
+: 0
+5 20 rc = 3
+: exit
+: Command returned 3
+5 300 rc = 3
+: exit
+: Command returned 3
+6 20 rc = 0
+: syntax 47 1
+: end
+6 300 rc = 0
+: syntax 47 1
+: end
+7 20 rc = 0
+: 7
+7 300 rc = 0
+: 7

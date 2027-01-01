@@ -1,0 +1,542 @@
+-- unreached bad expr
+rc 0
+start
+over
+-- reached bad expr
+rc 10 42
+start
++++ Error 42 in line 3: Unbalanced parentheses
+-- unreached stray end
+rc 0
+start
+over
+-- reached stray end
+rc 10 26
+start
++++ Error 26 in line 3: Missing or unexpected END
+-- unreached then
+rc 0
+start
+over
+-- reached then
+rc 10 20
+start
++++ Error 20 in line 3: Unexpected THEN or WHEN
+-- unreached else
+rc 0
+start
+over
+-- reached else
+rc 10 21
+start
++++ Error 21 in line 3: Unexpected ELSE or OTHERWISE
+-- unreached when
+rc 0
+start
+over
+-- reached when
+rc 10 20
+start
++++ Error 20 in line 3: Unexpected THEN or WHEN
+-- unreached unmatched paren
+rc 0
+start
+over
+-- reached unmatched paren
+rc 10 42
+start
++++ Error 42 in line 3: Unbalanced parentheses
+-- unreached unclosed string
+rc 10 5
++++ Error 5 in line 3: Unmatched quote
+-- reached unclosed string
+rc 10 5
++++ Error 5 in line 3: Unmatched quote
+-- unreached bad char
+rc 0
+start
+over
+-- reached bad char
+rc 10 8
+start
++++ Error 8 in line 3: Unrecognized token
+-- unreached bad token
+rc 0
+start
+over
+-- reached bad token
+rc 0
+start
+over
+-- unreached missing then
+rc 0
+start
+over
+-- reached missing then
+rc 10 46
+start
++++ Error 46 in line 3: Boolean value not 0 or 1
+-- unreached do no end
+rc 0
+start
+over
+-- unreached select no end
+rc 0
+start
+over
+-- unreached bad call
+rc 0
+start
+over
+-- reached bad call
+rc 10 41
+start
++++ Error 41 in line 3: Invalid expression
+-- unreached bad hex
+rc 0
+start
+over
+-- reached bad hex
+rc 10 8
+start
++++ Error 8 in line 3: Unrecognized token
+-- unreached bad assign
+rc 0
+start
+over
+-- reached bad assign
+rc 0
+start
+over
+-- unreached leave extra
+rc 0
+start
+over
+-- unreached comment open
+rc 10 6
++++ Error 6 in line 3: Unterminated comment
+-- reached comment open
+rc 10 6
++++ Error 6 in line 3: Unterminated comment
+-- unreached at end
+rc 0
+start
+over
+-- end end
+rc 10 27
+1
++++ Error 27 in line 2: Symbol mismatch
+-- say x end
+rc 10 26
+1 END
+after
++++ Error 26 in line 3: Missing or unexpected END
+-- exit in no-end
+rc 0
+1
+-- if at eof exit
+rc 0
+-- else no if
+rc 10 21
+2
++++ Error 21 in line 2: Unexpected ELSE or OTHERWISE
+-- select no otherwise
+rc 10 25
++++ Error 25 in line 2: Missing OTHERWISE
+-- select stray
+rc 10 23
++++ Error 23 in line 2: Invalid statement in SELECT
+-- end name
+rc 10 27
+1
++++ Error 27 in line 2: Symbol mismatch
+-- end name ok
+rc 0
+1
+2
+-- syntax trap unparsed
+rc 0
+a
+trapped 42 2
+-- interpret bad
+rc 0
+trapped 42 2
+-- interpret bad 2
+rc 10 42
+1
++++ Error 42 in line 2: Unbalanced parentheses
+-- nested err
+rc 10 47
++++ Error 47 in line 4: Arithmetic conversion error
++++ Error 47 in line 3: Arithmetic conversion error
++++ Error 47 in line 2: Arithmetic conversion error
+-- nested err fn
+rc 10 48
++++ Error 48 in line 7: Invalid operand
++++ Error 48 in line 5: Invalid operand
++++ Error 48 in line 2: Invalid operand
+-- nested cond
+rc 0
+47 4
+Arithmetic conversion error
+-- err in interpret
+rc 10 47
++++ Error 47 in line 3: Arithmetic conversion error
++++ Error 47 in line 2: Arithmetic conversion error
+-- clean1
+rc 0
+0
+-- clean2
+rc 0
+0
+-- clean3
+rc 0
+0
+-- cr
+rc 0
+1
+2
+-- nested comment
+rc 0
+1
+-- comment unclosed nested
+rc 10 6
++++ Error 6 in line 2: Unterminated comment
+-- call string paren
+rc 10 15
++++ Error 15 in line 2: Function not found
+-- echo
+rc 0
+x
+-- break
+rc 0
+1
+2
+-- tilde
+rc 10 8
++++ Error 8 in line 2: Unrecognized token
+-- semi in then
+rc 0
+1
+-- digits const
+rc 0
+0.10 0.10 1.50 100.0 1E2 100 0.5 5. 12
+-- arith fmt
+rc 0
+0.000001 0.0000001 0.0000001 1.23456789E+9 1.23456789E+10 0.3 1E15 1E+15 0.0000000005
+-- compare
+rc 0
+0
+-- bool
+rc 10 46
++++ Error 46 in line 2: Boolean value not 0 or 1
+-- stem
+rc 0
+6 5 5
+A.1
+3 3
+-- parse forms
+rc 0
+a b c
+bc def
+ab cdef bcdef
+a b
+-- parse source
+rc 0
+COMMAND 0
+ARexx
+9 0 SCIENTIFIC
+[]
+-- bits
+rc 0
+0F 11 1 08 F0 30 01100001
+-- upper stmt
+rc 0
+ABC
+E
+-- arg fn
+rc 0
+0 []
+ 
+-- symbol
+rc 0
+VAR LIT LIT BAD
+-- value fn
+rc 0
+y 5
+-- sourceline
+rc 10 18
+2 [say sourceline() '['sourceline(2)']' ; say sourceline(99)]
++++ Error 18 in line 2: Invalid argument to function
+-- line of clause end
+rc 0
+47 4
+-- line of comment tail
+rc 0
+47 4
+-- line of comment inside
+rc 0
+47 4
+-- line of long string
+rc 0
+47 4
+-- err line comment tail
+rc 10 47
++++ Error 47 in line 4: Arithmetic conversion error
+-- err line comma
+rc 10 47
++++ Error 47 in line 3: Arithmetic conversion error
+-- line call
+rc 0
+3
+-- open select stray
+rc 10 23
+start
+w
++++ Error 23 in line 5: Invalid statement in SELECT
+-- open select when 0
+rc 10 26
+start
++++ Error 26 in line 4: Missing or unexpected END
+-- open do eof
+rc 10 26
+1
++++ Error 26 in line 5: Missing or unexpected END
+-- nested error lines
+rc 10 47
++++ Error 47 in line 6: Arithmetic conversion error
++++ Error 47 in line 4: Arithmetic conversion error
++++ Error 47 in line 2: Arithmetic conversion error
+-- signal nested
+rc 10 47
+h 47 7
++++ Error 47 in line 9: Arithmetic conversion error
+h 47 5
++++ Error 47 in line 9: Arithmetic conversion error
+h 47 3
++++ Error 47 in line 9: Arithmetic conversion error
+-- to expr
+rc 10 47
++++ Error 47 in line 2: Arithmetic conversion error
+-- by expr
+rc 10 47
++++ Error 47 in line 2: Arithmetic conversion error
+-- to func
+rc 10 44
++++ Error 44 in line 2: Invalid expression result
+-- interp signal
+rc 0
+here
+ok
+-- halt in callee
+rc 10 47
+Q
++++ Error 47 in line 7: Arithmetic conversion error
++++ Error 47 in line 3: Arithmetic conversion error
+-- close stdout
+rc 10 18
+1
+-- after stdout
+rc 10 18
+x
++++ Error 18 in line 2: Invalid argument to function
+-- stdout open fails
+rc 10 47
+-- call over lines
+rc 10 17
++++ Error 17 in line 4: Wrong number of arguments
+-- do order
+rc 10 47
++++ Error 47 in line 2: Arithmetic conversion error
+-- do order2
+rc 10 44
++++ Error 44 in line 2: Invalid expression result
+-- signal on halt
+rc 0
+ok
+-- signal on novalue
+rc 0
+ok
+-- signal on error
+rc 0
+ok
+-- signal on failure
+rc 0
+ok
+-- signal on syntax
+rc 0
+ok
+-- do for 3
+rc 0
+x
+x
+x
+-- do i=1 for
+rc 0
+1
+2
+1
+4
+2
+1
+-- do forever for
+rc 10 45
+a
+a
+5
++++ Error 45 in line 2: Expression required
+-- no comment
+rc 5 1
+-- blank first
+rc 0
+hi
+-- spaces first
+rc 0
+hi
+-- clause first
+rc 5 1
+-- empty file
+rc 5 1
+-- comment only
+rc 10 41
++++ Error 41 in line 1: Invalid expression
+-- comment line 5
+rc 0
+10
+-- many blanks
+rc 5 1
+-- comment after 250
+rc 5 1
+-- cleanup
+rc 0
+0 0
+-- string 2 lines
+rc 0
+6 616263646566
+-- string 2 lines b
+rc 0
+9 6162635C2020646566
+z
+-- string 3 lines
+rc 0
+6 616263646566
+-- string never closed
+rc 10 5
++++ Error 5 in line 2: Unmatched quote
+-- string trailing blanks
+rc 0
+10 61626320202020646566
+-- string fn args
+rc 0
+6162636465
+SIGL
+-- import 0
+rc 10 18
+0 []
++++ Error 18 in line 2: Invalid argument to function
+-- import nolen
+rc 10 15
++++ Error 15 in line 2: Function not found
+-- eof('q')
+rc 10 18
++++ Error 18 in line 2: Invalid argument to function
+-- seek('q',0,'B')
+rc 10 18
++++ Error 18 in line 2: Invalid argument to function
+-- seek('q',0)
+rc 10 18
++++ Error 18 in line 2: Invalid argument to function
+-- readln('q')
+rc 10 18
++++ Error 18 in line 2: Invalid argument to function
+-- readch('q',1)
+rc 10 18
++++ Error 18 in line 2: Invalid argument to function
+-- readch('q')
+rc 10 18
++++ Error 18 in line 2: Invalid argument to function
+-- writeln('q','a')
+rc 10 18
++++ Error 18 in line 2: Invalid argument to function
+-- writech('q','a')
+rc 10 18
++++ Error 18 in line 2: Invalid argument to function
+-- close('q')
+rc 0
+0
+-- seek('q','x','B')
+rc 10 18
++++ Error 18 in line 2: Invalid argument to function
+-- readln()
+rc 10 17
++++ Error 17 in line 2: Wrong number of arguments
+-- eof()
+rc 10 17
++++ Error 17 in line 2: Wrong number of arguments
+-- open('q')
+rc 10 17
++++ Error 17 in line 2: Wrong number of arguments
+-- open('q','RAM:rxnone','z')
+rc 10 18
++++ Error 18 in line 2: Invalid argument to function
+-- open('q','RAM:rxnone','read')
+rc 0
+0
+-- open('q','')
+rc 0
+0
+-- seek
+rc 0
+1 10 0 3 34 10 0 . 1 10 10 2 2 4 456789 0 1
+-- numeric digits 0
+rc 10 44
++++ Error 44 in line 2: Invalid expression result
+-- numeric digits 1
+rc 0
+1 0.3 0.7
+-- numeric digits 9
+rc 0
+9 0.333333333 0.666666667
+-- numeric digits 14
+rc 0
+14 0.33333333333333 0.66666666666667
+-- numeric digits 15
+rc 10 44
++++ Error 44 in line 2: Invalid expression result
+-- numeric digits 'a'
+rc 10 44
++++ Error 44 in line 2: Invalid expression result
+-- numeric digits -1
+rc 10 44
++++ Error 44 in line 2: Invalid expression result
+-- digits 14
+rc 0
+0.33333333333333 1.2345678901235E+14 3E+14 1E+20 1099511627776
+-- numeric fuzz
+rc 10 44
++++ Error 44 in line 2: Invalid expression result
+-- numeric form
+rc 0
+3E+20
+300E+18 ENGINEERING
+-- xrange()
+rc 0
+256 00010203 FCFDFEFF
+-- xrange('a','e')
+rc 0
+5 61626364 62636465
+-- xrange('','c')
+rc 0
+100 00010203 60616263
+-- xrange('fe'x,'01'x)
+rc 0
+4 FEFF0001 FEFF0001
+-- xrange('fe'x,'')
+rc 0
+2 FEFF2020 2020FEFF
+-- xrange('a')
+rc 0
+159 61626364 FCFDFEFF
+-- xrange('ab','cd')
+rc 0
+3 61626320 20616263

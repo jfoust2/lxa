@@ -20,6 +20,9 @@
 #include "rexx.h"
 #ifdef LXA_AMIGA
 # include "../../sys/Rexxc/rexx_errtext.h"
+/* LXA: only the blank separates words */
+# undef rx_isspace
+# define rx_isspace( c ) ( (c) == ' ' )
 #endif
 #include <stdlib.h>
 #include <string.h>
@@ -2122,6 +2125,10 @@ static streng *minmax( tsd_t *TSD, cparamboxptr parms, const char *name,
    ccns = TSD->currlevel->currnumsize;
    fuzz = TSD->currlevel->numfuzz;
 
+#ifdef LXA_AMIGA
+   if ( !parms->next )
+      lxa_arexx_raise( 17 );   /* LXA: two arguments at least */
+#endif
    required = count_params(parms, PARAM_TYPE_HARD);
    if ( !parms->value )
       exiterror( ERR_INCORRECT_CALL, 3, name, required );
@@ -2600,7 +2607,7 @@ streng *std_trace( tsd_t *TSD, cparamboxptr parms )
       tc = getoptionchar( TSD, Str_strp( string, '?', STRIP_LEADING ),
                                                  "TRACE",
                                                  1,
-                                                 "ACEFILNOR", "" ) ;
+                                                 "ABCEFILNORS", "" ) ;
       set_trace_char( TSD, tc );
       Free_stringTSD( string );
    }

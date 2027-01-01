@@ -1,0 +1,28 @@
+-- space
+A0 == D0 = TRUE
+sum = 0
+-- read and write
+DOSWrite = 11
+DOSWrite 0 = 0
+DOSRead = 5
+DOSRead = 6
+DOSRead = 0
+hello world
+-- devices
+FindDevice "RAM" 0 type 0 RAM
+FindDevice "ram" 0 type 0 RAM
+FindDevice "RAM:" 0 NULL
+FindDevice "C" 1 type 1 C
+FindDevice "C" 0 NULL
+FindDevice "Ram Disk" 2 type 2 Ram Disk
+FindDevice "RAM" 2 NULL
+FindDevice "NIX" 0 NULL
+-- queue
+QueueF = 0
+StackF = 0
+-- command
+DOSCommand = -1
+DOSCommand nix = -1
+out: one
+out: rxnix: Unknown command
+out: rxnix failed returncode 10

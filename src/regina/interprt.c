@@ -486,6 +486,15 @@ void RestoreInterpreterStatus(const tsd_t *TSD,const unsigned *state)
    stackcleanup(TSD,state[1]);
 }
 
+#ifdef LXA_AMIGA
+/* LXA: with a new piece of stack when it gets low */
+static streng *lxa_interpret( tsd_t *TSD, treenode *node )
+{
+   LXA_STACK_GROW( streng, interpret, TSD, node, NULL )
+   return interpret( TSD, node );
+}
+
+#endif
 streng *CallInternalFunction( tsd_t *TSD, nodeptr node, nodeptr thisptr,
                               paramboxptr args )
 {
@@ -500,7 +509,11 @@ streng *CallInternalFunction( tsd_t *TSD, nodeptr node, nodeptr thisptr,
    stackmark = pushcallstack( TSD, thisptr );
 
    savecurrentnode = TSD->currentnode;
+#ifdef LXA_AMIGA
+   result = lxa_interpret( TSD, node );
+#else
    result = interpret( TSD, node );
+#endif
    TSD->currentnode = savecurrentnode;
 
    popcallstack( TSD, stackmark );
@@ -527,6 +540,11 @@ streng *interpret(tsd_t * volatile TSD, treenode * volatile thisptr)
    volatile nodeptr secure_this ;
    tsd_t * volatile secure_TSD ;
    itp_tsd_t * volatile it;
+#ifdef LXA_AMIGA
+   static nodeptr signal_to;            /* LXA: SIGNAL out of an INTERPRET */
+   volatile int lxa_owner = 0;          /* not an INTERPRET in this level */
+   volatile int lxa_calls = TSD->systeminfo->cstackcnt;
+#endif
 
    it = (itp_tsd_t *)TSD->itp_tsd;
 
@@ -540,9 +558,15 @@ streng *interpret(tsd_t * volatile TSD, treenode * volatile thisptr)
    {
       TSD->currlevel->signal_continue = (jmp_buf *)MallocTSD( sizeof( jmp_buf ) );
 
+#ifdef LXA_AMIGA
+      lxa_owner = 1;
+#endif
       assert( !TSD->in_protected );
       if ( setjmp( *TSD->currlevel->signal_continue ) )
       {
+#ifdef LXA_AMIGA
+         lxa_stack_unwind();
+#endif
          /* A signal arrived and a longjmp from anywhere jumps here.
           * We can't believe in anything and have to rebuild it from
           * scratch or volatile pointers. Even an unoptimized compiler
@@ -562,6 +586,14 @@ streng *interpret(tsd_t * volatile TSD, treenode * volatile thisptr)
          stackcleanup(TSD,stktrigger);
          no_next_interactive = 0 ;
 
+#ifdef LXA_AMIGA
+         TSD->systeminfo->cstackcnt = lxa_calls;
+         if ( signal_to )
+         {
+            thisptr = signal_to;
+            signal_to = NULL;
+         }
+#endif
          goto fakerecurse ;
       }
    }
@@ -585,6 +617,7 @@ reinterpret:
 #ifdef LXA_AMIGA
    /* LXA: Ctrl-C and HI (halt), TS/TE (trace) - once per clause */
    lxa_arexx_poll( TSD );
+   lxa_arexx_clauses++;
 #endif
    if ( TSD->HaltRaised )
       halt_raised( TSD );
@@ -600,6 +633,15 @@ reinterpret:
       if (thisptr->type != X_DO)  /* let do-stats trace themselves */
          traceline( TSD, thisptr, TSD->trace_stat, 0 );
    }
+#ifdef LXA_AMIGA
+   if ( TSD->trace_stat == 'S' )        /* LXA: TRACE Scan shows, and runs nothing */
+   {
+      if ( thisptr->type == X_DO )
+         traceline( TSD, thisptr, TSD->trace_stat, 0 );
+      thisptr = thisptr->next;
+      goto reinterpret;
+   }
+#endif
 
    if (thisptr->now)
    {
@@ -673,6 +715,10 @@ reinterpret:
           */
          if ((thisptr->p[0])&&(thisptr->p[0]->name))
             tmpstr = evaluate( TSD, thisptr->p[0]->p[0], &tmpkill );
+#ifdef LXA_AMIGA
+         if ( tmpstr )
+            tracevalue( TSD, tmpstr, '>' ) ;
+#endif
          /*
           * For each of the 4 types of options for the DO command that involve evaluation of a number
           * at the start of the loop, evaluate the starting value of that expression
@@ -704,7 +750,21 @@ reinterpret:
                      if ( chkill )
                         Free_stringTSD( chkill );
 #else
+#ifdef LXA_AMIGA
+                     {
+                        streng *kill, *v = evaluate( TSD, tmpptr, &kill ) ;
+
+                        lxa_arexx_do_limits = 1 ;   /* LXA: not a number is error 44 */
+                        s.stopval = get_a_descr( TSD, NULL, 0, v ) ;
+                        lxa_arexx_do_limits = 0 ;
+                        if ( kill )
+                           Free_stringTSD( kill ) ;
+                        if ( !lxa_arexx_is_term( TSD, tmpptr ) )
+                           lxa_arexx_trace_number( TSD, s.stopval ) ;
+                     }
+#else
                      s.stopval = calcul( TSD, tmpptr, NULL, SIDE_LEFT, X_DO_TO ) ;
+#endif
 #endif
                      break ;
                   }
@@ -712,7 +772,21 @@ reinterpret:
                      /* DO ... BY x: s.increment is the value of x; x evaluates to any decimal number, s.incrdir is the "direction", +ve or -ve */
                      s.incr_node = thisptr->p[0]->p[i]->p[0] ;
                      tmpptr = thisptr->p[0]->p[i]->p[0] ;
+#ifdef LXA_AMIGA
+                     {
+                        streng *kill, *v = evaluate( TSD, tmpptr, &kill ) ;
+
+                        lxa_arexx_do_limits = 1 ;
+                        s.increment = get_a_descr( TSD, NULL, 0, v ) ;
+                        lxa_arexx_do_limits = 0 ;
+                        if ( kill )
+                           Free_stringTSD( kill ) ;
+                        if ( !lxa_arexx_is_term( TSD, tmpptr ) )
+                           lxa_arexx_trace_number( TSD, s.increment ) ;
+                     }
+#else
                      s.increment = calcul( TSD, tmpptr, NULL, SIDE_LEFT, X_DO_BY ) ;
+#endif
                      s.incrdir = descr_sign( s.increment ) ;
 /*
 fprintf(stderr,"%s %d: direction: %d increment %s neg %d exp %d\n",__FILE__,__LINE__, s.incrdir,
@@ -740,6 +814,9 @@ s.increment->exp
 
                      tmpptr = thisptr->p[0]->p[i]->p[0] ;
                      chptr = evaluate(TSD, tmpptr, &chkill );
+#ifdef LXA_AMIGA
+                     tracevalue( TSD, chptr, '>' ) ;   /* LXA */
+#endif
 #ifdef OPT_DO
                      if ( !myiswnumber( TSD, chptr, &tmpnum, 1 )
                      ||  tmpnum->negative )
@@ -767,6 +844,10 @@ s.increment->exp
                }
             }
          }
+#ifdef LXA_AMIGA
+         if ( tmpstr && !myisnumber( TSD, tmpstr ) )
+            lxa_arexx_raise( 44 ) ;    /* LXA: behind the TO and BY expressions */
+#endif
          if ( tmpstr )
          {
             /*
@@ -851,7 +932,13 @@ fprintf(stderr,"%s %d\n",__FILE__,__LINE__);
           */
          if ((thisptr->p[1])&&((thisptr->p[1]->type)==X_WHILE))
          {
+#ifdef LXA_AMIGA
+            int go = isboolean(TSD,thisptr->p[1]->p[0],3, NULL) ;
+            lxa_arexx_tracevalue_bool( TSD, go ) ;    /* LXA */
+            if (!go)
+#else
             if (!isboolean(TSD,thisptr->p[1]->p[0],3, NULL))
+#endif
                goto endloop ;
          }
          /*
@@ -868,13 +955,22 @@ fprintf(stderr,"%s %d\n",__FILE__,__LINE__);
 
 one:
             popcallstack(TSD,-1) ;
+#ifdef LXA_AMIGA
+            lxa_arexx_clauses++ ;     /* LXA: time goes on in an empty DO */
+#endif
          }
          /*
           * If there is an UNTIL clause, check if the expression is false after execution of the DO block
           */
          if ((thisptr->p[1])&&((thisptr->p[1]->type)==X_UNTIL))
          {
+#ifdef LXA_AMIGA
+            int stop = isboolean(TSD,thisptr->p[1]->p[0],4, NULL) ;
+            lxa_arexx_tracevalue_bool( TSD, stop ) ;  /* LXA */
+            if (stop)
+#else
             if (isboolean(TSD,thisptr->p[1]->p[0],4, NULL))
+#endif
                goto endloop ;
          }
 
@@ -918,8 +1014,12 @@ doiterdescr->exp
             {
                thisptr->p[0]->u.varbx->num = doiterdescr ;
                thisptr->p[0]->u.varbx->flag = VFLAG_NUM ;
+#ifdef LXA_AMIGA
+               lxa_arexx_trace_number( TSD, doiterdescr ) ;   /* LXA */
+#else
                if ( TSD->trace_stat == 'I' )
                   tracenumber( TSD, doiterdescr, 'V');
+#endif
             }
             else
                setshortcut( TSD, thisptr->p[0], str_norm( TSD, doiterdescr, NULL )) ;
@@ -936,6 +1036,13 @@ doiterdescr->exp
          {
             TSD->HaltRaised = __regina_Win32CtrlCRaised;
             __regina_Win32CtrlCRaised = 0;
+         }
+#endif
+#ifdef LXA_AMIGA
+         if ( !thisptr->p[2] )     /* LXA: a DO with nothing in it can be stopped, too */
+         {
+            lxa_arexx_clauses++ ;
+            lxa_arexx_poll( TSD ) ;
          }
 #endif
          if ( TSD->HaltRaised )
@@ -977,6 +1084,10 @@ endloop: if (s.increment)
       {
          treenode *othis = thisptr, *n;
          int retval = isboolean( TSD, thisptr->p[0], 1, NULL );
+#ifdef LXA_AMIGA
+         if ( !lxa_arexx_is_term( TSD, thisptr->p[0] ) )
+         lxa_arexx_tracevalue_bool( TSD, retval ) ;   /* LXA */
+#endif
 
          if ( TSD->trace_stat != 'O' && TSD->trace_stat != 'N' && TSD->trace_stat != 'F' )
          {
@@ -1023,7 +1134,7 @@ endloop: if (s.increment)
             setshortcutnum( TSD, thisptr->p[0], ntmp, preferred_str );
          }
          /* trace the result of assignment */
-         if ( TSD->trace_stat == 'R' )
+         if ( TSD->trace_stat == 'R' || TSD->trace_stat == 'I' ) /* LXA */
          {
             streng *ptr = str_norm( TSD, ntmp, NULL );
             tracevalue( TSD, ptr, '=' );
@@ -1047,7 +1158,7 @@ endloop: if (s.increment)
          else
             setshortcut( TSD, thisptr->p[0], value ) ;
          /* trace the result of assignment */
-         if ( TSD->trace_stat == 'R' )
+         if ( TSD->trace_stat == 'R' || TSD->trace_stat == 'I' ) /* LXA */
          {
             tracevalue( TSD, value, '=' );
          }
@@ -1073,7 +1184,7 @@ endloop: if (s.increment)
             setshortcutnum( TSD, thisptr->p[0], ntmp, NULL );
          }
          /* trace the result of assignment */
-         if ( TSD->trace_stat == 'R' )
+         if ( TSD->trace_stat == 'R' || TSD->trace_stat == 'I' ) /* LXA */
          {
             streng *ptr = str_norm( TSD, ntmp, NULL );
             tracevalue( TSD, ptr, '=' );
@@ -1101,7 +1212,7 @@ endloop: if (s.increment)
             setshortcutnum( TSD, thisptr->p[0], ntmp, NULL );
          }
          /* trace the result of assignment */
-         if ( TSD->trace_stat == 'R' )
+         if ( TSD->trace_stat == 'R' || TSD->trace_stat == 'I' ) /* LXA */
          {
             streng *ptr = str_norm( TSD, ntmp, NULL );
             tracevalue( TSD, ptr, '=' );
@@ -1129,7 +1240,7 @@ endloop: if (s.increment)
             setshortcutnum( TSD, thisptr->p[0], ntmp, NULL );
          }
          /* trace the result of assignment */
-         if ( TSD->trace_stat == 'R' )
+         if ( TSD->trace_stat == 'R' || TSD->trace_stat == 'I' ) /* LXA */
          {
             streng *ptr = str_norm( TSD, ntmp, NULL );
             tracevalue( TSD, ptr, '=' );
@@ -1157,7 +1268,7 @@ endloop: if (s.increment)
             setshortcutnum( TSD, thisptr->p[0], ntmp, NULL );
          }
          /* trace the result of assignment */
-         if ( TSD->trace_stat == 'R' )
+         if ( TSD->trace_stat == 'R' || TSD->trace_stat == 'I' ) /* LXA */
          {
             streng *ptr = str_norm( TSD, ntmp, NULL );
             tracevalue( TSD, ptr, '=' );
@@ -1185,7 +1296,7 @@ endloop: if (s.increment)
             setshortcutnum( TSD, thisptr->p[0], ntmp, NULL );
          }
          /* trace the result of assignment */
-         if ( TSD->trace_stat == 'R' )
+         if ( TSD->trace_stat == 'R' || TSD->trace_stat == 'I' ) /* LXA */
          {
             streng *ptr = str_norm( TSD, ntmp, NULL );
             tracevalue( TSD, ptr, '=' );
@@ -1213,7 +1324,7 @@ endloop: if (s.increment)
             setshortcutnum( TSD, thisptr->p[0], ntmp, NULL );
          }
          /* trace the result of assignment */
-         if ( TSD->trace_stat == 'R' )
+         if ( TSD->trace_stat == 'R' || TSD->trace_stat == 'I' ) /* LXA */
          {
             streng *ptr = str_norm( TSD, ntmp, NULL );
             tracevalue( TSD, ptr, '=' );
@@ -1241,7 +1352,7 @@ endloop: if (s.increment)
             setshortcutnum( TSD, thisptr->p[0], ntmp, NULL );
          }
          /* trace the result of assignment */
-         if ( TSD->trace_stat == 'R' )
+         if ( TSD->trace_stat == 'R' || TSD->trace_stat == 'I' ) /* LXA */
          {
             streng *ptr = str_norm( TSD, ntmp, NULL );
             tracevalue( TSD, ptr, '=' );
@@ -1269,7 +1380,7 @@ endloop: if (s.increment)
             setshortcutnum( TSD, thisptr->p[0], ntmp, NULL );
          }
          /* trace the result of assignment */
-         if ( TSD->trace_stat == 'R' )
+         if ( TSD->trace_stat == 'R' || TSD->trace_stat == 'I' ) /* LXA */
          {
             streng *ptr = str_norm( TSD, ntmp, NULL );
             tracevalue( TSD, ptr, '=' );
@@ -1297,7 +1408,7 @@ endloop: if (s.increment)
             setshortcutnum( TSD, thisptr->p[0], ntmp, NULL );
          }
          /* trace the result of assignment */
-         if ( TSD->trace_stat == 'R' )
+         if ( TSD->trace_stat == 'R' || TSD->trace_stat == 'I' ) /* LXA */
          {
             streng *ptr = str_norm( TSD, ntmp, NULL );
             tracevalue( TSD, ptr, '=' );
@@ -1316,7 +1427,7 @@ endloop: if (s.increment)
          else
             setshortcut( TSD, thisptr->p[0], value ) ;
          /* trace the result of assignment */
-         if ( TSD->trace_stat == 'R' )
+         if ( TSD->trace_stat == 'R' || TSD->trace_stat == 'I' ) /* LXA */
          {
             tracevalue( TSD, value, '=' );
          }
@@ -1364,6 +1475,10 @@ endloop: if (s.increment)
       {
          int retval = isboolean( TSD, thisptr->p[0], 2, NULL );
          nodeptr n;
+#ifdef LXA_AMIGA
+         if ( !lxa_arexx_is_term( TSD, thisptr->p[0] ) )
+         lxa_arexx_tracevalue_bool( TSD, retval ) ;   /* LXA */
+#endif
          if ( TSD->trace_stat != 'O' && TSD->trace_stat != 'N' && TSD->trace_stat != 'F' )
          {
             n = thisptr->p[0]->next;
@@ -1390,6 +1505,10 @@ endloop: if (s.increment)
             stringen = evaluate( TSD, thisptr->p[0], &kill );
          else
             stringen = NULL ;
+#ifdef LXA_AMIGA
+         if ( stringen && !lxa_arexx_is_term( TSD, thisptr->p[0] ) )
+            tracevalue( TSD, stringen, '>' ) ;   /* LXA */
+#endif
 
          if (TSD->systeminfo->hooks & HOOK_MASK(HOOK_STDOUT))
             ok = hookup_output( TSD, HOOK_STDOUT, stringen ) ;
@@ -1473,6 +1592,10 @@ endloop: if (s.increment)
             result = evaluate( TSD, thisptr->p[0], NULL );
          else
             result = NULL;
+#ifdef LXA_AMIGA
+         if ( result && !lxa_arexx_is_term( TSD, thisptr->p[0] ) )
+            tracevalue( TSD, result, '>' ) ;     /* LXA */
+#endif
 
          TSD->instore_is_errorfree = 1;
          jump_script_exit( TSD, result );
@@ -1489,6 +1612,10 @@ endloop: if (s.increment)
          {
             /* bja - added Free_stringTSD() around perform() */
             stmp = evaluate( TSD, thisptr->p[0], &kill );
+#ifdef LXA_AMIGA
+            if ( !lxa_arexx_is_term( TSD, thisptr->p[0] ) )
+               lxa_arexx_trace_command( TSD, stmp ) ;   /* LXA */
+#endif
             Free_stringTSD(perform(TSD, stmp, TSD->currlevel->environment, thisptr, NULL)) ;
             if ( kill )
                Free_stringTSD( kill );
@@ -1511,6 +1638,10 @@ endloop: if (s.increment)
             /* bja - added Free_stringTSD() around perform() */
             /* the IO-redirection is temporarily in this case. */
             tmp = evaluate( TSD, thisptr->p[0], &kill );
+#ifdef LXA_AMIGA
+            if ( !lxa_arexx_is_term( TSD, thisptr->p[0] ) )
+               lxa_arexx_trace_command( TSD, tmp ) ;   /* LXA */
+#endif
             Free_stringTSD(perform(TSD, tmp, envir, thisptr, thisptr->p[1]));
             if ( kill )
                Free_stringTSD( kill ) ;
@@ -1737,6 +1868,13 @@ endloop: if (s.increment)
          if ( entry->u.trace_only )
             exiterror( ERR_UNEXISTENT_LABEL, 2, tmpstr_of( TSD, entry->name) );
          thisptr = entry->next;
+#ifdef LXA_AMIGA
+         if ( !lxa_owner )
+         {
+            signal_to = thisptr;
+            longjmp( *TSD->currlevel->signal_continue, 1 );
+         }
+#endif
          goto fakerecurse;
       }
       case X_PROC:
@@ -1799,6 +1937,10 @@ endloop: if (s.increment)
 
             TSD->systeminfo->interactive = TSD->currlevel->traceint;
 
+#ifdef LXA_AMIGA
+            if ( result && ( TSD->trace_stat == 'I' || TSD->trace_stat == 'R' ) )
+               tracevalue( TSD, result, TSD->trace_stat == 'I' ? 'F' : '>' );
+#endif
             set_reserved_value( TSD, POOL0_RESULT, result, 0, ( result ) ? VFLAG_STR : VFLAG_NONE );
             break;
          }
@@ -1824,6 +1966,10 @@ endloop: if (s.increment)
             /*
              * ... and if it was a builtin procedure set RESULT and break
              */
+#ifdef LXA_AMIGA
+            if ( result && ( TSD->trace_stat == 'I' || TSD->trace_stat == 'R' ) )
+               tracevalue( TSD, result, TSD->trace_stat == 'I' ? 'F' : '>' );
+#endif
             set_reserved_value( TSD, POOL0_RESULT, result, 0,
                                 ( result ) ? VFLAG_STR : VFLAG_NONE );
 
@@ -1901,8 +2047,8 @@ endloop: if (s.increment)
 
          deallocplink( TSD, args );
 
-         if ( ptr && ( TSD->trace_stat == 'I' ) )
-            tracevalue( TSD, ptr, 'F' );
+         if ( ptr && ( TSD->trace_stat == 'I' || TSD->trace_stat == 'R' ) )
+            tracevalue( TSD, ptr, TSD->trace_stat == 'I' ? 'F' : '>' );   /* LXA: as a result */
 
          if ( ptr )
             set_reserved_value( TSD, POOL0_RESULT, ptr, 0, VFLAG_STR );
@@ -2016,6 +2162,21 @@ endloop: if (s.increment)
                }
             }
 
+#ifdef LXA_AMIGA
+            if ( thisptr->p[0]->type == X_PARSE_VAL && thisptr->p[0]->p[0] &&
+                 !lxa_arexx_parse_numeric( TSD ) )
+            {
+               /* TRACE I has shown the value of a name, string or function */
+               int type = thisptr->p[0]->p[0]->type;
+
+               if ( TSD->trace_stat == 'R' || ( TSD->trace_stat == 'I' &&
+                    type != X_SIM_SYMBOL && type != X_CON_SYMBOL && type != X_STRING &&
+                    type != X_HEAD_SYMBOL && type != X_STEM_SYMBOL &&
+                    type != X_IN_FUNC && type != X_EX_FUNC &&
+                    type != X_IS_INTERNAL && type != X_IS_BUILTIN && type != X_IS_EXTERNAL ) )
+                  tracevalue( TSD, source, '>' );
+            }
+#endif
             if ( thisptr->u.parseflags & PARSE_UPPER )
             {
                Str_upper( source );
@@ -2084,6 +2245,10 @@ endloop: if (s.increment)
             retval = evaluate(TSD,thisptr->p[0],NULL) ;
          else
             retval = NULL ;
+#ifdef LXA_AMIGA
+         if ( retval && !lxa_arexx_is_term( TSD, thisptr->p[0] ) )
+            tracevalue( TSD, retval, '>' ) ;     /* LXA */
+#endif
 
          top = stacktop(TSD);
          for (i1 = stacktrigger(TSD);i1 > stktrigger;i1--,top = top->prev)
@@ -2240,6 +2405,10 @@ endloop: if (s.increment)
              exiterror( ERR_INVALID_RESULT, 1, tmp, TSD->currlevel->numfuzz );
          if (tmp > INT_MAX)
              exiterror( ERR_INVALID_RESULT, 2, tmp, INT_MAX )  ;
+#ifdef LXA_AMIGA
+         if (tmp > 14)
+             lxa_arexx_raise( 44 ) ;   /* LXA: ARexx calculates with 14 digits */
+#endif
          TSD->currlevel->currnumsize = tmp ;
          break ;
       }
@@ -2445,7 +2614,11 @@ fakerecurse:
             traceline( TSD, entry, TSD->trace_stat, 0 );
 
          savecurrentnode = TSD->currentnode; /* pgb */
+#ifdef LXA_AMIGA
+         h = lxa_interpret( TSD, entry->next );
+#else
          h = interpret( TSD, entry->next );
+#endif
          if ( h != NULL )
             Free_stringTSD( h );
          TSD->currentnode = savecurrentnode; /* pgb */

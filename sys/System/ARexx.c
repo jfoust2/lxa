@@ -41,14 +41,16 @@ struct RxsLib *RexxSysBase = NULL;
 
 #include "../Rexxc/rexx_common.h"
 #include "../../src/include/lxa_rexxport.h"
+#include "../../src/include/lxa_rexxtask.h"
 #include "lxa_arexx.h"
+#include "lxa_stack.h"
 
-unsigned long __stack = LXA_REXX_STACK;
 
 static const char version[] = "$VER: ARexx 36.21 (01.11.2026)";
 
 static struct RexxMsg *job;          /* the packet we run */
 static struct MsgPort *host_reply;   /* replies of our host packets */
+static struct LxaRexxTask rexx_task; /* rm_TaskBlock of our packets */
 static char msg_name[] = "REXX";     /* ln_Name of ARexx packets */
 
 static int opt_results = 0;          /* OPTIONS RESULTS */
@@ -211,18 +213,24 @@ const char *lxa_ax_source(const char *file, int len)
     return source_tail;
 }
 
-/* is <path> a program file (starting with a comment)? */
+/* is <path> a program file?  It starts with a comment; up to 80 blanks and
+ * line ends may stand before it (AmigaOS 3.1: tests/probes/rexx) */
 static int is_program(const char *path)
 {
-    char head[2];
+    char head[83];
     BPTR fh = Open((STRPTR)path, MODE_OLDFILE);
-    LONG n;
+    LONG n, i = 0;
 
     if (!fh)
         return -1;
-    n = Read(fh, head, 2);
+    n = Read(fh, head, 82);
     Close(fh);
-    return (n == 2 && head[0] == '/' && head[1] == '*') ? 1 : 0;
+    if (n < 2)
+        return 0;
+    head[n] = 0;
+    while (i < 80 && (head[i] == ' ' || (head[i] >= 9 && head[i] <= 13) || (UBYTE)head[i] == 0xa0))
+        i++;
+    return head[i] == '/' && head[i + 1] == '*' ? 1 : 0;
 }
 
 int lxa_ax_locate(const char *name, int len, char *buf, int bufsize)
@@ -285,6 +293,80 @@ static void set_var(const char *name, const char *value, long len)
     RexxVariablePool(&shv);
 }
 
+/* a host or function library reads or sets a variable through
+ * rexxsyslib.library.  The name is taken as it is: no substitution in
+ * the tail of a compound variable, no upper case. */
+static void var_request(struct LxaVarRequest *q)
+{
+    static char *last = NULL;           /* the value fetched last */
+    SHVBLOCK shv;
+
+    const char *name = (const char *)q->name->ns_Buff;
+    long i, n = q->name->ns_Length;
+
+    /* ARexx looks for the name as it is, and its own are in upper case;
+     * a value set for a whole stem does not reach the program */
+    for (i = 0; i < n && name[i] != '.'; i++)
+        if (name[i] >= 'a' && name[i] <= 'z')
+            break;
+    if ((i < n && name[i] != '.') || (q->set && i && i == n - 1)) {
+        q->value = NULL;
+        return;
+    }
+    memset(&shv, 0, sizeof(shv));
+    shv.shvname.strptr = (char *)q->name->ns_Buff;
+    shv.shvname.strlength = q->name->ns_Length;
+    if (q->set) {
+        shv.shvcode = RXSHV_SET;
+        shv.shvvalue.strptr = (char *)q->value;
+        shv.shvvalue.strlength = q->length;
+        RexxVariablePool(&shv);
+        return;
+    }
+    shv.shvcode = RXSHV_FETCH;
+    q->value = NULL;
+    q->length = 0;
+    if (RexxVariablePool(&shv) & (RXSHV_NEWV | RXSHV_BADN | RXSHV_MEMFL | RXSHV_BADF))
+        return;
+    if (last)
+        RexxFreeMemory(last);
+    last = shv.shvvalue.strptr;
+    q->value = last;
+    q->length = shv.shvvalue.strlength;
+}
+
+static void init_task(void)
+{
+    struct RexxTask *rt = &rexx_task.rt;
+
+    rt->rt_TaskID = (APTR)FindTask(NULL);
+    rt->rt_ClientID = job->rm_Node.mn_ReplyPort ? job->rm_Node.mn_ReplyPort->mp_SigTask : NULL;
+    rt->rt_MsgPkt = (APTR)job;
+    rt->rt_RexxPort = (APTR)&RexxSysBase->rl_RexxPort;
+    NewList(&rt->rt_Header1);
+    NewList(&rt->rt_Header2);
+    NewList(&rt->rt_Header3);
+    NewList(&rt->rt_Header4);
+    NewList(&rt->rt_Header5);
+    rexx_task.task = FindTask(NULL);
+    rexx_task.port = host_reply;
+    rexx_task.handle = var_request;
+    __asm volatile ("move.l %%a4,%0" : "=g" (rexx_task.a4));
+    NewList((struct List *)&rexx_task.mem);
+    rexx_task.magic = LXA_REXXTASK_MAGIC;
+}
+
+static void exit_task(void)
+{
+    struct LxaRexxMem *m;
+
+    if (rexx_task.magic != LXA_REXXTASK_MAGIC)
+        return;
+    rexx_task.magic = 0;
+    while ((m = (struct LxaRexxMem *)RemHead((struct List *)&rexx_task.mem)))
+        FreeMem(m, m->size);
+}
+
 /* ---- packets to hosts ----------------------------------------------------- */
 
 static struct RexxMsg *new_packet(LONG action)
@@ -294,7 +376,7 @@ static struct RexxMsg *new_packet(LONG action)
     if (!rm)
         return NULL;
     rm->rm_Node.mn_Node.ln_Name = msg_name;
-    rm->rm_TaskBlock = (APTR)job;
+    rm->rm_TaskBlock = (APTR)&rexx_task;
     rm->rm_LibBase = (APTR)RexxSysBase;
     rm->rm_Action = action;
     rm->rm_Stdin = (LONG)Input();
@@ -321,9 +403,17 @@ static BOOL send_packet(const char *port_name, struct RexxMsg *rm)
     Permit();
     if (!port)
         return FALSE;
-    while (!GetMsg(host_reply))
-        WaitPort(host_reply);
-    return TRUE;
+    for (;;) {
+        struct Message *m = GetMsg(host_reply);
+        if (m == (struct Message *)rm)
+            return TRUE;
+        if (!m)
+            WaitPort(host_reply);
+        else {                          /* the host wants a variable */
+            var_request((struct LxaVarRequest *)m);
+            ReplyMsg(m);
+        }
+    }
 }
 
 static void set_retc(PRXSTRING retc, const char *s, long len)
@@ -404,6 +494,27 @@ static LONG APIENTRY cmd_exit(LONG fn, LONG sub, PEXIT parm)
     p->rxcmd_flags.rxfcfail = (rc != 0 && rc >= opt_failat) ? 1 : 0;
     p->rxcmd_flags.rxfcerr = (rc != 0 && rc < opt_failat) ? 1 : 0;
     return RXEXIT_HANDLED;
+}
+
+static int is_whole_number(const char *s, long len, long *value)
+{
+    long i = 0, v = 0, sign = 1;
+
+    while (i < len && s[i] == ' ')
+        i++;
+    while (len > i && s[len - 1] == ' ')
+        len--;
+    if (i < len && (s[i] == '-' || s[i] == '+'))
+        sign = s[i++] == '-' ? -1 : 1;
+    if (i >= len)
+        return 0;
+    for (; i < len; i++) {
+        if (s[i] < '0' || s[i] > '9')
+            return 0;
+        v = v * 10 + (s[i] - '0');
+    }
+    *value = sign * v;
+    return 1;
 }
 
 /* ---- RXFNC: ARexx functions and the Library List ------------------------ */
@@ -509,7 +620,8 @@ static LONG search_libraries(RXFNCCAL_PARM *p)
         } else {
             if (!send_packet(libs[i].name, rm)) {
                 free_packet(rm);
-                continue;               /* the host went away */
+                free(libs);
+                lxa_arexx_raise(13);    /* host environment not found */
             }
             rc = rm->rm_Result1;
             result = rc == 0 ? (UBYTE *)rm->rm_Result2 : NULL;
@@ -573,7 +685,7 @@ static LONG pragma(RXFNCCAL_PARM *p)
         sprintf(buf, "%08lx", (unsigned long)me);
         break;
     case 'S':                           /* stack size */
-        sprintf(buf, "%lu", (unsigned long)__stack);
+        sprintf(buf, "%lu", (unsigned long)LXA_REXX_STACK);
         break;
     case 'W':                           /* requester window */
         if (v && v->strptr)
@@ -595,12 +707,13 @@ static LONG APIENTRY fnc_exit(LONG fn, LONG sub, PEXIT parm)
     (void)fn;
     (void)sub;
     if (fn_is(p, "ADDLIB")) {
-        if (argc != 2 && argc != 4)
+        long pri;
+        if (argc < 2 || argc > 4 || !a[0].strptr || !a[1].strptr)
             lxa_arexx_raise(17);
-        if (!a[0].strptr)
+        if (!is_whole_number(a[1].strptr, a[1].strlength, &pri))
             lxa_arexx_raise(18);
         return ret_bool(p, lxa_rexx_addlib(a[0].strptr, a[0].strlength, arg_long(&a[1]),
-                                           argc == 4, argc == 4 ? arg_long(&a[2]) : -1,
+                                           argc >= 3, argc >= 3 ? arg_long(&a[2]) : -1,
                                            argc == 4 ? arg_long(&a[3]) : 0));
     }
     if (fn_is(p, "REMLIB")) {
@@ -653,6 +766,13 @@ int lxa_ax_poll(void)
     return ev;
 }
 
+int lxa_ax_breaks(int mask)
+{
+    ULONG sigs = (ULONG)mask << SIGBREAKB_CTRL_C;
+
+    return (int)((SetSignal(0, sigs) & sigs) >> SIGBREAKB_CTRL_C);
+}
+
 static LONG APIENTRY sio_exit(LONG fn, LONG sub, PEXIT parm)
 {
     (void)fn;
@@ -697,27 +817,6 @@ static BOOL read_program(const char *path)
     if (lock)
         UnLock(lock);
     return TRUE;
-}
-
-static int is_whole_number(const char *s, long len, long *value)
-{
-    long i = 0, v = 0, sign = 1;
-
-    while (i < len && s[i] == ' ')
-        i++;
-    while (len > i && s[len - 1] == ' ')
-        len--;
-    if (i < len && (s[i] == '-' || s[i] == '+'))
-        sign = s[i++] == '-' ? -1 : 1;
-    if (i >= len)
-        return 0;
-    for (; i < len; i++) {
-        if (s[i] < '0' || s[i] > '9')
-            return 0;
-        v = v * 10 + (s[i] - '0');
-    }
-    *value = sign * v;
-    return 1;
 }
 
 static void run_job(void)
@@ -851,11 +950,15 @@ int main(int argc, char **argv)
     }
     RexxSysBase = (struct RxsLib *)OpenLibrary((STRPTR)"rexxsyslib.library", 36);
     host_reply = CreateMsgPort();
-    if (!RexxSysBase || !host_reply || !lxa_lex_buffers()) {
+    if (!RexxSysBase || !host_reply) {
         job->rm_Result1 = RC_FATAL;
         job->rm_Result2 = ERR10_003;
     } else {
+        init_task();
+        lxa_stack_init();
         run_job();
+        lxa_stack_exit();
+        exit_task();
     }
     fflush(stdout);
     lxa_rexxport_close_all(SysBase);    /* OPENPORT() without CLOSEPORT() */

@@ -286,10 +286,12 @@ endforeach()
 # SYS:System/ARexx; RexxMast starts one ARexx process per program.  The
 # Regina objects are built with bebbo's bbb optimizer disabled (-fbbb=-)
 # and for the 68000: both -m68020 and the bbb pass miscompile Regina.
+# -resident: data through A4, each process gets its own copy at the start,
+# so all running programs share one copy of the code (500 KB).
 set(REGINA_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../src/regina)
 set(REGINA_OBJDIR ${CMAKE_CURRENT_BINARY_DIR}/regina)
 file(MAKE_DIRECTORY ${REGINA_OBJDIR})
-set(REGINA_CFLAGS -mcrt=nix20 -m68000 -O2 -fbbb=- -w -funsigned-char -std=gnu89
+set(REGINA_CFLAGS -mcrt=nix20 -m68000 -resident -O2 -fbbb=- -w -funsigned-char -std=gnu89
     -DHAVE_CONFIG_H -DNDEBUG -I${REGINA_DIR})
 file(GLOB REGINA_HEADERS ${REGINA_DIR}/*.h ${CMAKE_CURRENT_SOURCE_DIR}/Rexxc/rexx_errtext.h)
 set(REGINA_SOURCES
@@ -297,7 +299,7 @@ set(REGINA_SOURCES
     expr extstack files funcs instore interp interprt lexsrc library macros
     memory misc mt_notmt mygetopt options os2funcs os_other parsing rexxbif
     rexxext rexx rexxsaa shell signals stack strengs strmath tracing unxfuncs
-    variable wrappers yaccsrc lxa_hooks)
+    variable wrappers yaccsrc lxa_hooks lxa_prep lxa_bifs lxa_stack)
 set(REGINA_OBJECTS)
 foreach(src ${REGINA_SOURCES})
     set(obj ${REGINA_OBJDIR}/${src}.o)
@@ -317,11 +319,12 @@ endforeach()
 set(AREXX_OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/System/ARexx)
 add_custom_command(
     OUTPUT ${AREXX_OUTPUT}
-    COMMAND ${M68K_GCC_BIN} ${COMMAND_CFLAGS} -I${REGINA_DIR} ${COMMAND_LDFLAGS}
+    COMMAND ${M68K_GCC_BIN} ${COMMAND_CFLAGS} -resident -I${REGINA_DIR} ${COMMAND_LDFLAGS}
             -s -o ${AREXX_OUTPUT} ${CMAKE_CURRENT_SOURCE_DIR}/System/ARexx.c ${REGINA_OBJECTS} -lm
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/System/ARexx.c ${REGINA_OBJECTS} ${REGINA_HEADERS}
             ${CMAKE_CURRENT_SOURCE_DIR}/Rexxc/rexx_common.h
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/include/lxa_rexxport.h
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/include/lxa_rexxtask.h
     COMMENT "Building System:ARexx"
 )
 list(APPEND ALL_COMMANDS ${AREXX_OUTPUT})

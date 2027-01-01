@@ -362,6 +362,7 @@ static const char *sourceline( int line, const internal_parser_type *ipt, unsign
 
 streng *getsourceline( const tsd_t *TSD, int line, int charnr, const internal_parser_type *ipt )
 {
+   int room ;
    int dquote=0, squote=0 ;
    unsigned len ;
    streng *string ;
@@ -381,9 +382,17 @@ streng *getsourceline( const tsd_t *TSD, int line, int charnr, const internal_pa
    chptr = ptr + --charnr ;
    chend = ptr + len ;
    for (; (chptr < chend) && rx_isspace(*chptr); chptr++) ;
-   string = Str_makeTSD(BUFFERSIZE+1) ;
+#ifdef LXA_AMIGA
+   /* LXA: room for this line (lxa_prep.c has joined continued lines), not
+    * 100,000 bytes for each clause */
+# define SOURCE_ROOM ( (int) len + 1024 )
+#else
+# define SOURCE_ROOM BUFFERSIZE
+#endif
+   room = SOURCE_ROOM ;
+   string = Str_makeTSD(room+1) ;
    outptr = string->value ;
-   STR_VAL_LIMIT = BUFFERSIZE + outptr ;
+   STR_VAL_LIMIT = room - 1 + outptr ;
 
    for (;;)
    {
@@ -427,7 +436,7 @@ restart:
    }
 
 endloop:
-   assert( outptr - string->value <= BUFFERSIZE ) ;
+   assert( outptr - string->value <= room ) ;
    *outptr = '\0'; /* needs to be 0-terminated */
    string->len = outptr - string->value ;
    return string ;

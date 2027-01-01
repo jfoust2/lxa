@@ -521,6 +521,14 @@ static const char *get_embedded_text_message( int errorno, int suberrorno )
  *             Maybe, we don't have a functional tsd_t!
  *             What shall we do?
  */
+#ifdef LXA_AMIGA
+/* LXA: errors being handled, for lxa_arexx_report() */
+void lxa_arexx_conditions( tsd_t *TSD, int change )
+{
+   ( (err_tsd_t *) TSD->err_tsd )->conditions += change;
+}
+#endif
+
 void exiterror( int errorno, int suberrorno, ... )
 {
    staticstreng( nofile, "<name>" );
@@ -596,6 +604,10 @@ void exiterror( int errorno, int suberrorno, ... )
    {
       int code;
 
+      if ( lxa_arexx_err_line )
+         lineno = lxa_arexx_err_line;
+      lxa_arexx_err_line = 0;
+      lxa_arexx_parse_error( TSD, errorno, suberrorno ); /* may not return */
       if ( lineno <= 0 )
          lineno = 1; /* parse error at the end of a one-line program */
       code = lxa_arexx_error_code( errorno, suberrorno, lineno );
@@ -607,7 +619,7 @@ void exiterror( int errorno, int suberrorno, ... )
                            Str_creTSD( lxa_rexx_error_text( code ) ), NULL ) )
          return; /* if CALL ON */
       et->conditions++;
-      lxa_arexx_report( code, lineno );
+      lxa_arexx_report( code, lineno, signtype );
       goto not_hookable;
    }
 #endif

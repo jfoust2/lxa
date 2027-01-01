@@ -1,0 +1,145 @@
+in RAM:pp
+  "a//b/f" Ram Disk:pp/b/f opens
+  "a//b//b/f" Ram Disk:pp/b/f opens
+  "a//" Ram Disk:pp no file
+  "a/" Ram Disk:pp/a no file
+  "a/c//" Ram Disk:pp/a no file
+  "a/c///" Ram Disk:pp no file
+  "a/c///b/f" Ram Disk:pp/b/f opens
+  "/" Ram Disk: no file
+  "//" - 205 no file
+  "///" - 205 no file
+  "////" - 205 no file
+  "/b/f" - 205 no file
+  "//pp/b/f" - 205 no file
+  "/b/f/" - 205 no file
+  "a/f//b/f" - 205 no file
+  "none//b/f" - 205 no file
+  "a//none" - 205 no file
+  "f//f" - 205 no file
+  "c/" - 205 no file
+  "c//" - 205 no file
+  "c//c//f" - 205 no file
+  "RAM:pp/a//b/f" Ram Disk:pp/b/f opens
+  "RAM:/" - 205 no file
+  "RAM://" - 205 no file
+  "RAM:/pp" - 205 no file
+  "RAM:pp//" Ram Disk: no file
+  "RAM:pp///" - 205 no file
+  "RAM:pp//pp/b/f" Ram Disk:pp/b/f opens
+  "PPA:/b/f" Ram Disk:pp/b/f opens
+  "PPA:/" Ram Disk:pp no file
+  "PPA:///" - 205 no file
+  "PPA:c//f" Ram Disk:pp/a/f opens
+  "" Ram Disk:pp no file
+in RAM:pp/a
+  "a//b/f" - 205 no file
+  "a//b//b/f" - 205 no file
+  "a//" - 205 no file
+  "a/" - 205 no file
+  "a/c//" - 205 no file
+  "a/c///" - 205 no file
+  "a/c///b/f" - 205 no file
+  "/" Ram Disk:pp no file
+  "//" Ram Disk: no file
+  "///" - 205 no file
+  "////" - 205 no file
+  "/b/f" Ram Disk:pp/b/f opens
+  "//pp/b/f" Ram Disk:pp/b/f opens
+  "/b/f/" Ram Disk:pp/b/f opens
+  "a/f//b/f" - 205 no file
+  "none//b/f" - 205 no file
+  "a//none" - 205 no file
+  "f//f" Ram Disk:pp/a/f opens
+  "c/" Ram Disk:pp/a/c no file
+  "c//" Ram Disk:pp/a no file
+  "c//c//f" Ram Disk:pp/a/f opens
+  "RAM:pp/a//b/f" Ram Disk:pp/b/f opens
+  "RAM:/" - 205 no file
+  "RAM://" - 205 no file
+  "RAM:/pp" - 205 no file
+  "RAM:pp//" Ram Disk: no file
+  "RAM:pp///" - 205 no file
+  "RAM:pp//pp/b/f" Ram Disk:pp/b/f opens
+  "PPA:/b/f" Ram Disk:pp/b/f opens
+  "PPA:/" Ram Disk:pp no file
+  "PPA:///" - 205 no file
+  "PPA:c//f" Ram Disk:pp/a/f opens
+  "" Ram Disk:pp/a no file
+in RAM:
+  "a//b/f" - 205 no file
+  "a//b//b/f" - 205 no file
+  "a//" - 205 no file
+  "a/" - 205 no file
+  "a/c//" - 205 no file
+  "a/c///" - 205 no file
+  "a/c///b/f" - 205 no file
+  "/" - 205 no file
+  "//" - 205 no file
+  "///" - 205 no file
+  "////" - 205 no file
+  "/b/f" - 205 no file
+  "//pp/b/f" - 205 no file
+  "/b/f/" - 205 no file
+  "a/f//b/f" - 205 no file
+  "none//b/f" - 205 no file
+  "a//none" - 205 no file
+  "f//f" - 205 no file
+  "c/" - 205 no file
+  "c//" - 205 no file
+  "c//c//f" - 205 no file
+  "RAM:pp/a//b/f" Ram Disk:pp/b/f opens
+  "RAM:/" - 205 no file
+  "RAM://" - 205 no file
+  "RAM:/pp" - 205 no file
+  "RAM:pp//" Ram Disk: no file
+  "RAM:pp///" - 205 no file
+  "RAM:pp//pp/b/f" Ram Disk:pp/b/f opens
+  "PPA:/b/f" Ram Disk:pp/b/f opens
+  "PPA:/" Ram Disk:pp no file
+  "PPA:///" - 205 no file
+  "PPA:c//f" Ram Disk:pp/a/f opens
+  "" Ram Disk: no file
+created   "RAM:pp/new" Ram Disk:pp/new opens
+Rename 1
+  "RAM:pp/a/new2" Ram Disk:pp/a/new2 opens
+CreateDir at the root's parent   "RAM:zz" - 205 no file
+DeleteFile 1
+in PROGDIR:pp
+  "a//b/f" pp/b/f opens
+  "a//b//b/f" pp/b/f opens
+  "a//" pp no file
+  "a/" pp/a no file
+  "a/c//" pp/a no file
+  "a/c///" pp no file
+  "a/c///b/f" pp/b/f opens
+  "/" above pp no file
+  "/b/f" - 205 no file
+  "/b/f/" - 205 no file
+  "a/f//b/f" - 205 no file
+  "none//b/f" - 205 no file
+  "a//none" - 205 no file
+  "f//f" - 205 no file
+  "c/" - 205 no file
+  "c//" - 205 no file
+  "c//c//f" - 205 no file
+  "" pp no file
+in PROGDIR:pp/a
+  "a//b/f" - 205 no file
+  "a//b//b/f" - 205 no file
+  "a//" - 205 no file
+  "a/" - 205 no file
+  "a/c//" - 205 no file
+  "a/c///" - 205 no file
+  "a/c///b/f" - 205 no file
+  "/" pp no file
+  "/b/f" pp/b/f opens
+  "/b/f/" pp/b/f opens
+  "a/f//b/f" - 205 no file
+  "none//b/f" - 205 no file
+  "a//none" - 205 no file
+  "f//f" pp/a/f opens
+  "c/" pp/a/c no file
+  "c//" pp/a no file
+  "c//c//f" pp/a/f opens
+  "" pp/a no file

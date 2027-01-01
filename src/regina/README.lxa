@@ -18,12 +18,18 @@ Every change to a Regina source is marked "LXA" and is mostly guarded by
 LXA_AMIGA (defined in config.h):
 
   config.h, configur.h  configuration for m68k-amigaos-gcc/libnix
-  error.c          ARexx error numbers and "+++ Error N in line L: text"
+  error.c          ARexx error numbers and "+++ Error N in line L: text",
+                   passed on to the callers (lxa_arexx_report())
   builtin.c        the ARexx error texts (ERRORTEXT); ARG() counts omitted
                    trailing arguments (so does client.c)
   funcs.c          only the built-in functions of ARexx 1.15
   arxfuncs.c       TRIM() fix; SHOW() through the glue; CLOSE() removes the
-                   file's own entry; append needs an existing file
+                   file's own entry; append needs an existing file;
+                   STDIN/STDOUT can be closed and opened; READLN, READCH, EOF
+  interp.c, macros.c  programs and INTERPRET strings go through lxa_prep.c
+  strmath.c        number formatting, % and // as in ARexx
+  tracing.c, expr.c  TRACE output in ARexx's layout
+  defs.h           SIGNAL ON BREAK_C ... BREAK_F, IOERR
   parsing.c        PARSE keeps the blank before the last word; only spaces
                    separate words
   client.c         RC of host commands; the function exit runs before
@@ -31,16 +37,25 @@ LXA_AMIGA (defined in config.h):
   envir.c          every host command goes to the RXCMD exit; RC, FAILAT
                    and command tracing as in ARexx
   interprt.c       lxa_arexx_poll() once per clause (HI, Ctrl-C, TS/TE);
-                   ARexx option defaults
+                   ARexx option defaults; SIGNAL leaves an INTERPRET; errors
+                   and traces of DO, SAY, CALL, RETURN and commands
   files.c          the ARexx program search (current directory, REXX:)
   os_other.c       AmigaOS paths
   signals.c        no POSIX signals
   misc.c           C-locale character classes without locale.library
-  lexsrc.c, extern.h  the large scanner buffers are allocated at start
-                   (lxa_lex_buffers()), so the data/BSS image RexxMast
-                   restores per program stays small
+  lexsrc.c, extern.h  the scanner's buffers are allocated in the size of
+                   the program and freed after parsing
+  memory.c         4 KB chunks instead of 32 KB, larger pieces from malloc()
+  debug.c          a source line takes its own length, not 100,000 bytes
+  expr.c, interp.c, interprt.c, client.c  nested calls go on with a new
+                   piece of stack when it gets low (lxa_stack.c)
 
 Files that are lxa's own code (MIT licence):
 
   lxa_hooks.c      the ARexx personality called from the patches above
+  lxa_prep.c, .h   reads a program clause by clause as ARexx does and writes
+                   the text Regina gets: ARexx's own clauses, and a call that
+                   raises the error where a clause is wrong
+  lxa_bifs.c       built-in functions that differ too much from Regina's
+  lxa_stack.c, .h  the stack that grows with the nesting depth
   lxa_arexx.h      interface between Regina, lxa_hooks.c and ARexx.c

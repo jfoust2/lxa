@@ -18,6 +18,9 @@
  */
 
 #include "rexx.h"
+#ifdef LXA_AMIGA
+# include "lxa_arexx.h"
+#endif
 
 #include <string.h>
 #include <assert.h>
@@ -557,6 +560,9 @@ streng *evaluate( tsd_t *TSD, nodeptr thisptr, streng **kill )
    const streng *cstmp;
    num_descr *ntmp;
 
+#ifdef LXA_AMIGA
+   LXA_STACK_GROW( streng, evaluate, TSD, thisptr, kill )
+#endif
    if ( kill )
       *kill = NULL;
    switch ( thisptr->type )
@@ -644,9 +650,9 @@ streng *evaluate( tsd_t *TSD, nodeptr thisptr, streng **kill )
             /*
              * We are in an internal routine...
              */
-            traceline( TSD, entry, TSD->trace_stat, 0 );
             set_reserved_value( TSD, POOL0_SIGL, NULL, TSD->currentnode->lineno, VFLAG_NUM );
             args = initplist( TSD, thisptr );
+            traceline( TSD, entry, TSD->trace_stat, 1 );  /* LXA: behind the arguments, inside the call */
 
             ptr = CallInternalFunction( TSD, entry->next, TSD->currentnode,
                                         args );
@@ -869,6 +875,10 @@ int isboolean( tsd_t *TSD, nodeptr thisptr, int suberror, const char *op )
 
       case X_STRING:
       case X_CON_SYMBOL:
+#ifdef LXA_AMIGA
+         if ( TSD->trace_stat == 'I' )  /* LXA */
+            tracevalue( TSD, thisptr->name, 'L' ) ;
+#endif
          if ( !thisptr->u.number )
             thisptr->u.number = get_a_descr( TSD, NULL, 0, thisptr->name ) ;
          if ( Str_len( thisptr->name ) != 1 )

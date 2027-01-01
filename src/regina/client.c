@@ -60,6 +60,9 @@
 # define RXLIB
 #endif
 #include "rexx.h"
+#ifdef LXA_AMIGA
+# include "lxa_arexx.h"
+#endif
 
 #ifdef HAVE_UNISTD_H
 # include <unistd.h>
@@ -395,6 +398,9 @@ int IfcExecScript( tsd_t * volatile TSD, int NameLen, const char *Name,
       assert( !TSD->in_protected );
       if ( setjmp( *TSD->systeminfo->script_exit ) )
       {
+#ifdef LXA_AMIGA
+         lxa_stack_unwind();
+#endif
          TSD = saved_TSD;
          result = TSD->systeminfo->result;
          TSD->systeminfo->result = NULL;
@@ -967,6 +973,24 @@ streng *SubCom( tsd_t *TSD, const streng *command, const streng *envir, int *rc 
  *     issue, as there is code in variable.c to return default values.
  *
  ****************************************************************************/
+/* LXA: the tail of a compound variable a host names may be any text */
+static int valid_name( const streng *name )
+{
+#ifdef LXA_AMIGA
+   int i;
+
+   for ( i = 1; i < name->len; i++ )
+      if ( name->value[i] == '.' )
+      {
+         for ( i = 0; name->value[i] != '.'; i++ )
+            if ( !rx_isalnum( name->value[i] ) && !strchr( "_!?$#@", name->value[i] ) )
+               return 0;
+         return 1;
+      }
+#endif
+   return valid_var_symbol( name );
+}
+
 static int GetVariable( tsd_t *TSD, int Code, int *Lengths, char *Strings[],
                         int *allocated)
 {
@@ -1096,7 +1120,7 @@ static int SetVariable( tsd_t *TSD, int Code, int *Lengths, char *Strings[] )
    Free_stringTSD( varbl ) ;
    varbl = NULL; /* For debugging purpose only */
 
-   if ( !valid_var_symbol( varname ) )
+   if ( !valid_name( varname ) )
    {
       Free_stringTSD( varname );
       return RX_CODE_INVNAME;

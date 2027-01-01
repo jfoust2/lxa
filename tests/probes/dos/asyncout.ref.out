@@ -1,0 +1,17 @@
+sync rc = 0
+  Open, IoErr = 202
+  DeleteFile = 1
+async rc = 0
+  file: two
+
+  DeleteFile = 1
+async, unknown command rc = 0
+  file: aonix: Unknown command
+aonix failed returncode 10
+
+  DeleteFile = 1
+async, two commands rc = 0
+  file: one
+two
+
+  DeleteFile = 1

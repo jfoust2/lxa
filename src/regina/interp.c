@@ -18,6 +18,9 @@
  */
 
 #include "rexx.h"
+#ifdef LXA_AMIGA
+# include "lxa_arexx.h"
+#endif
 #include <stdio.h>
 
 static void set_line_nos( treenode *ptr, int lineno, int charno )
@@ -53,7 +56,15 @@ streng *dointerpret( tsd_t *TSD, streng *string )
    internal_parser_type parsing;
    int errpos=0;
 
+#ifdef LXA_AMIGA
+   LXA_STACK_GROW( streng, dointerpret, TSD, string, NULL )
+#endif
+
+#ifdef LXA_AMIGA
+   string = lxa_arexx_fetch_interpret( TSD, string, &parsing ); /* LXA: lxa_prep.c */
+#else
    fetch_string( TSD, string, &parsing );
+#endif
 
    if (parsing.result != 0)
    {

@@ -1036,68 +1036,19 @@ static const char *resolve_amiga_path(const char *name, char *resolved)
     int cur_len;
     for (cur_len = 0; curdir_path[cur_len]; cur_len++);
     
-    /* Handle leading slashes - each '/' means "go up one level" */
-    int up_count = 0;
-    while (*name == '/') {
-        up_count++;
-        name++;
-    }
-    
-    if (up_count > 0) {
-        /* Go up 'up_count' levels from current directory */
-        for (int i = 0; i < up_count && cur_len > 0; i++) {
-            /* Find last '/' or position after ':' */
-            int last_slash = -1;
-            int colon_pos = -1;
-            for (int j = 0; j < cur_len; j++) {
-                if (curdir_path[j] == ':') colon_pos = j;
-                if (curdir_path[j] == '/') last_slash = j;
-            }
-            
-            if (last_slash > colon_pos && last_slash > 0) {
-                /* Remove last component */
-                curdir_path[last_slash] = '\0';
-                cur_len = last_slash;
-            } else if (colon_pos >= 0) {
-                /* At root already - just keep the volume: */
-                curdir_path[colon_pos + 1] = '\0';
-                cur_len = colon_pos + 1;
-                break;  /* Can't go higher than root */
-            }
-        }
-    }
-    
-    /* Now combine curdir_path with remaining name */
-    if (*name) {
-        /* There's more path after the slashes */
-        int i;
-        /* Check if curdir_path ends with ':' (root) */
-        BOOL ends_with_colon = (cur_len > 0 && curdir_path[cur_len - 1] == ':');
-        
-        /* Copy curdir_path */
-        for (i = 0; i < cur_len && i < 255; i++) {
-            resolved[i] = curdir_path[i];
-        }
-        
-        /* Add separator if needed */
-        if (!ends_with_colon && i < 255) {
-            resolved[i++] = '/';
-        }
-        
-        /* Copy remaining name */
-        for (int j = 0; name[j] && i < 255; j++) {
-            resolved[i++] = name[j];
-        }
-        resolved[i] = '\0';
-    } else {
-        /* Just the parent directory(ies) */
-        for (int i = 0; curdir_path[i] && i < 255; i++) {
-            resolved[i] = curdir_path[i];
-        }
-        resolved[cur_len < 255 ? cur_len : 255] = '\0';
-    }
-    
-    DPRINTF(LOG_DEBUG, "_dos: resolve_amiga_path() resolved: '%s' -> '%s'\n", name - up_count, resolved);
+    /* Put the name behind the directory: a '/' it starts with is then an
+     * empty name, which the host reads as "parent" ("RAM:a" + "/b" =
+     * "RAM:a//b"), and fails above the volume's root as on 3.1. */
+    int i, j = 0;
+    for (i = 0; i < cur_len && i < 255; i++)
+        resolved[i] = curdir_path[i];
+    if (name[0] && cur_len > 0 && curdir_path[cur_len - 1] != ':' && i < 255)
+        resolved[i++] = '/';
+    while (name[j] && i < 255)
+        resolved[i++] = name[j++];
+    resolved[i] = '\0';
+
+    DPRINTF(LOG_DEBUG, "_dos: resolve_amiga_path() resolved: '%s' -> '%s'\n", name, resolved);
     return resolved;
 }
 
@@ -3141,10 +3092,18 @@ BPTR _dos_Open ( register struct DosLibrary * __dos_a6        __asm("a6"),
         if (!handler && n > 1 && ___name[n - 1] == '/' && ___name[n - 2] != '/' && ___name[n - 2] != ':')
         {
             BPTR l = Lock(___name, SHARED_LOCK);
+            struct FileInfoBlock *fib = l ? AllocDosObject(DOS_FIB, NULL) : NULL;
+            BOOL file = fib && Examine(l, fib) && fib->fib_DirEntryType < 0;
+
+            if (fib)
+                FreeDosObject(DOS_FIB, fib);
             if (l)
                 UnLock(l);
-            SetIoErr(l ? ERROR_OBJECT_WRONG_TYPE : ERROR_OBJECT_NOT_FOUND);
-            return 0;
+            if (!file)          /* "name/" opens a file (probe dos/parentpath) */
+            {
+                SetIoErr(l ? ERROR_OBJECT_WRONG_TYPE : ERROR_OBJECT_NOT_FOUND);
+                return 0;
+            }
         }
     }
 
@@ -4867,11 +4826,11 @@ LONG _dos_IsInteractive ( register struct DosLibrary *__dos_a6 __asm("a6"),
     struct FileHandle *fh = (struct FileHandle *) BADDR(file);
     ULONG kind = fh->fh_Func3;
     if (kind == FILE_KIND_CON)
-        return 1;           /* CON:/RAW: windows */
+        return DOSTRUE;     /* CON:/RAW: windows; -1 on 3.1 (probe dos/portfiles) */
     if (kind != FILE_KIND_CONSOLE && kind != FILE_KIND_REGULAR)
         return 0;
     /* a file is interactive when it is a device (PRT:) */
-    return emucall2(EMU_CALL_DOS_ISINTERACTIVE, fh->fh_Args, kind) ? 1 : 0;
+    return emucall2(EMU_CALL_DOS_ISINTERACTIVE, fh->fh_Args, kind) ? DOSTRUE : DOSFALSE;
 }
 
 void _dos_Delay ( register struct DosLibrary * __libBase __asm("a6"),
@@ -8191,6 +8150,11 @@ static LONG lxa_dos_system(struct DosLibrary *DOSBase, CONST_STRPTR command,
         hasConsoleTask = TRUE;
     }
 
+    /* an asynchronous command owns the handles it was given and closes them
+     * when it ends; the caller's own stay open (probe dos/asyncout) */
+    BOOL closeInput = asynch && GetTagData(SYS_Input, 0, tags) != 0;
+    BOOL closeOutput = asynch && GetTagData(SYS_Output, 0, tags) != 0 && output != input;
+
     struct TagItem procTags[] = {
         { NP_Seglist, (ULONG)seglist },
         { NP_Name, GetTagData(NP_Name, (ULONG)"Background CLI", tags) },   /* (probe dos/procname) */
@@ -8199,8 +8163,8 @@ static LONG lxa_dos_system(struct DosLibrary *DOSBase, CONST_STRPTR command,
         { NP_Cli, TRUE },
         { NP_Input, input },
         { NP_Output, output },
-        { NP_CloseInput, FALSE },
-        { NP_CloseOutput, FALSE },
+        { NP_CloseInput, closeInput },
+        { NP_CloseOutput, closeOutput },
         { NP_Arguments, (ULONG)args },
         { NP_CurrentDir, (ULONG)curDir },
         { NP_WindowPtr, (ULONG)childWindowPtr },

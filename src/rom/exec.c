@@ -109,6 +109,7 @@ struct JumpVec
 
 #define RAM_START                    0x00010000
 #define LXA_CHIP_END                 0x00200000   /* 2 MB chip RAM (host: RAM_*) */
+#define LXA_SYSSTACK_SIZE            8192         /* interrupt stack at the top of it */
 #define LXA_FASTRAM_SIZE             0x00800000   /* 8 MB fast RAM (host: FASTRAM_*) */
 #define LXA_Z3RAM_START              0x40000000   /* Zorro III fast RAM (host: Z3RAM_*) */
 #define LXA_Z3RAM_SIZE               0x01000000
@@ -7196,6 +7197,13 @@ void coldstart (void)
         exec_add_fast_region((struct MemHeader *) LXA_Z3RAM_START, LXA_Z3RAM_SIZE,
                          20, "zorro iii memory", MEMF_FAST | MEMF_PUBLIC | MEMF_KICK);
     Enqueue (&SysBase->MemList, &g_MemHeader.mh_Node);
+
+    /* Interrupts and exceptions go on using the boot stack.  It belongs to
+     * nobody else: ADPro fills all fast RAM, and the process that got the
+     * last block was overwritten by the next interrupt (probe exec/sysstack). */
+    AllocAbs (LXA_SYSSTACK_SIZE, (APTR) (fast_top - LXA_SYSSTACK_SIZE));
+    SysBase->SysStkUpper = (APTR) fast_top;
+    SysBase->SysStkLower = (APTR) (fast_top - LXA_SYSSTACK_SIZE);
 
     /* The exception vectors live in fast RAM, as on the 68040 reference
      * (probe exec/superstate: VBR in fast RAM); the table at address 0

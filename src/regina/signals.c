@@ -40,7 +40,8 @@ const char *signalnames[] = {
    "NOVALUE",
    "NOTREADY",
    "SYNTAX",
-   "LOSTDIGITS"
+   "LOSTDIGITS",
+   "BREAK_C", "BREAK_D", "BREAK_E", "BREAK_F", "IOERR"   /* LXA */
 } ;
 
 #ifdef TRACEMEM

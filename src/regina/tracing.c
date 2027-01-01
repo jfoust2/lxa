@@ -18,6 +18,9 @@
  */
 
 #include "rexx.h"
+#ifdef LXA_AMIGA
+# include "lxa_arexx.h"
+#endif
 #include <stdio.h>
 #ifdef HAVE_UNISTD_H
 # include <unistd.h>
@@ -198,6 +201,13 @@ void tracecompound( tsd_t *TSD, const streng *stem, int length,
 
    indent = TSD->systeminfo->cstackcnt + TSD->systeminfo->ctrlcounter;
    message = Str_makeTSD( stem->len + index->len + 30 + indent );
+#ifdef LXA_AMIGA
+   message->len = sprintf( message->value, "%.*s.%.*s", length, stem->value,
+                           index->len, index->value );
+   lxa_arexx_tracevalue( TSD, message->value, message->len, trch, printout ); /* LXA */
+   Free_stringTSD( message );
+   return;
+#endif
 
    sprintf( tt->tracestr, "       >%c> %%%ds  \"%%.%ds.%%.%ds\"",
                           trch, indent, length, index->len );
@@ -262,7 +272,9 @@ int intertrace( tsd_t *TSD )
    else if ( tt->notnow == 2 )
    {
       tt->notnow = 0;
+#ifndef LXA_AMIGA   /* LXA: no message */
       tracemsg( TSD );
+#endif
    }
    tt->traceflag = 1;
    retvalue1 = -1;
@@ -328,6 +340,13 @@ void tracenumber( tsd_t *TSD, const num_descr *num, char type )
    memset( &nd, 0, sizeof( num_descr ) );
    descr_copy( TSD, num, &nd );
    tmpstr = str_norm( TSD, &nd, NULL );
+#ifdef LXA_AMIGA
+   lxa_arexx_tracevalue( TSD, tmpstr->value, tmpstr->len, type, printout ); /* LXA */
+   if ( nd.num != NULL )
+      FreeTSD( nd.num );
+   Free_stringTSD( tmpstr );
+   return;
+#endif
    indent = TSD->systeminfo->cstackcnt + TSD->systeminfo->ctrlcounter;
    message = Str_makeTSD( 30 + indent + tmpstr->len );
    sprintf( tt->tracestr, "       >%%c> %%%ds  \"%%.%ds\"",
@@ -355,6 +374,10 @@ void tracebool( tsd_t *TSD, int value, char type )
    tt = (tra_tsd_t *)TSD->tra_tsd;
    if ( tt->traceflag || tt->quiet )
       return;
+#ifdef LXA_AMIGA
+   lxa_arexx_tracevalue( TSD, value ? "1" : "0", 1, 'O', printout ); /* LXA */
+   return;
+#endif
 
    indent = TSD->systeminfo->cstackcnt + TSD->systeminfo->ctrlcounter;
    message = Str_makeTSD( 35 + indent );
@@ -377,12 +400,20 @@ void tracevalue( tsd_t *TSD, const streng *str, char type )
     * ANSI 8.3.17 requires placeholders in PARSE to be traced with TRACE R
     */
    tmpch = TSD->currlevel->tracestat;
+#ifdef LXA_AMIGA
+   if ( type == '!' )   /* LXA: a command, also shown by TRACE C */
+      tmpch = tmpch == 'C' ? 'R' : tmpch;
+#endif
    if ( ( tmpch != 'I' ) && ( tmpch != 'R' ) )
       return;
 
    tt = (tra_tsd_t *)TSD->tra_tsd;
    if ( tt->traceflag || tt->quiet )
       return;
+#ifdef LXA_AMIGA
+   lxa_arexx_tracevalue( TSD, str->value, str->len, type, printout ); /* LXA */
+   return;
+#endif
 
    indent = TSD->systeminfo->cstackcnt + TSD->systeminfo->ctrlcounter;
    message = Str_makeTSD( str->len + 30 + indent );
@@ -415,6 +446,11 @@ void traceline( tsd_t *TSD, const treenode *thisptr, char tch, int offset )
 
    if ( ( thisptr->charnr < 0 ) || ( thisptr->lineno < 0 ) )
       return;
+#ifdef LXA_AMIGA
+   /* LXA: the clause as ARexx shows it */
+   lxa_arexx_traceline( TSD, thisptr, tch, offset, printout );
+   return;
+#endif
 
    switch ( tch )
    {
@@ -644,6 +680,8 @@ void set_trace_char( tsd_t *TSD, char ch2 )
          break ;
 
       case 'A':
+      case 'B':      /* LXA: Background */
+      case 'S':      /* LXA: Scan */
       case 'C':
       case 'E':
       case 'F':

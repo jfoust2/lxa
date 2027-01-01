@@ -1,0 +1,418 @@
+-- sel eof
+rc 10 26
+1
++++ Error 26 in line 2: Missing or unexpected END
+-- do eof
+rc 10 26
+1
++++ Error 26 in line 2: Missing or unexpected END
+-- proc end
+rc 0
+-- ow outside
+rc 10 21
++++ Error 21 in line 2: Unexpected ELSE or OTHERWISE
+-- end iter name
+rc 10 27
+1 1
++++ Error 27 in line 2: Symbol mismatch
+-- end for do n
+rc 10 27
+1
++++ Error 27 in line 2: Symbol mismatch
+-- end junk
+rc 10 40
+1
++++ Error 40 in line 2: Invalid variable name
+-- end expr
+rc 10 40
+1
++++ Error 40 in line 2: Invalid variable name
+-- signal in loop
+rc 0
+1
+o 2
+-- label dup
+rc 0
+1
+-- label only
+rc 0
+-- label str
+rc 10 41
++++ Error 41 in line 2: Invalid expression
+-- label num
+rc 0
+1
+-- c x=1 +
+rc 10 41
++++ Error 41 in line 2: Invalid expression
+-- c x=+
+rc 10 41
++++ Error 41 in line 2: Invalid expression
+-- c x=1,2
+rc 10 35
++++ Error 35 in line 2: Extraneous characters
+-- c say 1,2
+rc 10 35
++++ Error 35 in line 2: Extraneous characters
+-- c x=(1,2)
+rc 10 42
++++ Error 42 in line 2: Unbalanced parentheses
+-- c x=a b,c
+rc 10 35
++++ Error 35 in line 2: Extraneous characters
+-- c say ()
+rc 0
+
+z
+-- c say )1(
+rc 10 42
++++ Error 42 in line 2: Unbalanced parentheses
+-- c say (1))
+rc 10 42
++++ Error 42 in line 2: Unbalanced parentheses
+-- c say 1)
+rc 10 42
++++ Error 42 in line 2: Unbalanced parentheses
+-- c x='a''b'
+rc 0
+z
+-- c say 'a'5'b'
+rc 0
+a5b
+z
+-- c say 5'b'
+rc 0
+5b
+z
+-- c say a.5.b
+rc 0
+A.5.B
+z
+-- c say 1..2
+rc 0
+1..2
+z
+-- c say a@b #c $d !e _f
+rc 0
+A@B #C $D !E _F
+z
+-- c say a?b
+rc 0
+A?B
+z
+-- c say {
+rc 10 8
++++ Error 8 in line 2: Unrecognized token
+-- c say [1]
+rc 10 8
++++ Error 8 in line 2: Unrecognized token
+-- c say "a""b"
+rc 0
+a"b
+z
+-- c say 'a'b
+rc 10 8
++++ Error 8 in line 2: Unrecognized token
+-- c say '41'x
+rc 0
+A
+z
+-- c say '4'x
+rc 0
+
+z
+-- c say '41 4'x
+rc 10 8
++++ Error 8 in line 2: Unrecognized token
+-- c say '4 1'x
+rc 10 8
++++ Error 8 in line 2: Unrecognized token
+-- c say '01 1'b
+rc 10 8
++++ Error 8 in line 2: Unrecognized token
+-- c say '2'b
+rc 10 8
++++ Error 8 in line 2: Unrecognized token
+-- c say 'a' 'b'c
+rc 0
+a bC
+z
+-- c say 1;;;say 2
+rc 0
+1
+2
+z
+-- c ; ;say 2
+rc 0
+2
+z
+-- c say x:
+rc 10 41
++++ Error 41 in line 2: Invalid expression
+-- c 5
+rc 0
+z
+-- c '5'
+rc 0
+z
+-- c (5)
+rc 0
+z
+-- c -5
+rc 0
+z
+-- c a.b=5; say a.b
+rc 0
+5
+z
+-- c 5=5
+rc 0
+z
+-- c 5x=5
+rc 0
+z
+-- c a b=5
+rc 0
+z
+-- c say a = b = c
+rc 0
+0
+z
+-- c nop 5
+rc 10 35
++++ Error 35 in line 2: Extraneous characters
+-- c nop; say 1
+rc 0
+1
+z
+-- c leave
+rc 10 22
++++ Error 22 in line 2: Unexpected BREAK, LEAVE or ITERATE
+-- c iterate
+rc 10 22
++++ Error 22 in line 2: Unexpected BREAK, LEAVE or ITERATE
+-- c return 5
+rc 5 0
+-- c exit 5
+rc 5 0
+-- c exit 'a'
+rc 10 47
+-- c return
+rc 0
+-- c drop
+rc 10 31
++++ Error 31 in line 2: Symbol expected
+-- c drop 5
+rc 10 40
++++ Error 40 in line 2: Invalid variable name
+-- c drop a b; say a
+rc 0
+A
+z
+-- c say 1 - - 1
+rc 0
+2
+z
+-- c say 1 + -1
+rc 0
+0
+z
+-- c say ~ 1
+rc 0
+0
+z
+-- c say ^1
+rc 10 41
++++ Error 41 in line 2: Invalid expression
+-- c say \1
+rc 10 8
++++ Error 8 in line 2: Unrecognized token
+-- c say 1 ~= 2
+rc 0
+1
+z
+-- c say 1 \= 2
+rc 10 8
++++ Error 8 in line 2: Unrecognized token
+-- c say 1 ^= 2
+rc 10 41
++++ Error 41 in line 2: Invalid expression
+-- c say 1 <> 2 1 >< 2 1 ~< 2 1 ~> 2
+rc 10 41
++++ Error 41 in line 2: Invalid expression
+-- c say 1 == 1 1 ~== 1 1 >> 2 1 << 2
+rc 10 41
++++ Error 41 in line 2: Invalid expression
+-- c say 1 && 0
+rc 0
+1
+z
+-- c say 1 || 2 || 3
+rc 0
+123
+z
+-- c say 5//2 5%2 5/2
+rc 0
+1 2 2.5
+z
+-- c upper
+rc 10 31
++++ Error 31 in line 2: Symbol expected
+-- c upper a b; say a
+rc 0
+A
+z
+-- c numeric
+rc 10 34
++++ Error 34 in line 2: Required keyword missing
+-- c numeric digits
+rc 0
+z
+-- c numeric digits; say digits()
+rc 0
+9
+z
+-- c procedure
+rc 10 19
++++ Error 19 in line 2: Invalid PROCEDURE
+-- c call
+rc 10 32
++++ Error 32 in line 2: Symbol or string expected
+-- c call 5
+rc 10 15
++++ Error 15 in line 2: Function not found
+-- c signal
+rc 10 45
++++ Error 45 in line 2: Expression required
+-- c signal 5
+rc 10 30
++++ Error 30 in line 2: Label not found
+-- c signal on
+rc 10 34
++++ Error 34 in line 2: Required keyword missing
+-- c interpret
+rc 10 45
++++ Error 45 in line 2: Expression required
+-- c interpret ''
+rc 0
+z
+-- c interpret 'say 1;say 2'
+rc 0
+1
+2
+z
+-- c push
+rc 0
+z
+-- c parse
+rc 10 34
++++ Error 34 in line 2: Required keyword missing
+-- c parse arg
+rc 0
+z
+-- c parse var
+rc 10 37
++++ Error 37 in line 2: Invalid template
+-- c parse var x
+rc 0
+z
+-- c parse value
+rc 10 34
++++ Error 34 in line 2: Required keyword missing
+-- c parse value 5
+rc 10 34
++++ Error 34 in line 2: Required keyword missing
+-- c parse value 5 with a
+rc 0
+z
+-- c parse value with a
+rc 0
+z
+-- c arg
+rc 0
+z
+-- c say -1**2 -(1)**2
+rc 0
+0
+z
+-- readln nl end
+rc 0
+[a] 0
+[b] 0
+[] 1
+end 1 [] 1
+-- readln no nl
+rc 0
+[a] 0
+[b] 1
+end 1 [] 1
+-- readln empty
+rc 0
+[] 1
+end 1 [] 1
+-- readln only nl
+rc 0
+[] 0
+[] 1
+end 1 [] 1
+-- readln blank end
+rc 0
+[a] 0
+[] 0
+[] 1
+end 1 [] 1
+-- readch steps
+rc 0
+ab 0
+c 0
+ 1
+ 1
+ 1
+-- readch ones
+rc 0
+a 0
+b 0
+c 0
+ 1
+ 1
+-- readch exact
+rc 0
+abc 0  1
+-- lengths
+rc 0
+  3 *-* x=copies('ab',26);
+      >>> "ab"
+      >>> "26"
+      >>> "abababababababababababababababababababababababababab"
+  4 *-* x=copies('ab',27);
+      >>> "ab"
+      >>> "27"
+      >>> "ababababababababababababababababababababababababababab"
+  5 *-* x=copies('ab',28);
+      >>> "ab"
+      >>> "28"
+      >>> "ababababababababababababababababababababababababababab..."
+  6 *-* x=copies('abc',18);
+      >>> "abc"
+      >>> "18"
+      >>> "abcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabc"
+  7 *-* x=copies('abc',19);
+      >>> "abc"
+      >>> "19"
+      >>> "abcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabc..."
+  8 *-* x=copies('a',51);
+      >>> "a"
+      >>> "51"
+      >>> "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  9 *-* x=copies('a',53);
+      >>> "a"
+      >>> "53"
+      >>> "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+-- open default
+rc 0
+0 0 1 4 1
+1 abc 0 1 0 Xbc 1
+-- longline
+rc 0
+1000
+1000 0

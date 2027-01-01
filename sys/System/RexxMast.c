@@ -74,130 +74,29 @@ static BPTR client_dir(struct RexxMsg *rm)
     return DupLock(0);
 }
 
-/* ---- the interpreter pool ------------------------------------------------
- * Loading SYS:System/ARexx (Regina, ~500 KB) for every program took longer
- * than the program itself.  RexxMast keeps the seglists it has loaded: a
- * seglist whose process has ended runs the next program, after its data
- * and BSS hunks got back the contents they had right after LoadSeg(). */
-struct interp {
-    struct interp *next;
-    BPTR seg;
-    struct Process *proc;       /* running on it; NULL: idle */
-    UBYTE *snap;                /* hunks 2..n as loaded */
-    ULONG snap_size;
-};
+/* ---- the interpreter ------------------------------------------------------
+ * SYS:System/ARexx (Regina, 500 KB) is linked resident: every process makes
+ * its own copy of the data, the code is shared.  It is loaded with the
+ * first program and stays until RexxMast ends. */
+static BPTR interp_seg;
+static LONG interp_running;     /* processes on it */
 
-static struct interp *pool;
-
-#define HUNK_DATA(h) ((UBYTE *)BADDR(h) + 4)
-#define HUNK_SIZE(h) (((ULONG *)BADDR(h))[-1] - 8)
-
-/* copy the hunks after the code hunk to (save) or from the snapshot */
-static void interp_copy(struct interp *ip, BOOL save)
-{
-    BPTR h = *(BPTR *)BADDR(ip->seg);
-    UBYTE *p = ip->snap;
-
-    for (; h; h = *(BPTR *)BADDR(h)) {
-        ULONG n = HUNK_SIZE(h);
-        if (save)
-            CopyMem(HUNK_DATA(h), p, n);
-        else
-            CopyMem(p, HUNK_DATA(h), n);
-        p += n;
-    }
-}
-
-static struct interp *interp_new(void)
-{
-    struct interp *ip = AllocVec(sizeof(*ip), MEMF_PUBLIC | MEMF_CLEAR);
-    BPTR h;
-
-    if (!ip)
-        return NULL;
-    ip->seg = LoadSeg((STRPTR)LXA_REXX_INTERPRETER);
-    if (ip->seg) {
-        for (h = *(BPTR *)BADDR(ip->seg); h; h = *(BPTR *)BADDR(h))
-            ip->snap_size += HUNK_SIZE(h);
-        ip->snap = AllocVec(ip->snap_size ? ip->snap_size : 1, MEMF_PUBLIC);
-    }
-    if (!ip->seg || !ip->snap) {
-        if (ip->seg)
-            UnLoadSeg(ip->seg);
-        FreeVec(ip);
-        return NULL;
-    }
-    interp_copy(ip, TRUE);
-    return ip;
-}
-
-static void interp_free(struct interp *ip)
-{
-    UnLoadSeg(ip->seg);
-    FreeVec(ip->snap);
-    FreeVec(ip);
-}
-
-/* NP_ExitCode of an interpreter process: its seglist is idle again */
+/* NP_ExitCode of an interpreter process */
 static void interp_exit(void)
 {
-    struct Task *me = FindTask(NULL);
-    struct interp *ip;
-
     Forbid();
-    for (ip = pool; ip; ip = ip->next)
-        if (ip->proc == (struct Process *)me)
-            ip->proc = NULL;
+    interp_running--;
     Permit();
 }
 
-/* an idle seglist, ready to run (NULL: out of memory) */
-static struct interp *interp_get(void)
+/* RexxMast ends: wait for the last interpreter process */
+static void interp_free(void)
 {
-    struct interp *ip;
-
-    Forbid();
-    for (ip = pool; ip; ip = ip->next)
-        if (!ip->proc) {
-            ip->proc = (struct Process *)-1;    /* taken */
-            break;
-        }
-    Permit();
-    if (ip) {
-        interp_copy(ip, FALSE);
-        return ip;
-    }
-    ip = interp_new();
-    if (ip) {
-        ip->proc = (struct Process *)-1;
-        Forbid();
-        ip->next = pool;
-        pool = ip;
-        Permit();
-    }
-    return ip;
-}
-
-/* RexxMast ends: wait for the last interpreter process, free the pool */
-static void interp_free_all(void)
-{
-    struct interp *ip;
-    BOOL busy = TRUE;
-
-    while (busy) {
-        busy = FALSE;
-        Forbid();
-        for (ip = pool; ip; ip = ip->next)
-            if (ip->proc)
-                busy = TRUE;
-        Permit();
-        if (busy)
-            Delay(1);
-    }
-    while ((ip = pool)) {
-        pool = ip->next;
-        interp_free(ip);
-    }
+    while (interp_running > 0)
+        Delay(1);
+    if (interp_seg)
+        UnLoadSeg(interp_seg);
+    interp_seg = 0;
 }
 
 /* start an interpreter process for a program packet; the packet goes to
@@ -207,22 +106,22 @@ static BOOL launch(struct RexxMsg *rm)
 {
     struct RxsLib *rl = RexxSysBase;
     struct Process *pr;
-    struct interp *ip;
     BPTR dir;
 
-    ip = interp_get();
-    if (!ip)
+    if (!interp_seg)
+        interp_seg = LoadSeg((STRPTR)LXA_REXX_INTERPRETER);
+    if (!interp_seg)
         return FALSE;
     dir = client_dir(rm);
 
     Forbid();
     rl->rl_NumTask++;
-    pr = CreateNewProcTags(NP_Seglist, (ULONG)ip->seg,
+    pr = CreateNewProcTags(NP_Seglist, (ULONG)interp_seg,
                            NP_FreeSeglist, FALSE,
                            NP_ExitCode, (ULONG)interp_exit,
                            NP_Name, (ULONG)rl->rl_TaskName,
                            NP_Priority, rl->rl_TaskPri,
-                           NP_StackSize, 16384,
+                           NP_StackSize, LXA_REXX_STACK,
                            NP_Cli, TRUE,
                            NP_CommandName, (ULONG)"ARexx",
                            NP_Input, (ULONG)client_stream(rm, FALSE),
@@ -233,10 +132,9 @@ static BOOL launch(struct RexxMsg *rm)
                            TAG_DONE);
     if (pr) {
         pr->pr_Task.tc_UserData = (APTR)rm;
-        ip->proc = pr;
+        interp_running++;
     } else {
         rl->rl_NumTask--;
-        ip->proc = NULL;
     }
     Permit();
     if (!pr) {
@@ -441,7 +339,7 @@ int main(void)
         Delay(2);
     }
 
-    interp_free_all();
+    interp_free();
 
     Forbid();
     rexx->mp_Node.ln_Name = NULL;

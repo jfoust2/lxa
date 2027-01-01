@@ -18,6 +18,9 @@
  */
 
 #include "rexx.h"
+#ifdef LXA_AMIGA
+# include "lxa_arexx.h"
+#endif
 #include <stdio.h>
 #include <limits.h>
 #include <assert.h>
@@ -1537,8 +1540,17 @@ streng *str_norm( const tsd_t *TSD, num_descr *in, streng *trystr )
     * after the decimal is greater than 5 (ANSI page 52)
     * if ( ( exp >= ccns ) || ( abs(exp) > (2*ccns) ) )
     */
+#ifdef LXA_AMIGA
+   /* LXA: ARexx writes up to DIGITS places behind the zeros in full and
+    * drops trailing zeros in front of an exponent */
+   if ( ( exp < -ccns - 1 ) || ( exp >= ccns ) )
+   {
+      while ( in->size > 1 && in->num[in->size - 1] == '0' )
+         in->size--;
+#else
    if ( ( exp < -6 ) || ( exp >= ccns ) ) /* ANSI rules for displaying exponent */
    {
+#endif
       i = exp % 3;
       if ( ( TSD->currlevel->numform == NUM_FORM_ENG ) && i )
       {
@@ -2131,6 +2143,9 @@ static void string_div2( tsd_t *TSD, const num_descr *f, const num_descr *s,
          if ( !test_whole( TSD, r, 0 ) )
             finished = 0;
       }
+#ifdef LXA_AMIGA
+      finished = 1;  /* LXA: a quotient beyond DIGITS is rounded */
+#endif
       if ( !finished )
       {
          volatile char *fs, *ss;
@@ -2212,6 +2227,11 @@ void string_div( tsd_t *TSD, const num_descr *f, const num_descr *s,
    LOSTDIGITS_CHECK( f, ccns, left );
    LOSTDIGITS_CHECK( s, ccns, right );
 
+#ifdef LXA_AMIGA
+   /* LXA: the remainder is exact however long the quotient is */
+   if ( type == DIVTYPE_REMAINDER && f->exp - s->exp + 2 > ccns && f->exp - s->exp < 400 )
+      ccns = f->exp - s->exp + 2;
+#endif
    string_div2( TSD, f, s, r, r2, type, ccns );
 
    if ( r != NULL )

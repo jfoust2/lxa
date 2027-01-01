@@ -1,0 +1,56 @@
+CheckRexxMsg, no packet = FALSE
+GET A: 0 [1] length 1
+GET B.1: 0 [one] length 3
+GET B.i.x: 0 NULL
+GET B.1.X: 0 [two] length 3
+GET B.1.x: 0 NULL
+GET ST.5: 0 [def] length 3
+GET ST.: 0 [def] length 3
+GET N: 0 [1.50] length 4
+GET NIX: 0 NULL
+GET nix: 0 NULL
+GET a: 0 NULL
+GET B.2: 0 NULL
+GET RC: 0 [0] length 1
+GET SIGL: 0 NULL
+GET B.: 0 NULL
+GET 5: 0 NULL
+GET : 0 NULL
+GET A B: 40
+GET A+: 40
+GET .X: 0 NULL
+set NEW=value: 0
+set NEW=: 0
+set low=x: 0
+set A=a longer value with blanks : 0
+set C.1=c1: 0
+set C.a=ca: 0
+set C.X Y=cxy: 0
+set D.=all: 0
+set 5=x: 0
+set .X=x: 0
+set A-B=x: 40
+set E.1.2=e: 0
+set RESULT=r: 0
+set RC=77: 0
+get A: 0 NULL
+get B.1: 0 [one] length 3
+set LOC=inside: 0
+set B.1=changed: 0
+get B.1: 0 [changed] length 7
+get LOC: 0 NULL
+quit:
+-- the program
+[value]
+[] 0
+LOW LOW
+[a longer value with blanks ]
+c1 C.a longer value with blanks 
+ca
+cxy
+D.1 D.FOO
+e
+r
+0
+inside
+LOC

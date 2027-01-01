@@ -294,7 +294,13 @@
 #define SIGNAL_NOTREADY   4
 #define SIGNAL_SYNTAX     5
 #define SIGNAL_LOSTDIGITS 6
-#define SIGNALS           7
+/* LXA: ARexx conditions */
+#define SIGNAL_BREAK_C    7
+#define SIGNAL_BREAK_D    8
+#define SIGNAL_BREAK_E    9
+#define SIGNAL_BREAK_F   10
+#define SIGNAL_IOERR     11
+#define SIGNALS          12
 
 #define SIGTYPE_ON    0
 #define SIGTYPE_OFF   1

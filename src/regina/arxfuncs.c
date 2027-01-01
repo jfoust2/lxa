@@ -284,7 +284,15 @@ static proclevel setamilevel( tsd_t *TSD )
   {
     char txt[20];
 
+#ifdef LXA_AMIGA
+    {
+      int trace = TSD->trace_stat; /* LXA: a new level resets it */
+      atsd->amilevel = newlevel( TSD, NULL );
+      TSD->trace_stat = trace;
+    }
+#else
     atsd->amilevel = newlevel( TSD, NULL );
+#endif
 
     TSD->currlevel = atsd->amilevel;
 
@@ -429,6 +437,18 @@ static void rmfile( tsd_t *TSD, const streng *name )
  * See general documentation for more information
  * Functions implemented: OPEN, CLOSE, READCH, READLN, WRITECH, WRITELN, EOF, SEEK
  */
+#ifdef LXA_AMIGA
+/* LXA: the FILE behind SAY and PULL, by its ARexx name */
+static FILE *lxa_std_name( const streng *name )
+{
+  if ( name->len == 6 && !memcmp( name->value, "STDOUT", 6 ) )
+    return stdout;
+  if ( name->len == 5 && !memcmp( name->value, "STDIN", 5 ) )
+    return stdin;
+  return NULL;
+}
+#endif
+
 streng *arexx_open( tsd_t *TSD, cparamboxptr parm1 )
 {
   cparamboxptr parm2, parm3;
@@ -456,7 +476,7 @@ streng *arexx_open( tsd_t *TSD, cparamboxptr parm1 )
   if ( parm3==NULL
        || parm3->value==NULL
        || parm3->value->len==0 )
-    mode=0;
+    mode=1;  /* LXA: 'Read', an existing file */
   else switch( getoptionchar( TSD, parm3->value, "OPEN", 3, "", "WRA" ) )
   {
     case 'W':
@@ -479,7 +499,18 @@ streng *arexx_open( tsd_t *TSD, cparamboxptr parm1 )
 
 #ifdef LXA_AMIGA
   /* LXA: appending needs an existing file */
-  file = fopen( filename, mode == 2 ? "r+" : modestrings[mode] );
+  {
+    FILE *std = lxa_std_name( parm1->value );
+
+    if ( std )
+    {
+      file = freopen( filename, mode == 2 ? "r+" : modestrings[mode], std );
+      if ( file == NULL )
+        freopen( "NIL:", std == stdin ? "r" : "w", std );
+    }
+    else
+      file = fopen( filename, mode == 2 ? "r+" : modestrings[mode] );
+  }
   if ( file != NULL && mode == 2 )
     fseek( file, 0, SEEK_END );
 #else
@@ -507,6 +538,13 @@ streng *arexx_close( tsd_t *TSD, cparamboxptr parm1 )
   if ( file==NULL )
     return int_to_streng( TSD, 0 );
 
+#ifdef LXA_AMIGA
+  /* LXA: SAY writes to the file called STDOUT; without one it goes nowhere
+   * (the FILE itself must stay usable) */
+  if ( file == stdout || file == stdin )
+    freopen( "NIL:", file == stdin ? "r" : "w", file );
+  else
+#endif
   fclose( file );
   rmfile( TSD, parm1->value );
 
@@ -599,6 +637,19 @@ streng *arexx_seek( tsd_t *TSD, cparamboxptr parm1 )
   }
 
   pos = ftell( file );
+#ifdef LXA_AMIGA
+  /* LXA: a position outside the file is ignored */
+  {
+     long base = wench == SEEK_SET ? 0 : pos, size;
+     fseek( file, 0, SEEK_END );
+     size = ftell( file );
+     fseek( file, pos, SEEK_SET );
+     if ( wench == SEEK_END )
+        base = size;
+     if ( base + offset < 0 || base + offset > size )
+        return int_to_streng( TSD, pos );
+  }
+#endif
   if ( fseek( file, offset, wench ) != -1 )
   {
      pos = ftell( file );
@@ -622,8 +673,18 @@ streng *arexx_readch( tsd_t *TSD, cparamboxptr parm1 )
   if ( parm2==NULL )
   {
     char buffer[2] = { 0, 0 };
+    streng *ret1;
 
-    buffer[0] = (char)getc( file );
+    {
+      int c = getc( file );
+
+      if ( c == EOF )       /* LXA: nothing at the end of the file */
+        return nullstringptr();
+      ret1 = Str_makeTSD( 1 );
+      ret1->value[0] = (char) c;
+      ret1->len = 1;
+      return ret1;
+    }
 
     return Str_cre_TSD( TSD, buffer );
   }
@@ -651,6 +712,8 @@ streng *arexx_readch( tsd_t *TSD, cparamboxptr parm1 )
         */
        count = 0;
     }
+    if ( count > 0 )
+      clearerr( file );     /* LXA: EOF() needs a read that finds nothing */
     ret->len = count;
 
     return ret;
@@ -661,7 +724,8 @@ streng *arexx_readch( tsd_t *TSD, cparamboxptr parm1 )
 streng *arexx_readln( tsd_t *TSD, cparamboxptr parm )
 {
   FILE *file;
-  char buffer[1001];
+  streng *ret;
+  int c, len = 0;
 
   checkparam( parm, 1, 1, "READLN");
 
@@ -669,11 +733,21 @@ streng *arexx_readln( tsd_t *TSD, cparamboxptr parm )
   if ( file==NULL )
     exiterror( ERR_INCORRECT_CALL, 27, "READLN", tmpstr_of( TSD, parm->value ) );
 
-  fgets( buffer, 1001, file );
-  if ( buffer[strlen(buffer)-1]=='\n' )
-    buffer[strlen(buffer)-1]=0;
-
-  return Str_cre_TSD( TSD, buffer );
+  /* LXA: any content, at most 1000 characters; nothing at the end of the file */
+  ret = Str_makeTSD( 200 );
+  while ( len < 1000 && ( c = getc( file ) ) != EOF && c != '\n' )
+  {
+    if ( len >= ret->max )
+    {
+      streng *more = Str_makeTSD( ret->max * 2 );
+      memcpy( more->value, ret->value, len );
+      Free_stringTSD( ret );
+      ret = more;
+    }
+    ret->value[len++] = (char) c;
+  }
+  ret->len = len;
+  return ret;
 }
 
 
@@ -1150,7 +1224,7 @@ streng *arexx_import( tsd_t *TSD, cparamboxptr parm1 )
     len = streng_to_int( TSD, parm2->value, &error );
     if ( error )
       exiterror( ERR_INCORRECT_CALL, 11, "IMPORT", 2, tmpstr_of( TSD, parm2->value ) );
-    if ( len<=0 )
+    if ( len<0 )   /* LXA: 0 is a null string */
       exiterror( ERR_INCORRECT_CALL, 14, "IMPORT", 2, tmpstr_of( TSD, parm2->value ) );
   }
 

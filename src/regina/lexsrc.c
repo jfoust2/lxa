@@ -2286,8 +2286,8 @@ static yyconst short int yy_chk[6397] =
 # include "config.h"   /* LXA: LXA_AMIGA, before rexx.h includes it */
 #endif
 #ifdef LXA_AMIGA
-/* LXA: the large scanner buffers live on the heap (lxa_lex_buffers()), so
- * the data/BSS image RexxMast restores for each program stays small */
+/* LXA: the large scanner buffers are allocated for each program in the
+ * size it needs (lxa_get_buffers()) and freed after parsing it */
 static yy_state_type *yy_state_buf, *yy_state_ptr;
 #else
 static yy_state_type yy_state_buf[YY_BUF_SIZE + 2], *yy_state_ptr;
@@ -2340,6 +2340,9 @@ char *yytext;
  */
 
 #include "rexx.h"
+#ifdef LXA_AMIGA
+# include "lxa_arexx.h"
+#endif
 #include "yaccsrc.h"
 #include <string.h>
 #include <assert.h>
@@ -2382,12 +2385,27 @@ int retlength=0 ;
 char *retvalue ;
 static char *lxa_fill_line ;
 
-int lxa_lex_buffers( void )
+static int lxa_line_size ;
+static void lxa_free_buffers( void )
 {
-   yy_state_buf = malloc( ( YY_BUF_SIZE + 2 ) * sizeof( yy_state_type ) );
-   retvalue = malloc( BUFFERSIZE );
-   lxa_fill_line = malloc( BUFFERSIZE + 2 );
-   return yy_state_buf && retvalue && lxa_fill_line;
+   free( yy_state_buf ) ;
+   free( retvalue ) ;
+   free( lxa_fill_line ) ;
+   yy_state_buf = NULL ;
+   retvalue = lxa_fill_line = NULL ;
+}
+
+/* no line and no token is longer than the program */
+static int lxa_get_buffers( int len )
+{
+   int states = ( len < YY_BUF_SIZE ? len : YY_BUF_SIZE ) + 16 ;
+
+   lxa_free_buffers() ;
+   lxa_line_size = ( len < BUFFERSIZE ? len : BUFFERSIZE ) + 64 ;
+   yy_state_buf = malloc( states * sizeof( yy_state_type ) ) ;
+   retvalue = malloc( lxa_line_size ) ;
+   lxa_fill_line = malloc( lxa_line_size ) ;
+   return yy_state_buf && retvalue && lxa_fill_line ;
 }
 #else
 char retvalue[BUFFERSIZE] ;
@@ -6224,7 +6242,7 @@ static int fill_buffer( char *buf, int max_size )
    /* statics protected by regina_parser */
 #ifdef LXA_AMIGA
    char *line = lxa_fill_line ;
-# define FILL_LINE_SIZE ( BUFFERSIZE + 2 )
+# define FILL_LINE_SIZE lxa_line_size
 #else
    static char line[BUFFERSIZE+2] ; /* special buffer to allow max_size */
 # define FILL_LINE_SIZE sizeof(line)
@@ -6666,6 +6684,10 @@ static void fetch(tsd_t *TSD, FILE *fptr, const streng *str,
                   internal_parser_type *result)
 {
    init_it_all( TSD ) ;
+#ifdef LXA_AMIGA
+   if ( !lxa_get_buffers( str ? str->len : BUFFERSIZE ) )
+      exiterror( ERR_STORAGE_EXHAUSTED, 0 ) ;
+#endif
 
 #ifdef FLEX_SCANNER
    yy_init = 1 ;
@@ -6726,6 +6748,9 @@ static void fetch_protected( tsd_t * volatile TSD, FILE *fptr,
       fetch( TSD, fptr, str, result );
 
    TSD->in_protected = 0;
+#ifdef LXA_AMIGA
+   lxa_free_buffers();
+#endif
    THREAD_UNPROTECT( regina_parser )
 
    if ( !panicked )
@@ -6735,6 +6760,14 @@ static void fetch_protected( tsd_t * volatile TSD, FILE *fptr,
     * We got a fatal condition while fetching the input.
     */
    memset(result, 0, sizeof(internal_parser_type));
+#ifdef LXA_AMIGA
+   /* LXA: lxa_arexx_fetch() looks at the error first */
+   if ( lxa_arexx_parse_failed() )
+   {
+      result->result = 1;
+      return;
+   }
+#endif
 
    /*
     * FIXME: Currently no time to investigate it, but we have to do

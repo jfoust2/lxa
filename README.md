@@ -247,6 +247,23 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.30** (2026-12-31) - ARexx as on AmigaOS 3.1, Art Department Professional's scripts, parent paths, `SER:` and `PAR:`.
+
+1,841 ARexx scripts from Amiga disks were run on AmigaOS 3.1 and on lxa with a stand-in for the programs they control. 1,315 gave the same result before, 1,730 do now. What is left are endless loops stopped at a different point, random numbers, the clock and memory addresses, and a few C header files that are no scripts.
+
+- Art Department Professional 2 and the scripts of its frame editor FRED: 28 scripts were run with the real program on both systems. 18 gave the same pictures, log and messages, except for the time in the file header. The other ten use operators built for a math coprocessor, which the 3.1 reference machine does not have; they could not be compared.
+- rexxsyslib.library: 44 functions that ARexx's include files document and 3.1's fd file calls private (`StcToken`, `StrcmpU`, `CVa2i`, `OpenF`, `AddClipNode` ...). Programs can read and set variables of the script that controls them with `GetRexxVar()` and `SetRexxVar()`; they wrote into foreign memory before (probes `rexx/strings`, `rexx/nodes`, `rexx/doscalls`, `rexx/vars`).
+- ARexx: a running program takes about 400 KB instead of 1.3 MB, and all of them share one copy of the interpreter. Function calls may nest as deep as memory allows; lxa crashed after about 40 (probe `rexx/deep`).
+- exec: the interrupt stack is no longer free memory. When a program had taken all fast RAM, the next process was overwritten (probe `exec/sysstack`).
+- dos: `System()` with `SYS_Asynch` closes the files it was given when the command ends; they stayed open, and what was written to them could not be read (probe `dos/asyncout`).
+- ARexx: a mistake in a program is an error only when the clause is reached, with 3.1's error number and line; programs with a mistake in an unused part now run. A clause has the number of the line it ends in.
+- ARexx: new or corrected clauses: `BREAK`, `ECHO`, `SHELL`, `DO FOR n`, `PARSE NUMERIC`, `SIGNAL ON BREAK_C` to `BREAK_F` and `IOERR`, `CALL 'name'(args)`, and expressions such as `5=5` used as a command.
+- ARexx: an error in a function goes on in the clause that called it, where `SIGNAL ON SYNTAX` can catch it. `SIGNAL` inside `INTERPRET` no longer returns to the old place afterwards.
+- ARexx: `DATE()`, `TIME()`, `TRUNC()`, `STRIP()`, `WORD()`, `C2D()`, `X2D()`, `XRANGE()`, `SOURCELINE()`, `READLN()`, `READCH()`, `EOF()` and number formatting give 3.1's results. Waiting with `DO WHILE TIME('E') < n` ends, and Ctrl-C stops a `DO` with nothing in it. `SAY` after `CLOSE('STDOUT')` no longer crashes.
+- ARexx: `TRACE` output has 3.1's layout (probes `rexx/language2`, `rexx/functions`, `rexx/functions2`, `rexx/trace`: 392 small programs).
+- dos: two slashes in a path mean the parent drawer anywhere in it (`Drawings//Textures/x`), also behind an assign, and there is nothing above the root of a volume: a path can no longer leave the folder a volume stands for. `name/` opens a file (probe `dos/parentpath`).
+- dos: `SER:` and `PAR:` can be opened, each once at a time; what is written goes nowhere. lxa asked for a volume of that name. `IsInteractive()` returns -1 (probe `dos/portfiles`).
+
 **Version 0.17.29** (2026-12-31) - `rexxsupport.library`, and ARexx details compared with AmigaOS 3.1.
 
 - New disk library `rexxsupport.library`, the ARexx support library of Workbench 3.1, with all 23 functions: message ports (`OPENPORT`, `WAITPKT`, `GETPKT`, `GETARG`, `TYPEPKT`, `REPLY`, `FORWARD`, `CLOSEPORT`), files (`SHOWDIR`, `STATEF`, `MAKEDIR`, `DELETE`, `RENAME`), system lists (`SHOWLIST`), memory and addresses, `FORBID`/`PERMIT` and `DELAY`. Results and error numbers are 3.1's (probe `rexx/support`). Packets a program leaves unanswered are returned with code 10 when it closes the port or ends, and `HI` stops a program waiting in `WAITPKT()`. `FORWARD()` to an existing port crashes 3.1; here it works.

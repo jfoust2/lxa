@@ -1,0 +1,4 @@
+bounds set = TRUE
+at least 4 KB = TRUE
+in memory = TRUE
+free chunks inside = 0

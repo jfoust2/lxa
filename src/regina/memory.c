@@ -169,7 +169,15 @@ typedef struct memhead
  * memory is wasted, and vice versa. The 'right' size is dependent on
  * your machine, rexx scripts and your personal taste.
  */
+#ifdef LXA_AMIGA
+/* LXA: every size in use claims a whole chunk; 32 KB chunks made the
+ * smallest program take 1.1 MB */
+#define CHUNK_SIZE 4096
+#define CHUNK_SHIFT 12
+#else
 #define CHUNK_SIZE (8192*4) /* JO - was 8192 */
+#define CHUNK_SHIFT 15
+#endif
 
 /*
  * MAX_INTERNAL_SIZE is the max size of individual pieces of memory
@@ -177,7 +185,11 @@ typedef struct memhead
  * it will just forward the request to malloc()/free(). Note that
  * this value should be less than or equal to CHUNK_SIZE.
  */
+#ifdef LXA_AMIGA
+#define MAX_INTERNAL_SIZE 1024
+#else
 #define MAX_INTERNAL_SIZE (8192*3) /* JO - was 4096 */
+#endif
 
 /*
  * MEMINFO_HASHSIZE is the size of the 'hashtable' used to find the size
@@ -219,7 +231,7 @@ typedef struct memhead
  * 8192*4 == 1<<15
  * JO was 13
  */
-#define mem_hash_func(a) (((a)>>15)%MEMINFO_HASHSIZE)
+#define mem_hash_func(a) (((a)>>CHUNK_SHIFT)%MEMINFO_HASHSIZE)
 
 /*
  * Here are the list of the 'approved' sizes. Memory is only allocatable

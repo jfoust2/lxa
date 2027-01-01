@@ -287,6 +287,11 @@ streng *buildtinfunc( tsd_t *TSD, nodeptr thisptr )
 
       if (thisptr->u.func)
          func = thisptr->u.func ;
+#ifdef LXA_AMIGA
+      /* LXA: functions with ARexx's own rules (lxa_bifs.c) */
+      else if ( ( thisptr->u.func = lxa_arexx_own_bif( thisptr->name ) ) != NULL )
+         func = thisptr->u.func ;
+#endif
       else
       {
          mid = 0 ;  /* to keep the compiler happy */
@@ -441,6 +446,11 @@ paramboxptr initplist( tsd_t *TSD, cnodeptr thisptr )
          currnt->dealloc = 1;
          currnt->value = evaluate( TSD, thisptr->p[0], NULL );
       }
+#ifdef LXA_AMIGA
+      /* LXA: TRACE RESULTS shows the arguments */
+      if ( TSD->trace_stat == 'R' && currnt->value )
+         tracevalue( TSD, currnt->value, '>' ) ;
+#endif
    }
 #ifdef TRACEMEM
    TSD->listleaked_params = first ;
@@ -642,6 +652,10 @@ char getonechar( tsd_t *TSD, const streng *text, const char *bif, int argnum )
 {
    if ( !text )
       exiterror( ERR_INCORRECT_CALL, 23, bif, argnum, "" )  ;
+#ifdef LXA_AMIGA
+   /* LXA: ARexx takes the first character, a blank for a null string */
+   return Str_len( text ) ? text->value[0] : ' ' ;
+#endif
    if ( Str_len( text ) != 1 )
       exiterror( ERR_INCORRECT_CALL, 23, bif, argnum, tmpstr_of( TSD, text ) ) ;
 

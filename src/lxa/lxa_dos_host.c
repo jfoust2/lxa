@@ -1352,6 +1352,14 @@ static bool _is_printer_path(const char *amiga_path)
     return !strncasecmp(amiga_path, "PRT:", 4);
 }
 
+/* SER: and PAR: are files with nothing at the other end: what is written is
+ * gone, reading finds the end.  Each can be open once; the handler refuses
+ * everything else without an error code (probe dos/portfiles). */
+static int _port_of_path(const char *amiga_path)
+{
+    return !strncasecmp(amiga_path, "SER:", 4) ? 2 : !strncasecmp(amiga_path, "PAR:", 4) ? 3 : 0;
+}
+
 #define MAX_DEVICE_FDS 1024
 static uint8_t g_fd_interactive[MAX_DEVICE_FDS];
 
@@ -1419,8 +1427,17 @@ int _dos_open (uint32_t path68k, uint32_t accessMode, uint32_t fh68k)
          * every RAW: Open() corrupt memory) */
         DPRINTF (LOG_DEBUG, "lxa: _dos_open(): CON:/RAW: window, path=%s\n", amiga_path);
     }
-    else if (_is_printer_path (amiga_path))
+    else if (_is_printer_path (amiga_path) || _port_of_path (amiga_path))
     {
+        int port = _port_of_path (amiga_path);
+
+        for (int i = 0; port && i < MAX_DEVICE_FDS; i++)
+            if (g_fd_interactive[i] == port)
+            {
+                m68k_write_memory_32 (fh68k+40, 0);
+                return 1;
+            }
+
         int fd = lxa_fd_virtualize(open ("/dev/null", O_RDWR));
         if (fd < 0)
         {
@@ -1428,7 +1445,7 @@ int _dos_open (uint32_t path68k, uint32_t accessMode, uint32_t fh68k)
             return ERROR_NO_FREE_STORE;
         }
         if (fd < MAX_DEVICE_FDS)
-            g_fd_interactive[fd] = 1;
+            g_fd_interactive[fd] = port ? port : 1;
         m68k_write_memory_32 (fh68k+36, fd);                // fh_Args
         m68k_write_memory_32 (fh68k+32, FILE_KIND_REGULAR); // fh_Func3
         return 0;
@@ -2710,8 +2727,8 @@ uint32_t _dos_lock(uint32_t name68k, int32_t mode)
         return 0;
     }
 
-    if (_is_printer_path(amiga_path)) {
-        g_dos_last_error = ERROR_ACTION_NOT_KNOWN;
+    if (_is_printer_path(amiga_path) || _port_of_path(amiga_path)) {
+        g_dos_last_error = _port_of_path(amiga_path) ? 0 : ERROR_ACTION_NOT_KNOWN;
         return 0;
     }
 
@@ -2733,6 +2750,12 @@ uint32_t _dos_lock(uint32_t name68k, int32_t mode)
         return 0;
     }
     DPRINTF(LOG_DEBUG, "lxa: _dos_lock: OK '%s' -> '%s'\n", amiga_path, linux_path);
+
+    /* the lock's own name has no parent references ("a//b") in it */
+    char plain_path[PATH_MAX];
+    if ((strstr(amiga_path, "//") || strstr(amiga_path, ":/")) &&
+        vfs_path_to_amiga(linux_path, plain_path, sizeof(plain_path)))
+        amiga_path = plain_path;
 
     if (_lock_collides(st.st_dev, st.st_ino, mode)) {
         g_dos_last_error = ERROR_OBJECT_IN_USE;
@@ -3442,6 +3465,11 @@ int _dos_deletefile(uint32_t name68k)
     char linux_path[PATH_MAX];
     
     DPRINTF(LOG_DEBUG, "lxa: _dos_deletefile(): amiga_path=%s\n", amiga_path);
+
+    if (_port_of_path(amiga_path)) {
+        g_dos_last_error = 0;
+        return 0;
+    }
     
     if (!vfs_resolve_path(amiga_path, linux_path, sizeof(linux_path))) {
         _dos_path2linux(amiga_path, linux_path, sizeof(linux_path));

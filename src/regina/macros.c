@@ -18,6 +18,9 @@
  */
 
 #include "rexx.h"
+#ifdef LXA_AMIGA
+# include "lxa_arexx.h"
+#endif
 #include "rxiface.h"
 
 #include <stdio.h>
@@ -339,7 +342,11 @@ streng *execute_external( tsd_t * volatile TSD, const streng *command,
       TSD->currlevel->args = args;
       TSD->currentnode = NULL;
 
+#ifdef LXA_AMIGA
+      lxa_arexx_fetch_file( TSD, fptr, &parsing ); /* LXA: lxa_prep.c */
+#else
       fetch_file( TSD, fptr, &parsing );
+#endif
       if ( fptr != stdin )
          fclose( fptr );
       if ( parsing.result == 0 )
@@ -419,7 +426,11 @@ internal_parser_type enter_macro( tsd_t *TSD, const streng *source,
 {
    internal_parser_type parsing;
 
+#ifdef LXA_AMIGA
+   lxa_arexx_fetch( TSD, source->value, source->len, &parsing ); /* LXA: lxa_prep.c */
+#else
    fetch_string( TSD, source, &parsing );
+#endif
    if (parsing.result != 0)
    {
       exiterror( ERR_YACC_SYNTAX, 1, parsing.tline ) ;

@@ -381,6 +381,19 @@ static bool resolve_case(const char *base, const char *component, char *resolved
     return found;
 }
 
+/* Is the directory on a volume, below its root? */
+static bool vfs_is_below_volume(const char *path)
+{
+    if (vfs_is_volume_root(path))
+        return false;
+    for (drive_map_t *m = g_drive_maps; m; m = m->next) {
+        size_t n = strlen(m->linux_path);
+        if (strncmp(path, m->linux_path, n) == 0 && path[n] == '/')
+            return true;
+    }
+    return false;
+}
+
 /* Helper function to resolve a path from a given root directory.
  * Returns true if the path exists, false otherwise.
  * If the last component doesn't exist but the parent does, still returns true
@@ -392,15 +405,44 @@ static bool resolve_path_from_root(const char *root, const char *relative_path,
     strncpy(work_path, root, sizeof(work_path));
     work_path[sizeof(work_path) - 1] = '\0';
     
-    char *path_copy = strdup(relative_path);
-    if (!path_copy) return false;
-    
-    char *saveptr;
-    char *comp = strtok_r(path_copy, "/", &saveptr);
-    
-    bool error = false;
-    while (comp) {
-        if (strlen(comp) == 0 || strcmp(comp, ".") == 0) {
+    /* A '/' ends a name; one where a name should start (two in a row, or
+     * the first character) means the parent of what is there so far.  The
+     * root of a volume has no parent (AmigaOS 3.1, probe dos/parentpath). */
+    const char *p = relative_path;
+    bool missing = false;       /* work_path's last name does not exist */
+
+    while (*p) {
+        char comp[PATH_MAX], next_step[PATH_MAX];
+        size_t len = strcspn(p, "/");
+        bool up = len == 0;
+
+        if (len >= sizeof(comp))
+            return false;
+        if (missing) {          /* something below or above a missing object */
+            if (relative_path[0] != '/' && !strstr(relative_path, "//"))
+                return false;
+            /* the host would read "a//b" as "a/b" */
+            int n = snprintf(linux_path, maxlen, "%s/.lxa-no-parent/none", root);
+            return n > 0 && (size_t)n < maxlen;
+        }
+        memcpy(comp, p, len);
+        comp[len] = '\0';
+        p += len;
+        if (*p == '/')
+            p++;
+
+        if (up) {
+            char *last_slash = strrchr(work_path, '/');
+
+            if (strcmp(work_path, root) == 0 ? !vfs_is_below_volume(root) : vfs_is_volume_root(work_path)) {
+                /* above the root: a name that cannot exist, so that every
+                 * operation reports "object not found" */
+                int n = snprintf(linux_path, maxlen, "%s/.lxa-no-parent/none", root);
+                return n > 0 && (size_t)n < maxlen;
+            }
+            if (last_slash && last_slash != work_path)
+                *last_slash = '\0';
+        } else if (strcmp(comp, ".") == 0) {
             // skip
         } else if (strcmp(comp, "..") == 0) {
             char *last_slash = strrchr(work_path, '/');
@@ -408,34 +450,17 @@ static bool resolve_path_from_root(const char *root, const char *relative_path,
                 *last_slash = '\0';
             }
         } else {
-            char next_step[PATH_MAX];
-            if (resolve_case(work_path, comp, next_step, sizeof(next_step))) {
-                strncpy(work_path, next_step, sizeof(work_path));
-            } else {
-                /* Component not found - check if this is the last component */
-                char *next_comp = strtok_r(NULL, "/", &saveptr);
-                if (next_comp) {
-                    /* Not the last component - intermediate directory doesn't exist */
-                    error = true;
-                    break;
-                } else {
-                    /* Last component - append it and return (might be creating file) */
-                    int n = snprintf(next_step, sizeof(next_step), "%s/%s", work_path, comp);
-                    if (n >= (int)sizeof(next_step)) {
-                        error = true;
-                        break;
-                    }
-                    strncpy(work_path, next_step, sizeof(work_path));
-                }
-                break;
+            if (!resolve_case(work_path, comp, next_step, sizeof(next_step))) {
+                /* the last name may be a file about to be created */
+                int n = snprintf(next_step, sizeof(next_step), "%s/%s", work_path, comp);
+                if (n >= (int)sizeof(next_step))
+                    return false;
+                missing = true;
             }
+            strncpy(work_path, next_step, sizeof(work_path));
         }
-        comp = strtok_r(NULL, "/", &saveptr);
     }
-    
-    free(path_copy);
-    if (error) return false;
-    
+
     strncpy(linux_path, work_path, maxlen);
     linux_path[maxlen - 1] = '\0';
     return true;
