@@ -1,0 +1,70 @@
+-- help not asked for
+g1:
+window:
+switched on: a:help window a=0xffff
+-- help
+window:
+window again:
+g1: a:help g1=0xffff
+g1 again:
+g2 without: a:help window a=0xffff
+g3 custom: a:help g3=0x0007 asked
+g3 again: asked
+g4 disabled: a:help g4=0xffff
+plain: a:help window a=0xffff
+close: a:help close=0xffff
+title: a:help drag=0xffff
+depth: a:help depth=0xffff
+zoom: a:help zoom=0xffff
+size: a:help size=0xffff
+border: a:help window a=0xffff
+window b: b:help window b=0xffff
+b's close: b:help close=0xffff
+screen: a:help nothing=0xffff
+screen again:
+g3 answers -1: a:help g3=0xffff asked
+window: a:help window a=0xffff
+g3 answers 0x12345: a:help g3=0x2345 asked
+window: a:help window a=0xffff
+g3 answers 0: asked
+g1: a:help g1=0xffff
+button down:
+window, button held:
+button up: a:help window a=0xffff
+help key:
+-- both windows
+g1: a:help g1=0xffff
+window b: b:help window b=0xffff
+window: a:help window a=0xffff
+b active without help:
+g1:
+off:
+window:
+g1:
+-- menus
+active: a:help g1=0xffff
+menu:
+help key on the title: a:menuhelp 0xffe0
+menu button up:
+item one:
+help key: a:menuhelp 0xf800
+menu button up:
+item two, disabled:
+help key: a:menuhelp 0xf820 a:help close=0xffff
+menu button up:
+beside the menu:
+help key: a:menuhelp 0xffe0 a:help window a=0xffff
+menu button up:
+no menus, help key: a:menuhelp 0xffff
+menu button up:
+-- groups
+window: a:help window a=0xffff
+b of the same group: b:help window b=0xffff
+b's close: b:help close=0xffff
+window: a:help window a=0xffff
+b of another group: a:help nothing=0xffff
+b's close:
+window: a:help window a=0xffff
+b with a's group: b:help window b=0xffff
+window: a:help window a=0xffff
+b, both without a group: a:help nothing=0xffff

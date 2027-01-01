@@ -1,0 +1,54 @@
+opened:
+  message Active data NULL size 0 type 0 returns 0 0
+at first list 1 locked
+LoadXRef RAM:a.xref = 1, IoErr 0
+a list 1 locked
+  type 1 pri 0 node zebra() file RAM:t.guide name zebra() line 4 df NULL
+  type 2 pri 0 node apple file t.guide name apple line 0 df NULL
+  type 8 pri 0 node Two file RAM:t.guide name Two line 7 df NULL
+LINK zebra(): "The main page" 0,11 640x245 0 20 2 0 614 100
+ :
+  message CmdReply data "LINK zebra()" size 65 type 0 returns 0 0
+LINK apple: "Couldn't open apple" 0,11 640x245 0 20 2 0 614 100
+ :
+  message CmdReply data "LINK apple" size 63 type 0 returns 0 0
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+LINK bare: "Couldn't open bare" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK bare" size 62 type 0 returns 0 0
+LINK other: "Couldn't open other" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK other" size 63 type 0 returns 0 0
+LoadXRef RAM:b.xref = 1, IoErr 0
+a and b list 1 locked
+  type 1 pri 0 node zebra() file RAM:t.guide name zebra() line 4 df NULL
+  type 2 pri 0 node apple file t.guide name apple line 0 df NULL
+  type 8 pri 0 node Two file RAM:t.guide name Two line 7 df NULL
+  type 0 pri 0 node other file RAM:u.guide name other line 1 df NULL
+LINK other: "other" 0,11 640x245 0 20 3 0 614 56
+ :
+  message CmdReply data "LINK other" size 63 type 0 returns 0 0
+LINK apple: "apple" 0,11 640x245 0 20 1 0 614 56
+ :
+  message CmdReply data "LINK apple" size 63 type 0 returns 0 0
+LoadXRef RAM:b.xref = 2, IoErr 0
+LoadXRef RAM:c.xref = 0, IoErr 0
+LoadXRef RAM:none.xref = 0, IoErr 205
+LoadXRef t.guide = 0, IoErr 205
+with a lock = 1, IoErr 0
+NULL = 0, IoErr 210
+expunged list 1 locked
+LINK other: "other" 0,11 640x245 0 20 3 0 614 56
+ :
+  message CmdReply data "LINK other" size 63 type 0 returns 0 0
+-- attributes
+0: set = 0, IoErr 0
+1: set = 1, IoErr 0
+2: set = 0, IoErr 0
+3: set = 0, IoErr 0
+4: set = 0, IoErr 0
+5: set = 0, IoErr 0
+6: set = 0, IoErr 0
+lock set same twice

@@ -1,0 +1,84 @@
+opened:
+  message Active data NULL size 0 type 0 returns 0 0
+open: "Second" 0,11 640x245 0 20 1 0 614 24
+minimize: "Second" 0,11 80x48 0 0 1 0 54 24
+maximize: "Second" 0,0 640x256 0 21 1 0 614 24
+normal: "Second" 0,0 640x215 0 17 1 0 614 24
+minimize: "Second" 0,0 80x48 0 0 1 0 54 24
+normal: "Second" 0,0 640x215 0 17 1 0 614 24
+sized: "Second" 0,20 440x115 0 6 1 0 414 24
+moved and sized: "Second" 0,20 440x115 0 6 1 0 414 24
+maximize: "Second" 0,0 640x256 0 21 1 0 614 24
+normal: "Second" 0,0 640x215 0 17 1 0 614 24
+save as defaults: "Second" 0,0 640x215 0 17 1 0 614 24
+  ENVARC: AmigaGuide 2
+  ENVARC: Sys 2
+  ENVARC:AmigaGuide/Workbench = 02 80 01 00 00 00 00 00 02 66 00 c0 00 00 00 00 00 00 00 00 00 00 00 0b 01 40 00 de
+  also in ENV:
+opened again: "Second" 0,0 640x215 0 17 1 0 614 24
+320x256 screen: "Second" 0,10 315x246 0 19 1 0 294 24
+  borders 4 11 13 11
+    -16,0 18x11
+    -33,0 18x11
+    -12,-10 13x11
+    0,0 15x11
+    0,0 0x10
+    -44,-10 16x11
+    -12,-32 13x11
+    -28,-10 16x11
+    -12,-21 13x11
+    3,-8 -49x7
+    -8,12 5x-46
+    6,12 -21x-24
+320x200 screen: "Second" 0,10 315x190 0 13 1 0 294 24
+  borders 4 11 13 11
+    -16,0 18x11
+    -33,0 18x11
+    -12,-10 13x11
+    0,0 15x11
+    0,0 0x10
+    -44,-10 16x11
+    -12,-32 13x11
+    -28,-10 16x11
+    -12,-21 13x11
+    3,-8 -49x7
+    -8,12 5x-46
+    6,12 -21x-24
+400x256 screen: "Second" 0,10 315x246 0 19 1 0 294 24
+  borders 4 11 13 11
+    -16,0 18x11
+    -33,0 18x11
+    -12,-10 13x11
+    0,0 15x11
+    0,0 0x10
+    -44,-10 16x11
+    -12,-32 13x11
+    -28,-10 16x11
+    -12,-21 13x11
+    3,-8 -49x7
+    -8,12 5x-46
+    6,12 -21x-24
+640x200 screen: "Second" 0,11 640x189 0 15 1 0 614 24
+  borders 4 11 18 10
+640x512 screen: "Second" 0,11 640x501 0 46 1 0 614 24
+  borders 4 11 18 10
+700x300 screen: "Second" 0,11 640x245 0 20 1 0 614 24
+  borders 4 11 18 10
+1000x400 screen: "Second" 0,11 640x245 0 20 1 0 614 24
+  borders 4 11 18 10
+500x256 screen: "Second" 0,11 500x245 0 19 1 0 474 24
+  borders 4 11 18 10
+    -22,0 24x11
+    -45,0 24x11
+    -17,-9 18x10
+    0,0 20x11
+    0,0 0x10
+    -49,-9 16x10
+    -17,-31 18x11
+    -33,-9 16x10
+    -17,-20 18x11
+    3,-7 -54x6
+    -13,12 10x-45
+    6,12 -26x-23
+310x256 screen: "Second" 0,10 305x246 0 19 1 0 284 24
+  borders 4 11 13 11

@@ -39,7 +39,7 @@ lxa has a strong core: a 68030 CPU, about 150k lines of library code, a host-sid
 2. **The clock is non-deterministic.** VBlank comes from `SIGALRM` (`lxa.c:226`), and timer.device and DateStamp read `gettimeofday`. That is the root cause of flaky tests, of the very generous cycle budgets (AGENTS §6.6), and of goldens that cannot be pixel-exact.
 3. **Depth-first and symptom-driven.** A single DPaint dialog produced eight phases (153–158). The rendering defects behind it, such as gadget imagery, bevels and ghosting, should have been found all at once by a systematic gallery compared against the real OS.
 4. **Facades break the "no stubs" mandate, and nothing tracks them.**
-   - commodities.library, rexxsyslib.library and amigaguide.library are entirely stubbed.
+   - commodities.library, rexxsyslib.library and amigaguide.library are entirely stubbed. (All three are complete since 0.17.33.)
    - There are no datatype classes, and the BOOPSI class set is incomplete (frameiclass, itexticlass, frbuttonclass, groupgclass, fillrectclass, pointerclass are missing).
    - These are absent: lowlevel, nonvolatile and bullet libraries; battclock, misc, potgo and disk resources; and trackdisk I/O.
    - `AttnFlags` hides the FPU, and the chip revision is reported inconsistently (`exec.c:5765` says ECS, `lxa_graphics.c:9314` says AA).
@@ -177,11 +177,12 @@ The order below is provisional. After Phase 231/232 it is re-sorted by how often
 - [x] text and ascii classes (0.17.32, probes `datatypes/text`, `textwin`, `textmouse`, `textwrap`, `bytes`, `redraw`). A text file is `ascii.datatype` < `text.datatype` < `datatypesclass`.
 - [ ] sound, 8svx, animation and anim classes, and printing (`PrintDTObjectA`, `DTM_PRINT`). On 3.1 memory objects of the groups text, sound and animation are `ascii.datatype`, `sound.datatype` and `animation.datatype`; an unusable 8SVX file fails with 2008. Extend probe `datatypes/types` with them.
 - [ ] (from Phase 252) MaxonCPP's about window "Über MaxonDev4.0" opens since groupgclass exists, but at 298x163 instead of 3.1's 462x204 and it closes before the snapshot: its size comes from the picture datatype object it adds (`AddDTObject`). Promote `tests/scenarios/apps/maxoncpp-about.yaml` as a golden once it matches.
-- [ ] Gate: MultiView-equivalent scenarios (ILBM, text) match the reference. Workbench 3.1's MultiView shows a text and an ILBM as on 3.1 (0.17.32, compared by hand); make it a golden with `wb31: true`. Open there: three short clicks on an arrow scroll a picture 6 rows on lxa and 9 on 3.1.
+- [ ] Gate: MultiView-equivalent scenarios (ILBM, text) match the reference. Workbench 3.1's MultiView shows a text and an ILBM as on 3.1 (0.17.32, compared by hand); make it a golden with `wb31: true`. Arrows repeat with the tick since 0.17.33: short clicks scroll 2 or 3 rows on both systems, depending on when in the tick they come, so a golden must not click arrows.
 
 ### Phase 254 — amigaguide.library + amigaguide.datatype
-- [ ] Open, display and navigate guides; synchronous and asynchronous APIs. AROS as a reference only, own code.
-- [ ] Gate: an app's Help menu opens its guide, matching the reference.
+- [x] Open, display and navigate guides; synchronous and asynchronous APIs, contexts, cross references, hosts, ARexx (0.17.33, probes `amigaguide/*`, `datatypes/guide*`). Own code, written from probes and the published autodocs.
+- [x] Gate: an app's Help opens its guide, matching the reference: Commodore's example `aghelp` (gadget help, Help key) is pixel-identical except for the pointer (0.17.33, compared by hand).
+- [ ] Left: printing (with Phase 253), the titles and texts of the About requester, the library's file requesters and the zoom box of a window with saved defaults are not compared with 3.1. `SHOWNODE` of the ARexx functions scrolls to its line on lxa; the one test on 3.1 showed the top of the page.
 
 ### Phase 255 — Missing libraries, resources & exec/dos slots
 - [ ] C:Mount and DOS handler loading (deferred from Phase 221).

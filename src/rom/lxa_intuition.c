@@ -291,6 +291,8 @@ static void _free_screen_sys_gadgets(struct Screen *screen);
 static BOOL g_string_reuse;
 static void _string_gadget_enter(struct Gadget *gad);
 static VOID _string_gadget_leave(struct Window *window, struct Gadget *gad);
+static void _end_string_input(struct Window *window);
+static void _cg_goinactive(BOOL abort);
 static VOID _intuition_gadget_domain(struct Window *window, struct IBox *domain);
 /* Forward declaration for internal string gadget key handling */
 static BOOL _handle_string_gadget_key(struct Gadget *gad, struct Window *window, 
@@ -1748,6 +1750,7 @@ VOID _intuition_SizeWindow(register struct IntuitionBase *IntuitionBase __asm("a
 static struct Gadget *g_active_gadget;
 static struct Window *g_active_window;
 /* BOOPSI custom gadget input (Phase 252, defined before _intuition_ProcessInputEvents) */
+static struct Window *g_cg_win;
 static BOOL _cg_hit(struct Window *window, struct Gadget *gad, WORD relX, WORD relY);
 static BOOL _cg_goactive(struct Window *window, struct Requester *req, struct Gadget *gad,
                          struct InputEvent *ie, WORD mouseX, WORD mouseY);
@@ -1932,6 +1935,7 @@ static BOOL _prop_drag(struct Window *window, struct Gadget *gad, WORD mouseX, W
 static LONG g_gt_down_code;     /* GADGETDOWN code of a GadTools MX click */
 static UWORD g_current_qualifier;   /* last known input qualifier (for INTUITICKS messages) */
 static BOOL g_menu_mode;
+static BOOL g_menu_help;            /* the Help key ends the menus */
 static struct Window *g_menu_window;
 static struct Menu *g_active_menu;
 static struct MenuItem *g_active_item;
@@ -2056,6 +2060,22 @@ struct ZoomData {
  */
 #define GADGET_ICDATA(obj) ((struct ICData *)((UBYTE *)(obj) + sizeof(struct ExtGadget)))
 
+/* notifications the window's program has not fetched yet */
+static LONG _updates_waiting(struct Window *window)
+{
+    struct Node *m;
+    LONG n = 0;
+
+    if (!window->UserPort)
+        return 0;
+    Disable();
+    for (m = window->UserPort->mp_MsgList.lh_Head; m->ln_Succ; m = m->ln_Succ)
+        if (((struct IntuiMessage *)m)->Class == IDCMP_IDCMPUPDATE)
+            n++;
+    Enable();
+    return n;
+}
+
 /*
  * _boopsi_do_notify - Forward OM_NOTIFY/OM_UPDATE to the IC target.
  *
@@ -2147,6 +2167,11 @@ static void _boopsi_do_notify(struct IClass *cl, Object *obj, struct ICData *ic,
     if ((ULONG)ic->ic_Target == ICTARGET_IDCMP) {
         /* Send as IDCMP_IDCMPUPDATE to the window from GadgetInfo */
         struct GadgetInfo *gi = msg->opu_GInfo;
+        /* a window that does not read them keeps only a few interim ones
+         * (probe intuition/btnnotify) */
+        if (gi && gi->gi_Window && (msg->opu_Flags & OPUF_INTERIM) &&
+            _updates_waiting(gi->gi_Window) >= LXA_WINDOW_RPT_QUEUE(gi->gi_Window))
+            gi = NULL;
         if (gi && gi->gi_Window) {
             _post_idcmp_message(gi->gi_Window, IDCMP_IDCMPUPDATE, 0, 0, 
                                (APTR)clone, 0, 0);
@@ -2528,7 +2553,7 @@ static void _gc_notify(struct IClass *cl, Object *obj, struct GadgetInfo *gi, UL
 
     attrs[0].ti_Tag = tag;
     attrs[0].ti_Data = data;
-    attrs[1].ti_Tag = GA_ID;
+    attrs[1].ti_Tag = tag == GA_ID ? TAG_END : GA_ID;
     attrs[1].ti_Data = ((struct Gadget *)obj)->GadgetID;
     attrs[2].ti_Tag = TAG_END;
     attrs[2].ti_Data = 0;
@@ -2809,6 +2834,9 @@ static ULONG gadgetclass_dispatch(
         case GM_RENDER:
             return 0;
 
+        case GM_HELPTEST:
+            return GMR_HELPHIT;
+
         case GM_HITTEST:
             return GMR_GADGETHIT;
 
@@ -2926,6 +2954,7 @@ static ULONG buttongclass_dispatch(
             else
                 gadget->Flags |= GFLG_SELECTED;
             _gc_redraw(gpi->gpi_GInfo, gadget);
+            _gc_notify(cl, obj, gpi->gpi_GInfo, OPUF_INTERIM, GA_ID, gadget->GadgetID);
             return GMR_MEACTIVE;
         }
 
@@ -2936,6 +2965,11 @@ static ULONG buttongclass_dispatch(
             BOOL inside = _gc_inside(gpi, gadget);
             BOOL toggle = (gadget->Activation & GACT_TOGGLESELECT) != 0;
 
+            /* the target hears the ID with every tick, negative while the
+             * pointer is outside (probe intuition/btnnotify) */
+            if (ie && ie->ie_Class == IECLASS_TIMER)
+                _gc_notify(cl, obj, gpi->gpi_GInfo, OPUF_INTERIM, GA_ID,
+                           inside ? gadget->GadgetID : -(LONG)gadget->GadgetID);
             if (!ie || ie->ie_Class != IECLASS_RAWMOUSE)
                 return GMR_MEACTIVE;
             if (ie->ie_Code == SELECTUP)
@@ -2945,9 +2979,10 @@ static ULONG buttongclass_dispatch(
                     gadget->Flags &= ~GFLG_SELECTED;
                     _gc_redraw(gpi->gpi_GInfo, gadget);
                 }
+                _gc_notify(cl, obj, gpi->gpi_GInfo, 0, GA_ID,
+                           inside ? gadget->GadgetID : -(LONG)gadget->GadgetID);
                 if (!inside)
                     return GMR_NOREUSE;
-                _gc_notify(cl, obj, gpi->gpi_GInfo, 0, GA_ID, gadget->GadgetID);
                 return GMR_NOREUSE | GMR_VERIFY;
             }
             if (ie->ie_Code == MENUDOWN)
@@ -3684,6 +3719,11 @@ static ULONG strgclass_dispatch(
             data = (struct StrGData *)INST_DATA(cl, obj);
             if (!ie)
                 return GMR_MEACTIVE;
+            if (ie->ie_Class == IECLASS_RAWMOUSE && ie->ie_Code == MENUDOWN)
+            {
+                _strg_leave(cl, obj, gi);
+                return GMR_REUSE;
+            }
             if (ie->ie_Class == IECLASS_RAWMOUSE && ie->ie_Code == SELECTDOWN)
             {
                 if (!_gc_inside(gpi, gadget))
@@ -4775,15 +4815,6 @@ static VOID _intuition_handle_mouse_button_event(struct IntuitionBase *Intuition
                 {
                     DPRINTF(LOG_DEBUG, "_intuition: String gadget remains active for keyboard input\n");
 
-                    if (inside)
-                    {
-                        if (gad->Activation & GACT_IMMEDIATE)
-                        {
-                            _post_idcmp_message(activeWin, IDCMP_GADGETDOWN, 0,
-                                               qualifier, gad, activeRelX, activeRelY);
-                        }
-                    }
-
                     _render_gadget(activeWin, NULL, gad);
                 }
                 else if ((gad->GadgetType & GTYP_GTYPEMASK) == GTYP_PROPGADGET)
@@ -5273,6 +5304,29 @@ static VOID _intuition_handle_pointerpos_event(struct IntuitionBase *IntuitionBa
     g_prev_abs_mouse_y = mouseY;
 }
 
+/* the Help key while the menu button is held: TRUE when the window asked for
+ * menu help (WA_MenuHelp) */
+static BOOL _menu_help_key(struct Window *window, WORD mouseX, WORD mouseY, UWORD qualifier)
+{
+    struct Window *w = g_menu_mode ? g_menu_window : window;
+
+    if (!w || !LXA_WINDOW_PRIV(w)->menu_help)
+        return FALSE;
+    if (g_menu_mode)
+    {
+        g_menu_help = TRUE;
+        _exit_menu_mode(w, mouseX, mouseY);
+        g_menu_help = FALSE;
+        return TRUE;
+    }
+    if (!(w->Flags & WFLG_MENUSTATE))
+        return FALSE;
+    w->Flags &= ~WFLG_MENUSTATE;
+    _post_idcmp_message(w, IDCMP_MENUHELP, MENUNULL, qualifier, NULL,
+                        mouseX - w->LeftEdge, mouseY - w->TopEdge);
+    return TRUE;
+}
+
 static VOID _intuition_handle_rawkey_event(struct IntuitionBase *IntuitionBase,
                                            struct Window *window,
                                            WORD mouseX,
@@ -5300,6 +5354,9 @@ static VOID _intuition_handle_rawkey_event(struct IntuitionBase *IntuitionBase,
     if (dispatch_input_device)
         _input_device_dispatch_event(&input_event);
     _keyboard_device_record_event(rawkey, qualifier);
+
+    if (rawkey == 0x5f && _menu_help_key(window, mouseX, mouseY, qualifier))
+        return;
 
     /* an active BOOPSI gadget gets every key (GM_HANDLEINPUT) */
     if (g_cg_gad && _cg_handleinput(&input_event, mouseX, mouseY))
@@ -7436,18 +7493,23 @@ static struct MenuItem * _find_item_at_pos(struct Menu *menu, WORD x, WORD y)
     return _find_item_in_chain_at_pos(menu->FirstItem, x, y);
 }
 
-static struct MenuItem * _find_item_in_chain_at_pos(struct MenuItem *firstItem, WORD x, WORD y)
+/* disabled ones too */
+static struct MenuItem * _find_any_item_at_pos(struct MenuItem *item, WORD x, WORD y)
 {
-    struct MenuItem *item;
-
-    for (item = firstItem; item; item = item->NextItem)
+    for (; item; item = item->NextItem)
     {
         if (x >= item->LeftEdge && x < item->LeftEdge + item->Width &&
             y >= item->TopEdge && y < item->TopEdge + item->Height)
-            return (item->Flags & ITEMENABLED) ? item : NULL;
+            break;
     }
+    return item;
+}
 
-    return NULL;
+static struct MenuItem * _find_item_in_chain_at_pos(struct MenuItem *firstItem, WORD x, WORD y)
+{
+    struct MenuItem *item = _find_any_item_at_pos(firstItem, x, y);
+
+    return item && (item->Flags & ITEMENABLED) ? item : NULL;
 }
 
 /*
@@ -8446,7 +8508,30 @@ static void _exit_menu_mode(struct Window *window, WORD mouseX, WORD mouseY)
             (ULONG)g_active_menu, (ULONG)g_active_item, (int)mouseX, (int)mouseY);
     
     /* Calculate menu selection code if we have a valid selection */
-    if (g_active_menu && g_active_item)
+    if (g_menu_help)
+    {
+        /* whatever the pointer is at, disabled too (probe intuition/helpevents) */
+        if (g_active_menu)
+        {
+            struct MenuItem *item = g_active_item, *sub = g_active_subitem;
+            WORD left, top;
+
+            if (item && item->SubItem && !sub)
+            {
+                _get_menu_submenu_origin(g_menu_window, g_active_menu, item, &left, &top);
+                sub = _find_any_item_at_pos(item->SubItem, mouseX - left, mouseY - top);
+            }
+            else if (!item && screen && mouseY > screen->BarHeight)
+            {
+                _menu_item_origin(screen, g_active_menu, &left, &top);
+                item = _find_any_item_at_pos(g_active_menu->FirstItem, mouseX - left, mouseY - top);
+            }
+            menuCode = FULLMENUNUM(_get_menu_index(g_menu_window, g_active_menu),
+                                   item ? _get_item_index(g_active_menu, item) : NOITEM,
+                                   sub ? _get_item_chain_index(item->SubItem, sub) : NOSUB);
+        }
+    }
+    else if (g_active_menu && g_active_item)
     {
         WORD menuNum = _get_menu_index(g_menu_window, g_active_menu);
         WORD itemNum = _get_item_index(g_active_menu, g_active_item);
@@ -8485,7 +8570,7 @@ static void _exit_menu_mode(struct Window *window, WORD mouseX, WORD mouseY)
                 menuCode, (ULONG)g_menu_window, g_menu_window->IDCMPFlags,
                 (ULONG)g_menu_window->UserPort,
                 g_menu_window->UserPort ? (int)g_menu_window->UserPort->mp_SigBit : -1);
-        _post_idcmp_message(g_menu_window, IDCMP_MENUPICK, menuCode,
+        _post_idcmp_message(g_menu_window, g_menu_help ? IDCMP_MENUHELP : IDCMP_MENUPICK, menuCode,
                            g_current_qualifier, NULL, relX, relY);
     }
     
@@ -8551,6 +8636,7 @@ static void _menu_button_down(struct Screen *screen, WORD mouseX, WORD mouseY, U
 
     if (!screen)
         return;
+    _end_string_input(NULL);
     if (menuWin && menuWin->WScreen == screen)
     {
         if (menuWin->FirstRequest || (menuWin->Flags & WFLG_RMBTRAP))
@@ -8642,6 +8728,22 @@ static VOID _string_gadget_leave(struct Window *window, struct Gadget *gad)
     _string_update_longint(gad);
     if (window && IntuitionBase)
         _intuition_RefreshGList(IntuitionBase, gad, window, NULL, 1);
+}
+
+/* the active string gadget gives up the keyboard when the menu button goes
+ * down (NULL) or another window becomes the active one (probe
+ * intuition/strgleave); a gadget that is held down stays */
+static void _end_string_input(struct Window *window)
+{
+    if (g_cg_gad && g_cg_win != window && !(g_current_qualifier & IEQUALIFIER_LEFTBUTTON))
+        _cg_goinactive(TRUE);
+    if (g_active_gadget && g_active_window != window &&
+        (g_active_gadget->GadgetType & GTYP_GTYPEMASK) == GTYP_STRGADGET)
+    {
+        _string_gadget_leave(g_active_window, g_active_gadget);
+        g_active_gadget = NULL;
+        g_active_window = NULL;
+    }
 }
 
 /* a string gadget becomes the active one: the text's length, and the text
@@ -9207,7 +9309,6 @@ static BOOL _post_idcmp_message(struct Window *window, ULONG class, UWORD code,
  *  - the termination code lives on between sessions: classes that do not
  *    set it leave the code of an earlier gadget in GADGETUP.
  */
-static struct Window *g_cg_win;
 static struct Requester *g_cg_req;
 static ULONG g_cg_term;
 
@@ -9438,6 +9539,85 @@ static void _cg_timer(void)
     ie.ie_Class = IECLASS_TIMER;
     ie.ie_Qualifier = g_current_qualifier;
     _cg_handleinput(&ie, g_cg_win->WScreen->MouseX, g_cg_win->WScreen->MouseY);
+}
+
+/* ---- gadget help (HelpControl(), probe intuition/helpevents) ------------- */
+
+static BOOL  g_help_known;      /* something was reported: */
+static APTR  g_help_object;
+static UWORD g_help_code;
+
+/* the gadget at this place of the window that offers help, or NULL */
+static struct Gadget *_help_gadget(struct Window *window, WORD relX, WORD relY, UWORD *code)
+{
+    struct Gadget *gad;
+    LONG l, t, w, h;
+
+    for (gad = window->FirstGadget; gad; gad = gad->NextGadget)
+    {
+        ULONG r = GMR_HELPHIT;
+
+        if (!(gad->Flags & GFLG_EXTENDED) || !(((struct ExtGadget *)gad)->MoreFlags & GMORE_GADGETHELP))
+            continue;
+        _calculate_gadget_box(window, NULL, gad, &l, &t, &w, &h);
+        if (relX < l || relX >= l + w || relY < t || relY >= t + h)
+            continue;
+        if (_cg_wants_input(gad))
+        {
+            struct GadgetInfo gi;
+            struct gpHitTest ht;
+
+            _cg_ginfo(window, NULL, &gi);
+            ht.MethodID = GM_HELPTEST;
+            ht.gpht_GInfo = &gi;
+            ht.gpht_Mouse.X = relX - l;
+            ht.gpht_Mouse.Y = relY - t;
+            r = GMR_NOHELPHIT;
+            _custom_gadget_call(gad, (Msg)&ht, &r);
+            _cg_ginfo_free(&gi);
+        }
+        if (r == GMR_NOHELPHIT)
+            continue;
+        *code = (UWORD)r;
+        return gad;
+    }
+    return NULL;
+}
+
+/* with every tick: tells the window under the pointer, when it is the active
+ * one or of its help group, what the pointer is at; the active window hears
+ * NULL when the pointer is elsewhere */
+static void _gadget_help(void)
+{
+    struct Window *active = IntuitionBase->ActiveWindow, *w;
+    struct Screen *screen;
+    APTR object = NULL;
+    UWORD code = 0xffff;
+
+    if (!active || !(active->MoreFlags & LXA_WMF_GADGETHELP))
+    {
+        g_help_known = FALSE;
+        return;
+    }
+    if (g_menu_mode || (active->Flags & WFLG_MENUSTATE) || (g_current_qualifier & IEQUALIFIER_LEFTBUTTON))
+        return;
+    screen = active->WScreen;
+    w = _find_window_at_pos(screen, screen->MouseX, screen->MouseY);
+    if (w && w != active &&
+        !(LXA_WINDOW_PRIV(w)->grouped && LXA_WINDOW_PRIV(active)->grouped &&
+          LXA_WINDOW_PRIV(w)->help_group == LXA_WINDOW_PRIV(active)->help_group))
+        w = NULL;
+    if (w && !(object = _help_gadget(w, screen->MouseX - w->LeftEdge, screen->MouseY - w->TopEdge, &code)))
+        object = w;
+    if (g_help_known && object == g_help_object && code == g_help_code)
+        return;
+    g_help_known = TRUE;
+    g_help_object = object;
+    g_help_code = code;
+    if (!w)
+        w = active;
+    _post_idcmp_message(w, IDCMP_GADGETHELP, code, g_current_qualifier, object,
+                        screen->MouseX - w->LeftEdge, screen->MouseY - w->TopEdge);
 }
 
 VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
@@ -9825,16 +10005,6 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                                 /* Keep GFLG_SELECTED set and g_active_gadget pointing to it */
                                 DPRINTF(LOG_DEBUG, "_intuition: String gadget remains active for keyboard input\n");
                                 
-                                if (inside)
-                                {
-                                    /* Post GADGETDOWN if not already (it's now the active string gadget) */
-                                    if (gad->Activation & GACT_IMMEDIATE)
-                                    {
-                                        _post_idcmp_message(activeWin, IDCMP_GADGETDOWN, 0,
-                                                           qualifier, gad, activeRelX, activeRelY);
-                                    }
-                                }
-
                                 _render_gadget(activeWin, NULL, gad);
                                 /* Don't clear g_active_gadget or g_active_window */
                             }
@@ -10087,6 +10257,10 @@ VOID _intuition_ProcessInputEvents(struct Screen *hint_screen)
                     }
                 }
 
+                if (rawkey == 0x5f && IntuitionBase &&
+                    _menu_help_key(IntuitionBase->ActiveWindow, mouseX, mouseY, qualifier))
+                    break;
+
                 /* an active BOOPSI gadget gets every key (GM_HANDLEINPUT) */
                 if (g_cg_gad && _cg_handleinput(&input_event, mouseX, mouseY))
                     break;
@@ -10316,6 +10490,8 @@ VOID _intuition_InputTaskWork(BOOL tick)
      */
     if (tick)
         _cg_timer();
+    if (tick)
+        _gadget_help();
     if (tick)
     {
         struct Window *win = IntuitionBase->ActiveWindow;
@@ -12197,6 +12373,7 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
         LPRINTF (LOG_ERROR, "_intuition: OpenWindow() out of memory for Window\n");
         return NULL;
     }
+    LXA_WINDOW_RPT_QUEUE(window) = 3;
 
     /* Initialize window fields — clamp position to screen bounds.
      * Some apps (e.g. BlitzBasic2) pass garbage sentinel values in
@@ -12506,6 +12683,8 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
     if (newWindow->Flags & WFLG_ACTIVATE)
     {
         struct Window *prevActive = IntuitionBase->ActiveWindow;
+
+        _end_string_input(window);
         if (prevActive && prevActive != window)
         {
             prevActive->Flags &= ~WFLG_WINDOWACTIVE;
@@ -15295,6 +15474,8 @@ VOID _intuition_ActivateWindow ( register struct IntuitionBase * IntuitionBase _
         return;
     }
 
+    _end_string_input(window);
+
     /* Deactivate the previously active window */
     if (prevActive)
     {
@@ -16956,7 +17137,7 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
                                                         register const struct NewWindow * newWindow __asm("a0"),
                                                         register const struct TagItem * tagList __asm("a1"))
 {
-    LXA_UNIMPLEMENTED("intuition", "OpenWindowTagList", "partial: ignores WA_RptQueue, WA_Pointer, WA_BusyPointer, WA_Checkmark, WA_HelpGroup (Phase 256)");
+    LXA_UNIMPLEMENTED("intuition", "OpenWindowTagList", "partial: WA_RptQueue only for notifications, ignores WA_Pointer, WA_BusyPointer, WA_Checkmark (Phase 256)");
 
     BOOL auto_adjust = (newWindow == NULL);   /* 3.1: the default without a NewWindow */
     BOOL custom_screen = FALSE;     /* the window goes to a custom screen */
@@ -16965,6 +17146,9 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
     BOOL pubname_fallback = FALSE;  /* WA_PubScreenFallBack */
     BOOL top_specified = FALSE;
     UWORD mouse_queue = DEFAULT_MOUSEQUEUE;
+    UWORD rpt_queue = 3;
+    BOOL menu_help = FALSE, help_grouped = FALSE;
+    ULONG help_group = 0;
     struct NewWindow nw;
     struct TagItem *tstate;
     struct TagItem *tag;
@@ -17274,8 +17458,7 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
                     backfill = (struct Hook *)tag->ti_Data;
                     break;
                 case WA_RptQueue:
-                    DPRINTF(LOG_DEBUG, "_intuition: OpenWindowTagList() ignoring tag 0x%08lx (not yet implemented)\n",
-                            tag->ti_Tag);
+                    rpt_queue = (UWORD)tag->ti_Data;
                     break;
                 case WA_AutoAdjust:
                     auto_adjust = (tag->ti_Data != 0);
@@ -17290,15 +17473,26 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
                     screen_title = (UBYTE *)tag->ti_Data;
                     have_screen_title = TRUE;
                     break;
-                case WA_Checkmark:
                 case WA_MenuHelp:
+                    menu_help = tag->ti_Data != 0;
+                    break;
+                case WA_HelpGroup:
+                    help_group = tag->ti_Data;
+                    help_grouped = TRUE;
+                    break;
+                case WA_HelpGroupWindow:
+                    if (tag->ti_Data)
+                    {
+                        help_group = LXA_WINDOW_PRIV(tag->ti_Data)->help_group;
+                        help_grouped = LXA_WINDOW_PRIV(tag->ti_Data)->grouped;
+                    }
+                    break;
+                case WA_Checkmark:
                 case WA_NotifyDepth:
                 case WA_Pointer:
                 case WA_BusyPointer:
                 case WA_PointerDelay:
                 case WA_TabletMessages:
-                case WA_HelpGroup:
-                case WA_HelpGroupWindow:
                     DPRINTF(LOG_DEBUG, "_intuition: OpenWindowTagList() ignoring tag 0x%08lx (not yet implemented)\n",
                             tag->ti_Tag);
                     break;
@@ -17470,7 +17664,15 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
         win->Flags |= WFLG_NW_EXTENDED;
 
     if (win)
+    {
+        struct LXAWindowPriv *priv = LXA_WINDOW_PRIV(win);
+
+        priv->rpt_queue = rpt_queue;
+        priv->menu_help = menu_help;
+        priv->grouped = help_grouped;
+        priv->help_group = help_group;
         _intuition_set_mouse_queue_value((struct LXAIntuitionBase *)IntuitionBase, win, mouse_queue);
+    }
 
     /* WA_ScreenTitle: what the screen bar shows while the window is active
      * (probe intuition/wascrtitle; ToolMaker's Calculator) */

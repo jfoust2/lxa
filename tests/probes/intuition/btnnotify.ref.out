@@ -1,0 +1,42 @@
+== buttongclass
+added:
+over it:
+pressed: down update 7 (repeated)
+held: update 7 (repeated)
+outside: update -7 (repeated)
+held outside: update -7 (repeated)
+back: update 7 (repeated)
+held again: update 7 (repeated)
+released: update 7 up
+down again: down update 7 (repeated)
+out: update -7 (repeated)
+released outside: update -7
+== buttongclass toggle
+added:
+over it:
+pressed: down update 7 (repeated)
+held: update 7 (repeated)
+outside: update -7 (repeated)
+held outside: update -7 (repeated)
+back: update 7 (repeated)
+held again: update 7 (repeated)
+released: update 7 up
+down again: down update 7 (repeated)
+out: update -7 (repeated)
+released outside: update -7
+== frbuttonclass
+added:
+over it:
+pressed: down update 7 (repeated)
+held: update 7 (repeated)
+outside: update -7 (repeated)
+held outside: update -7 (repeated)
+back: update 7 (repeated)
+held again: update 7 (repeated)
+released: update 7 up
+down again: down update 7 (repeated)
+out: update -7 (repeated)
+released outside: update -7
+drag: 3 updates, last top 16
+drag and release: 4 updates, last top 57
+WA_RptQueue 6, drag: 6 updates, last top 31

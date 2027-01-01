@@ -34,7 +34,7 @@ static void messages(const char *when, int ticks)
                 probe_ch(' ');
                 if (names[i].name) probe_s(names[i].name); else probe_hex(t->ti_Tag, 8);
                 probe_ch('=');
-                if (t->ti_Tag == DTA_Data) probe_s(t->ti_Data ? "set" : "NULL"); else if (t->ti_Tag == DTA_Title) probe_s((char *)t->ti_Data); else if (t->ti_Tag == TDTA_WordSelect && t->ti_Data) { probe_ch('"'); probe_s((char *)t->ti_Data); probe_ch('"'); } else probe_dec(t->ti_Data);
+                if (t->ti_Tag == DTA_Data) probe_s(t->ti_Data ? "set" : "NULL"); else if (t->ti_Tag == DTA_ErrorString) probe_s(t->ti_Data ? (char *)t->ti_Data : "NULL"); else if (t->ti_Tag == DTA_Title) probe_s((char *)t->ti_Data); else if (t->ti_Tag == TDTA_WordSelect && t->ti_Data) { probe_ch('"'); probe_s((char *)t->ti_Data); probe_ch('"'); } else probe_dec(t->ti_Data);
                 t++;
             }
             probe_ch('\n');

@@ -1,0 +1,183 @@
+added:
+  update code 0 GA_ID=5 Busy=1
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=52 NominalHoriz=52 Title=Main Busy=0 Sync=1
+-- defaults
+prev of the first 1:
+  window hash 0x42a78305
+next 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=24 NominalHoriz=24 Title=Other Busy=0 Sync=1
+  window hash 0x3f947f65
+contents 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=52 NominalHoriz=52 Title=Main Busy=0 Sync=1
+  window hash 0xe6553345
+index 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=24 NominalHoriz=24 Title=Other Busy=0 Sync=1
+  window hash 0x3f947f65
+goto TWO 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=24 NominalHoriz=24 Title=Other Busy=0 Sync=1
+  window hash 0x3f947f65
+goto three 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=40 NominalHoriz=40 Title= Busy=0 Sync=1
+  window hash 0xfde20245
+next 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=32 NominalHoriz=32 Title=Help Busy=0 Sync=1
+  window hash 0x9edfac64
+next of the last 1:
+  window hash 0x9edfac64
+index of the node 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=24 NominalHoriz=24 Title=Other Busy=0 Sync=1
+  window hash 0x3f947f65
+help:
+  class 0x00000020
+  class 0x00000040
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=24 NominalHoriz=24 Title=Other Busy=0 Sync=1
+  window hash 0x3f947f65
+goto Main 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=52 NominalHoriz=52 Title=Main Busy=0 Sync=1
+  window hash 0xe6553345
+contents of Main 1:
+  window hash 0xe6553345
+-- other files
+goto RAM:u.guide/Main 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=40 NominalHoriz=40 Title=U main Busy=0 Sync=1
+  window hash 0x8671dd24
+goto x 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=16 NominalHoriz=16 Title=U x Busy=0 Sync=1
+  window hash 0x03a16385
+contents 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=40 NominalHoriz=40 Title=U main Busy=0 Sync=1
+  window hash 0x8671dd24
+retrace 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=16 NominalHoriz=16 Title=U x Busy=0 Sync=1
+  window hash 0x03a16385
+retrace 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=40 NominalHoriz=40 Title=U main Busy=0 Sync=1
+  window hash 0x8671dd24
+retrace 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=52 NominalHoriz=52 Title=Main Busy=0 Sync=1
+  window hash 0xe6553345
+goto u.guide/x 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=16 NominalHoriz=16 Title=U x Busy=0 Sync=1
+  window hash 0x03a16385
+goto RAM:u.guide 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 Busy=0 ErrorLevel=5 ErrorNumber=2000 ErrorString=RAM:
+  window hash 0x03a16385
+goto RAM:none.guide/Main 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 Busy=0 ErrorLevel=5 ErrorNumber=2002 ErrorString=RAM:none.guide
+  window hash 0x03a16385
+goto RAM:u.guide/none 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 Busy=0 ErrorLevel=5 ErrorNumber=2002 ErrorString=RAM:u.guide/none
+  window hash 0x03a16385
+goto RAM:plain.txt/Main 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=9 TotVert=3 NominalVert=3 TopHoriz=0 VisHoriz=62 TotHoriz=10 NominalHoriz=10 Title=Ram Disk:plain.txt Busy=0 Sync=1
+  window hash 0xc1cded24
+retrace 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=16 NominalHoriz=16 Title=U x Busy=0 Sync=1
+  window hash 0x03a16385
+goto RAM:plain.txt 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 Busy=0 ErrorLevel=5 ErrorNumber=2000 ErrorString=RAM:
+  window hash 0x03a16385
+goto  1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 Busy=0 ErrorLevel=5 ErrorNumber=2002 ErrorString=
+  window hash 0x03a16385
+goto RAM:p.iff/Main 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=78 TotVert=20 NominalVert=20 TopHoriz=0 VisHoriz=500 TotHoriz=40 NominalHoriz=40 Title=Ram Disk:p.iff Busy=0 Sync=1
+  window hash 0x3ca146a5
+next 1:
+  window hash 0x3ca146a5
+contents 1:
+  window hash 0x3ca146a5
+retrace 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=16 NominalHoriz=16 Title=U x Busy=0 Sync=1
+  window hash 0x03a16385
+-- commands
+command 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 Busy=0 ErrorLevel=5 ErrorNumber=2002 ErrorString=two
+  window hash 0x03a16385
+command 1:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=40 NominalHoriz=40 Title=U main Busy=0 Sync=1
+  window hash 0x8671dd24
+-- no @help, no @index
+added:
+  update code 0 GA_ID=5 Busy=1
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=2 NominalVert=2 TopHoriz=0 VisHoriz=500 TotHoriz=8 NominalHoriz=8 Title=Main Busy=0 Sync=1
+  window hash 0xb9fa13c4
+index 1:
+  window hash 0xb9fa13c4
+help:
+  class 0x00000020
+  class 0x00000008
+page
+  22222222222222222222222222222222222222222222222222222222222222222222222222222221..22222222222222222222222222222222222222222222222222222222222222222222222222222221..22222222222222222222222222222222222222222222222222222222222222222222222222222221..22222222222222222222222222222222222222222222222222222222222222222222222222222221..22222222222222222222222222222222222222222222222222222222222222222222222222222221..22222222222222222222222222222222222222222222222222222222222222222222222222222221
+  22.1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1..11..22...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...111..22.1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1..11..22...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...111..22.1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1..11..22...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...111
+  22...1...1.1111..1...1...1...1...111.1...1...1...1...1...111.1...1...1...1...111..22.1...1...1...1...1..1111.1...1...1...1.111...1...1...1...1...1...1...1...1..11..22...1...1...1...1...1...11..11..1...1...1.111...1...1...1...1...1...1...1...111..22.1...1...1.11111.1...1...1..11...1...1...1...1...1...1...1...1...1...1...1..11..22...1...11111...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...111..22.1...1.11111.1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1..11
+  22.1...1..11...1...1...1...1...1..11...1...1...1...1...1..11...1...1...1...1..11..22...1...1...1...1...1.111...1...1...1...11..1...1...1...1...1...1...1...1...111..22.1...1...1...1...1...1.111.111...1...1...11..1...1...1...1...1...1...1...1..11..22...1...1...11..11..1...1...111.1...1...1...1...1...1...1...1...1...1...1...111..22.1...1.111.111...1...1...1...1...1...1...1...1...1...1...1...1...1.111...1..11..22...1...11..11..1...1...1...1...1...1...1...1...1...1...1...1...11..1...1...111
+  22...1...11..1...11111...11111...11111...11111...11111...11111...11111...1...111..22.1...1...1...1...1...11..1.11111.1..111111..1111.111.1.111...1...1...1...1..11..22...1...1...1...1...1...11..11..11111...1.111...11111...1...1...1...1...1...111..22.1...1...1.111.111..1111.1.11111.1.11111.1..1111.1..1111.1..1111.1...1...1..11..22...1...11..11..11111...11111..11...11..11111...11111...1...1...1.111...1...111..22.1...1.111.111.11111.1..1111.111.1.111..1111.1..1111.1...1...1...11..1...1..11
+  22.1...1.111...1.111.111.111.111..11...1.111.111.111.111..11...1.111...1...1..11..22...1...1...1...1...1.111...11..11..11..11..11..11..11.11...1...1...1...1...111..22.1...1...1...1...1...1.1111111.111.111...11..1.111.111...1...1...1...1...1..11..22...1...1...11111...11..11..111.1...11..11..1...11..11..1...11..11..1...1...111..22.1...1.11111.1.111.111.111.11111.1.111.111...1.111.111...1...1.111...1...1..11..22...1...11111...11..11..11..11.11...11..11..1...11..11..1...1...1...11..1...111
+  22...1...11..1...11..11..11..11..111.1...111111..11..11..111.1...11111...1...111..22.1...1...1...1...1...11..1.111.111.111.111.1111111..111..1...1...1...1...1..11..22...1...1...1...1...1...11..11..111111..1.111...11..11..1...1...1...1...1...111..22.1...1...1.11111.1.1111111..11...1.111...1..111111.111...1.1111111...1...1..11..22...1...11..11..11..1...11..11.11.1.11..11111...111111..1...1...1.111...1...111..22.1...1.111.111.111...1.111.11111.1.111..1111.1.1111111...1...1...11..1...1..11
+  22.1...1..11...1.111.111.111.111..11...1.111...1.111.111..11...1...1.111...1..11..22...1...1...1...1...1.111...11..11..11..11..11..1...11.11...1...1...1...1...111..22.1...1...1...1...1...1.111.111.111...1...11..1.11111.1...1...1...1...1...1..11..22...1...1...11..11..11..1...111.1...11..1...11..11..11..1...11..1...1...1...111..22.1...1.111.111.111...1.111.11111111111...1.111.111...1...1...1...1.111...1..11..22...1...11..11..11..1...11..11.1111111..1...11..11..1...1...1...11..1...1...111
+  22...1...1.1111..11111...11..11..1.111...11111...11..11..1.111...11111...1...111..22.1...1...1...1...1..1111.1.111.111..111111..1111.111.1.111...1...1...1...1..11..22...1...1...1...1...1...11..11..11111...1..11...11..1...1...1...1...1...1...111..22.1...1...1.111.111..1111.1...111.1.111...1..111111..1111.1..1111.1...1...1..11..22...1...11111...11..1...11111...11.11...11111...11111...1...1...1...1...1...111..22.1...1.11111.1.111...1..1111.1.11111.1.11111.1..1111.1...1...1...1...1...1..11
+  22.1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1..11..22...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...111..22.1...1...1...1...1...1...1...1...1...1...1...1.111...1...1...1...1...1...1..11..22...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...111..22.1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1..11..22...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...1...111
+  21111111111111111111111111111111111111111111111111111111111111111111111111111111..21111111111111111111111111111111111111111111111111111111111111111111111111111111..21111111111111111111111111111111111111111111111111111111111111111111111111111111..21111111111111111111111111111111111111111111111111111111111111111111111111111111..21111111111111111111111111111111111111111111111111111111111111111111111111111111..21111111111111111111111111111111111111111111111111111111111111111111111111111111
+  
+  22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222
+  11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111
+  
+  
+  
+  
+  11...11
+  .11.11
+  ..111
+  .11.11
+  11...11
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  

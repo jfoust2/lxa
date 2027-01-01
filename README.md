@@ -247,6 +247,15 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.33** (2027-01-01) - AmigaGuide: hypertext help, and the Help key in programs.
+
+- `amigaguide.library` is complete: `OpenAmigaGuide()` and `OpenAmigaGuideAsync()` with window, menus, keys, messages and ARexx port, contexts, cross references (`LoadXRef()`), programs that supply pages themselves (`AddAmigaGuideHost()`), and the ARexx functions. It was 18 stubs. Probes `amigaguide/*`.
+- `amigaguide.datatype`: layout, styles, links, buttons, `@wordwrap`/`@smartwrap`, tabs, embedded pictures and `@onopen`/`@onclose` scripts as on AmigaOS 3.1 (probes `datatypes/guide*`). Five real guides shown by Workbench 3.1's MultiView and by Commodore's AmigaGuide viewer are the same pixel for pixel except for the mouse pointer. Printing is still missing. Two differences on purpose: a link with `close` or `quit` closes the window (3.1 stops reacting), and a node without `@endnode` is accepted.
+- intuition: gadget help and menu help (`HelpControl()`, `IDCMP_GADGETHELP`, `WA_HelpGroup`, `WA_MenuHelp`, `IDCMP_MENUHELP`) were never sent. Commodore's `aghelp` example opens the page for the gadget under the pointer as on 3.1 (probe `intuition/helpevents`).
+- intuition: an active text field gives up the keyboard when the menu button goes down or another window becomes active. Menus stayed closed until the field was left (probe `intuition/strgleave`). A click into an old-style field reports one `IDCMP_GADGETDOWN`, not two.
+- intuition: `buttongclass` and `frbuttonclass` gadgets tell their target that they are held, with every tick, so arrow buttons repeat; a window that does not read its messages keeps only `WA_RptQueue` of them (probe `intuition/btnnotify`).
+- graphics: `ObtainBestPen()` chooses among shared pens as 3.1 does (probe `graphics/bestpen`).
+
 **Version 0.17.32** (2026-12-31) - Text through datatypes.library; Workbench 3.1's MultiView shows texts and pictures.
 
 - datatypes.library: `text.datatype` and `ascii.datatype` load, show, scroll, mark, copy and save text files with their ANSI styles and colours, tabs and word wrap as on AmigaOS 3.1 (probes `datatypes/text`, `textwin`, `textmouse`, `textwrap`, `bytes`). Two things differ on purpose: where 3.1 wraps an overlong word or a line with tabs it loses letters, and its "clear marking" inverts the visible text; lxa keeps the text and removes the marking. Sound, animation and guide classes and printing are still missing.
@@ -700,7 +709,7 @@ See [roadmap.md](roadmap.md) for detailed status and future plans.
 ## Known Limitations
 
 - Machine: the A4000/040 of the reference is emulated (68040 with FPU, no MMU; AGA chipset; 2 MB chip, 8 MB fast and 16 MB Zorro III RAM). The 68040 MMU and the A4000 gate arrays (Ramsey, Gary) are not emulated.
-- Third-party libraries such as `dopus.library` are not shipped and must be installed on disk in `LIBS:`. Stub disk libraries are provided for `amigaguide.library`, `req.library`, `reqtools.library`, `powerpacker.library`, and `arp.library` (apps can OpenLibrary them but all functions return safe failure values).
+- Third-party libraries such as `dopus.library` are not shipped and must be installed on disk in `LIBS:`. Stub disk libraries are provided for `req.library`, `reqtools.library`, `powerpacker.library`, and `arp.library` (apps can OpenLibrary them but all functions return safe failure values).
 - RTG: enabled per run (`--rtg`, `LXA_RTG=1`, `config.rtg`). `Picasso96API.library` and `cybergraphics.library` are lxa's own; menus of windows on the 8-bit RTG Workbench still highlight differently from the reference (Phase 256).
 - Networking: Not implemented.
 - Audio: the four voices are mixed at their real pitch and volume; ADKCON modulation and writes to AUDxDAT are missing.

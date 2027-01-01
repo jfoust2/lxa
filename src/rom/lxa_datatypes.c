@@ -442,6 +442,7 @@ struct DTInst
     ULONG                objectid, userdata;
     LONG                 totalpvert, totalphoriz, nomvert, nomhoriz;
     struct Process      *proc;          /* the layout process */
+    APTR                 layout;        /* what it works on */
 };
 
 static ULONG dt_methods[] = { OM_NEW, OM_DISPOSE, OM_SET, OM_GET, DTM_FRAMEBOX, ~0UL };
@@ -1058,14 +1059,21 @@ static void dt_layout_process(void)
     Permit();
     d = INST_DATA(dt_class, l->o);
     d->proc = me;
+    d->layout = l;
     ObtainSemaphore(&d->si.si_Lock);
-    l->gpl.MethodID = DTM_ASYNCLAYOUT;
-    DT_DO(l->o, &l->gpl);
+    /* again when a new size came meanwhile */
+    do
+    {
+        d->si.si_Flags &= ~DTSIF_NEWSIZE;
+        l->gpl.MethodID = DTM_ASYNCLAYOUT;
+        DT_DO(l->o, &l->gpl);
+    } while (d->si.si_Flags & DTSIF_NEWSIZE);
     ReleaseSemaphore(&d->si.si_Lock);
     if (l->gi.gi_DrInfo)
         FreeScreenDrawInfo(l->gi.gi_Screen, l->gi.gi_DrInfo);
     Forbid();                   /* until the process is gone: the object may go away */
     d->proc = NULL;
+    d->layout = NULL;
     d->si.si_Flags &= ~(DTSIF_LAYOUT | DTSIF_LAYOUTPROC);
     FreeMem(l, sizeof(*l));
 }
@@ -1087,6 +1095,8 @@ ULONG _datatypes_DoAsyncLayout ( register struct Library *DataTypesBase __asm("a
     Forbid();
     busy = (d->si.si_Flags & DTSIF_LAYOUTPROC) != 0;
     d->si.si_Flags |= busy ? DTSIF_NEWSIZE : DTSIF_LAYOUT | DTSIF_LAYOUTPROC;
+    if (busy && d->layout && gpl->gpl_GInfo)
+        ((struct DTLayout *)d->layout)->gi.gi_Domain = gpl->gpl_GInfo->gi_Domain;
     Permit();
     if (busy)
         return 1;

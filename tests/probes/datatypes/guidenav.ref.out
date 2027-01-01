@@ -1,0 +1,151 @@
+added:
+  update code 0 GA_ID=5 Busy=1
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=6 NominalVert=6 TopHoriz=0 VisHoriz=530 TotHoriz=124 NominalHoriz=124 Title=The main page Busy=0 Sync=1
+  scroll 0 6 6 0 530 124 hash 0x0e849a25
+-- links
+second:
+  class 0x00000020
+  class 0x00000040
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=2 NominalVert=2 TopHoriz=0 VisHoriz=530 TotHoriz=92 NominalHoriz=92 Title=The second page Busy=0 Sync=1
+  scroll 0 6 2 0 530 92 hash 0x6d6b30e6
+main:
+  class 0x00000020
+  class 0x00000040
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=6 NominalVert=6 TopHoriz=0 VisHoriz=530 TotHoriz=124 NominalHoriz=124 Title=The main page Busy=0 Sync=1
+  scroll 0 6 6 0 530 124 hash 0xbbaddf65
+third, line 5:
+  class 0x00000020
+  class 0x00000040
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=4 VisVert=6 TotVert=16 NominalVert=16 TopHoriz=0 VisHoriz=530 TotHoriz=24 NominalHoriz=24 Title=The third page Busy=0 Sync=1
+  scroll 4 6 16 0 530 24 hash 0xca2a2d24
+-- triggers
+retrace returns = 1
+ then:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=6 NominalVert=6 TopHoriz=0 VisHoriz=530 TotHoriz=124 NominalHoriz=124 Title=The main page Busy=0 Sync=1
+  scroll 0 6 6 0 530 124 hash 0x079dd886
+next returns = 1
+ then:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=2 NominalVert=2 TopHoriz=0 VisHoriz=530 TotHoriz=92 NominalHoriz=92 Title=The second page Busy=0 Sync=1
+  scroll 0 6 2 0 530 92 hash 0x6d6b30e6
+next returns = 1
+ then:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=16 NominalVert=16 TopHoriz=0 VisHoriz=530 TotHoriz=24 NominalHoriz=24 Title=The third page Busy=0 Sync=1
+  scroll 0 6 16 0 530 24 hash 0x1abf1f64
+prev returns = 1
+ then:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=2 NominalVert=2 TopHoriz=0 VisHoriz=530 TotHoriz=92 NominalHoriz=92 Title=The second page Busy=0 Sync=1
+  scroll 0 6 2 0 530 92 hash 0x6d6b30e6
+contents returns = 1
+ then:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=16 NominalVert=16 TopHoriz=0 VisHoriz=530 TotHoriz=24 NominalHoriz=24 Title=The third page Busy=0 Sync=1
+  scroll 0 6 16 0 530 24 hash 0x1abf1f64
+index returns = 1
+ then:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=530 TotHoriz=40 NominalHoriz=40 Title=Index Busy=0 Sync=1
+  scroll 0 6 1 0 530 40 hash 0x518f4185
+help returns = 1
+ then:
+  scroll 0 6 1 0 530 40 hash 0x518f4185
+retrace returns = 1
+ then:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=16 NominalVert=16 TopHoriz=0 VisHoriz=530 TotHoriz=24 NominalHoriz=24 Title=The third page Busy=0 Sync=1
+  scroll 0 6 16 0 530 24 hash 0x1abf1f64
+retrace returns = 1
+ then:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=2 NominalVert=2 TopHoriz=0 VisHoriz=530 TotHoriz=92 NominalHoriz=92 Title=The second page Busy=0 Sync=1
+  scroll 0 6 2 0 530 92 hash 0x6d6b30e6
+next field returns = 1
+ then:
+  scroll 0 6 2 0 530 92 hash 0x6d6b30e6
+activate field returns = 1
+ then:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=6 NominalVert=6 TopHoriz=0 VisHoriz=530 TotHoriz=124 NominalHoriz=124 Title=The main page Busy=0 Sync=1
+  scroll 0 6 6 0 530 124 hash 0xbbaddf65
+-- goto
+goto second = 1
+ then:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=2 NominalVert=2 TopHoriz=0 VisHoriz=530 TotHoriz=92 NominalHoriz=92 Title=The second page Busy=0 Sync=1
+  scroll 0 6 2 0 530 92 hash 0x6d6b30e6
+goto nowhere = 1
+ then:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 Busy=0 ErrorLevel=5 ErrorNumber=2002 ErrorString=nowhere
+  scroll 0 6 2 0 530 92 hash 0x6d6b30e6
+-- the button row
+second:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=2 NominalVert=2 TopHoriz=0 VisHoriz=530 TotHoriz=92 NominalHoriz=92 Title=The second page Busy=0 Sync=1
+  scroll 0 6 2 0 530 92 hash 0x6d6b30e6
+-:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=2 NominalVert=2 TopHoriz=0 VisHoriz=530 TotHoriz=92 NominalHoriz=92 Title=The second page Busy=0 Sync=1
+  scroll 0 6 2 0 530 92 hash 0x6d6b30e6
+Contents:
+  class 0x00000020
+  class 0x00000040
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=16 NominalVert=16 TopHoriz=0 VisHoriz=530 TotHoriz=24 NominalHoriz=24 Title=The third page Busy=0 Sync=1
+  scroll 0 6 16 0 530 24 hash 0x1abf1f64
+-:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=2 NominalVert=2 TopHoriz=0 VisHoriz=530 TotHoriz=92 NominalHoriz=92 Title=The second page Busy=0 Sync=1
+  scroll 0 6 2 0 530 92 hash 0x6d6b30e6
+Index:
+  class 0x00000020
+  class 0x00000040
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=530 TotHoriz=40 NominalHoriz=40 Title=Index Busy=0 Sync=1
+  scroll 0 6 1 0 530 40 hash 0x518f4185
+-:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=2 NominalVert=2 TopHoriz=0 VisHoriz=530 TotHoriz=92 NominalHoriz=92 Title=The second page Busy=0 Sync=1
+  scroll 0 6 2 0 530 92 hash 0x6d6b30e6
+Help:
+  class 0x00000020
+  class 0x00000040
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=530 TotHoriz=32 NominalHoriz=32 Title=Help Busy=0 Sync=1
+  scroll 0 6 1 0 530 32 hash 0x3b55b844
+-:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=2 NominalVert=2 TopHoriz=0 VisHoriz=530 TotHoriz=92 NominalHoriz=92 Title=The second page Busy=0 Sync=1
+  scroll 0 6 2 0 530 92 hash 0x6d6b30e6
+Retrace:
+  class 0x00000020
+  class 0x00000040
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=530 TotHoriz=32 NominalHoriz=32 Title=Help Busy=0 Sync=1
+  scroll 0 6 1 0 530 32 hash 0x3b55b844
+-:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=2 NominalVert=2 TopHoriz=0 VisHoriz=530 TotHoriz=92 NominalHoriz=92 Title=The second page Busy=0 Sync=1
+  scroll 0 6 2 0 530 92 hash 0x6d6b30e6
+Browse <:
+  class 0x00000020
+  class 0x00000040
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=6 NominalVert=6 TopHoriz=0 VisHoriz=530 TotHoriz=124 NominalHoriz=124 Title=The main page Busy=0 Sync=1
+  scroll 0 6 6 0 530 124 hash 0xbbaddf65
+-:
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=2 NominalVert=2 TopHoriz=0 VisHoriz=530 TotHoriz=92 NominalHoriz=92 Title=The second page Busy=0 Sync=1
+  scroll 0 6 2 0 530 92 hash 0x6d6b30e6
+Browse >:
+  class 0x00000020
+  class 0x00000040
+  update code 0 GA_ID=5 Busy=1 Title=Loading...
+  update code 0 GA_ID=5 TopVert=0 VisVert=6 TotVert=16 NominalVert=16 TopHoriz=0 VisHoriz=530 TotHoriz=24 NominalHoriz=24 Title=The third page Busy=0 Sync=1
+  scroll 0 6 16 0 530 24 hash 0x1abf1f64

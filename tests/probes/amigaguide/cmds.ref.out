@@ -1,0 +1,21 @@
+opened: no window
+script <Ram Disk:c.guide> address REXX
+main: "Main page" 0,11 640x245 0 20 1 0 614 32
+system: "System" 0,11 640x245 0 20 1 0 614 12
+ return: "System" 0,11 640x245 0 20 1 0 614 12
+hello there
+rx: "Rx" 0,11 640x245 0 20 1 0 614 12
+ return: "Rx" 0,11 640x245 0 20 1 0 614 12
+script <one two> address AGTEST.1.1
+rxs: "Rxs" 0,11 640x245 0 20 1 0 614 12
+ return: "Rxs" 0,11 640x245 0 20 1 0 614 12
+string AGTEST.1.1
+scripts: "Scripts" 0,11 640x245 0 20 1 0 614 12
+script <Ram Disk:c.guide scripts> address REXX
+ return: "Main page" 0,11 640x245 0 20 1 0 614 32
+script <Ram Disk:c.guide scripts> address REXX
+later: "Main page" 0,11 640x245 0 20 1 0 614 32
+guide: "Guide" 0,11 640x245 0 20 1 0 614 12
+ return: "Guide" 0,11 640x245 0 20 1 0 614 12
+closed: no window
+script <Ram Disk:c.guide> address REXX

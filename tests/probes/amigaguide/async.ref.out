@@ -1,0 +1,127 @@
+strings:
+ 100 Not enough memory
+ 101 Can't open database
+ 102 Can't find node
+ 103 Can't open node
+ 104 Can't open window
+ 105 Invalid command
+ 106 Can't complete
+ 107 Port closed
+ 108 Can't create port
+ 109 Can't search in search document
+ 110 Can't set bookmark
+ 111 Can't load bookmark
+ 112 Can't open output
+ 113 Keyword not found in cross-reference table
+open
+handle = 1
+one signal = 1
+opened:
+  message Active data NULL size 0 type 0 returns 0 0
+opened windows:
+port = 0
+  attribute Path returns 0 untouched
+  attribute XRefList returns 1 set
+  attribute Activate returns 0 untouched
+  attribute Context returns 0 untouched
+  attribute HelpGroup returns 0 untouched
+  attribute ARexxPort returns 0 untouched
+  attribute ARexxPortName returns 0 untouched
+  attribute unknown returns 0 untouched
+-- context
+0: SetAmigaGuideContext = 1, IoErr 0
+1: SetAmigaGuideContext = 1, IoErr 0
+2: SetAmigaGuideContext = 1, IoErr 0
+3: SetAmigaGuideContext = 1, IoErr 0
+4: SetAmigaGuideContext = 0, IoErr 0
+5: SetAmigaGuideContext = 0, IoErr 0
+SendAmigaGuideContext = 1, IoErr 0
+ then:
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+context 1 windows:
+  "Second" 0,11 640x245 flags 0x0020107f idcmp 0x00a0077e min 80x48 max 65535x65535 active
+    gadget 100 -49,-9 16x10 flags 0x801c act 0x8003
+    gadget 101 -17,-31 18x11 flags 0x801c act 0x8003
+    gadget 102 -33,-9 16x10 flags 0x801c act 0x8003
+    gadget 103 -17,-20 18x11 flags 0x801c act 0x8003
+    gadget 0 3,-7 -54x6 flags 0x802c act 0x808b
+    gadget 0 -13,12 10x-45 flags 0x8054 act 0x801b
+    gadget 0 6,12 -26x-23 flags 0xc060 act 0x0003
+    menu Project: Open.../O, -(off), Save As.../A, -(off), Print/P, About.../?, -(off), Quit/Q,
+    menu Edit: Mark/B(off), Copy/C, -(off), Select All/[(off), Clear Selected/],
+    menu Window: Minimize, Normal, Maximize,
+    menu Prefs: Save As Defaults/D,
+  attribute Context returns 0 untouched
+  attribute ARexxPort returns 0 untouched
+SendAmigaGuideContext = 1, IoErr 0
+ then:
+  message CmdReply data "LINK long" size 62 type 0 returns 0 0
+  window "Long"
+SendAmigaGuideCmd with AGA_Context = 1, IoErr 0
+ then:
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  window "Second"
+one that is not there = 0, IoErr 0
+ then:
+nothing at all = 0, IoErr 0
+ then:
+SendAmigaGuideContext = 1, IoErr 0
+ then:
+  message CmdReply data "LINK nowhere" size 65 type 0 returns 0 0
+  window "Couldn't open nowhere"
+-- commands
+command "LINK two"  = 1, IoErr 0
+ then:
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  window "Second"
+command "link RAM:t.guide/Main"  = 1, IoErr 0
+ then:
+  message CmdReply data "link RAM:t.guide/Main" size 74 type 0 returns 0 0
+  window "The main page"
+command "LINK nowhere"  = 1, IoErr 0
+ then:
+  message CmdReply data "LINK nowhere" size 65 type 0 returns 0 0
+  window "Couldn't open nowhere"
+command "nonsense"  = 1, IoErr 0
+ then:
+  message CmdReply data "nonsense" size 61 type 0 returns 0 0
+  window "Couldn't open nowhere"
+command ""  = 1, IoErr 0
+ then:
+  message CmdReply data "" size 53 type 0 returns 0 0
+  window "Couldn't open nowhere"
+command "BEEP"  = 1, IoErr 0
+ then:
+  message CmdReply data "BEEP" size 57 type 0 returns 0 0
+  window "Couldn't open nowhere"
+command "CLOSE"  = 1, IoErr 0
+ then:
+  message CmdReply data "CLOSE" size 58 type 0 returns 0 0
+  window "Couldn't open nowhere"
+closed windows:
+  "Couldn't open nowhere" 0,11 640x245 flags 0x0020107f idcmp 0x00a0077e min 80x48 max 65535x65535 active
+    gadget 100 -49,-9 16x10 flags 0x801c act 0x8003
+    gadget 101 -17,-31 18x11 flags 0x801c act 0x8003
+    gadget 102 -33,-9 16x10 flags 0x801c act 0x8003
+    gadget 103 -17,-20 18x11 flags 0x801c act 0x8003
+    gadget 0 3,-7 -54x6 flags 0x802c act 0x808b
+    gadget 0 -13,12 10x-45 flags 0x8054 act 0x801b
+    gadget 0 6,12 -26x-23 flags 0xc060 act 0x0003
+    menu Project: Open.../O, -(off), Save As.../A, -(off), Print/P, About.../?, -(off), Quit/Q,
+    menu Edit: Mark/B(off), Copy/C, -(off), Select All/[(off), Clear Selected/],
+    menu Window: Minimize, Normal, Maximize,
+    menu Prefs: Save As Defaults/D,
+command "LINK long 5"  = 1, IoErr 0
+ then:
+  message CmdReply data "LINK long 5" size 64 type 0 returns 0 0
+  window "Long"
+command "QUIT"  = 1, IoErr 0
+ then:
+  message CmdReply data "QUIT" size 57 type 0 returns 0 0
+quit windows:
+command "LINK two"  = 1, IoErr 0
+ then:
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  window "Second"
+after CloseAmigaGuide windows:
+port = 0

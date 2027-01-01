@@ -35,9 +35,15 @@ struct LXAWindowPriv
 {
     struct ZoomData *zoom;      /* ZipWindow(): the alternate box, NULL: none */
     WORD             title_end; /* column after the title text on the screen */
+    UWORD            rpt_queue; /* WA_RptQueue */
+    BOOL             menu_help; /* WA_MenuHelp */
+    BOOL             grouped;   /* WA_HelpGroup was given */
+    ULONG            help_group;
 };
 #define LXA_WINDOW_ALLOC_SIZE (sizeof(struct Window) + sizeof(struct LXAWindowPriv))
 #define LXA_WINDOW_ZOOM(w)    (((struct LXAWindowPriv *)((struct Window *)(w) + 1))->zoom)
 #define LXA_WINDOW_TITLE_END(w) (((struct LXAWindowPriv *)((struct Window *)(w) + 1))->title_end)
+#define LXA_WINDOW_PRIV(w)    ((struct LXAWindowPriv *)((struct Window *)(w) + 1))
+#define LXA_WINDOW_RPT_QUEUE(w) (((struct LXAWindowPriv *)((struct Window *)(w) + 1))->rpt_queue)
 
 #endif

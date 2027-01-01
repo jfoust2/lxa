@@ -86,6 +86,8 @@ add_disk_library(rexxsyslib_disklib rexxsyslib.library
 add_disk_library(amigaguide_disklib amigaguide.library
     SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/lxa_amigaguide.c
+    HEADERS
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/datatypes/guidepriv.h
 )
 
 # Picasso96API.library (Phase 242): lxa's own implementation for the
@@ -151,7 +153,7 @@ add_disk_library(datatypes_disklib datatypes.library
 )
 
 # The data type classes (Phase 253), LIBS:datatypes/#?.datatype
-foreach(dtclass picture ilbm text ascii)
+foreach(dtclass picture ilbm text ascii amigaguide)
     add_disk_library(${dtclass}_datatype_disklib datatypes/${dtclass}.datatype
         SOURCES
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/gadgets/classlib.c
@@ -159,6 +161,7 @@ foreach(dtclass picture ilbm text ascii)
         HEADERS
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/gadgets/classlib.h
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/datatypes/dtpriv.h
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/datatypes/guidepriv.h
         CFLAGS -DCLASSLIB_SETUP
     )
 endforeach()

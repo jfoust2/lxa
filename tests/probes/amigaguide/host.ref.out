@@ -1,0 +1,140 @@
+add set
+  hook 1 object name find "Main" attributes 5=0 toc NULL title Main next NULL prev NULL
+hook copied flags 0x00000000 count 0
+the same name again NULL
+  hook 1 object name find "Main" attributes 5=0 toc NULL title Main next NULL prev NULL
+== plain
+opened:
+  message Active data NULL size 0 type 0 returns 0 0
+  hook 1 object name find "Main" attributes 5=0 toc NULL title Main next NULL prev NULL
+LINK dyn1: "Dynamic title" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK dyn1" size 62 type 0 returns 0 0
+  hook 1 object name find "dyn1" attributes 5=set 1=set 3=set toc NULL title dyn1 next NULL prev NULL
+  hook 2 object name open "dyn1" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+LINK dyn2: "Dynamic title" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK dyn2" size 62 type 0 returns 0 0
+  hook 1 object name find "dyn2" attributes 5=set 1=set 3=set toc NULL title dyn2 next NULL prev NULL
+  hook 3 object name close "dyn1" attributes 5=set file NULL buffer set length 41 flags 0
+  hook 2 object name open "dyn2" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+== node dyn1
+opened:
+  message Active data NULL size 0 type 0 returns 0 0
+  hook 1 object name find "dyn1" attributes 5=set toc NULL title dyn1 next NULL prev NULL
+LINK dyn2: "Dynamic title" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK dyn2" size 62 type 0 returns 0 0
+  hook 2 object name open "dyn1" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+  hook 1 object name find "dyn2" attributes 5=set 1=set 3=set toc NULL title dyn2 next NULL prev NULL
+  hook 3 object name close "dyn1" attributes 5=set file NULL buffer set length 41 flags 0
+  hook 2 object name open "dyn2" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+== the host's name
+opened:
+  message Status data NULL size 0 type 0 returns 20 101 Can't open database
+  message Startup data NULL size 0 type 0 returns 0 0
+  hook 2 object name open "dyn1" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+  hook 1 object name find "dyn2" attributes 5=set 1=set 3=set toc NULL title dyn2 next NULL prev NULL
+  hook 3 object name close "dyn1" attributes 5=set file NULL buffer set length 41 flags 0
+  hook 2 object name open "dyn2" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+  hook 3 object name close "dyn2" attributes 5=set file NULL buffer set length 41 flags 0
+LINK dyn1: no window
+ :
+LINK dyn2: no window
+ :
+opened:
+  message Active data NULL size 0 type 0 returns 0 0
+flags = 0
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+LINK dyn1: "Dynamic title" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK dyn1" size 62 type 0 returns 0 0
+  hook 1 object name find "dyn1" attributes 5=set 1=set 3=set toc NULL title dyn1 next NULL prev NULL
+  hook 2 object name open "dyn1" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+ :
+  message CmdReply data "LINK dyn2" size 62 type 0 returns 0 0
+ :
+  message CmdReply data "LINK dyn1" size 62 type 0 returns 0 0
+next: "Dynamic title" 0,11 640x245 0 20 2 0 614 108
+  hook 3 object name close "dyn1" attributes 5=set file NULL buffer set length 41 flags 0
+  hook 2 object name open "dyn2" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+LINK dyn1: "Dynamic title" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK dyn1" size 62 type 0 returns 0 0
+  hook 3 object name close "dyn2" attributes 5=set file NULL buffer set length 41 flags 0
+  hook 2 object name open "dyn1" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+LINK two: "Couldn't open two" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  hook 1 object name find "two" attributes 5=set 1=set 3=set toc NULL title two next NULL prev NULL
+flags = 8
+LINK two: "Couldn't open two" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  hook 1 object name find "two" attributes 5=set 1=set 3=set toc NULL title two next NULL prev NULL
+LINK dyn1: "Dynamic title" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK dyn1" size 62 type 0 returns 0 0
+next: "Dynamic title" 0,11 640x245 0 20 2 0 614 108
+  hook 3 object name close "dyn1" attributes 5=set file NULL buffer set length 41 flags 0
+  hook 2 object name open "dyn2" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+LINK dyn1: "Dynamic title" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK dyn1" size 62 type 0 returns 0 0
+  hook 3 object name close "dyn2" attributes 5=set file NULL buffer set length 41 flags 0
+  hook 2 object name open "dyn1" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+LINK two: "Couldn't open two" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  hook 1 object name find "two" attributes 5=set 1=set 3=set toc NULL title two next NULL prev NULL
+flags = 32
+LINK two: "Couldn't open two" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  hook 1 object name find "two" attributes 5=set 1=set 3=set toc NULL title two next NULL prev NULL
+LINK dyn1: "Dynamic title" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK dyn1" size 62 type 0 returns 0 0
+next: "Dynamic title" 0,11 640x245 0 20 2 0 614 108
+  hook 3 object name close "dyn1" attributes 5=set file NULL buffer set length 41 flags 0
+  hook 2 object name open "dyn2" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+LINK dyn1: "Dynamic title" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK dyn1" size 62 type 0 returns 0 0
+  hook 3 object name close "dyn2" attributes 5=set file NULL buffer set length 41 flags 0
+  hook 2 object name open "dyn1" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+LINK two: "Couldn't open two" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  hook 1 object name find "two" attributes 5=set 1=set 3=set toc NULL title two next NULL prev NULL
+LINK myhost/Dyn3: "Couldn't open myhost" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK myhost/Dyn3" size 69 type 0 returns 0 0
+  hook 1 object name find "myhost/Dyn3" attributes 5=set 1=set 3=set toc NULL title myhost/Dyn3 next NULL prev NULL
+LINK myhost/two: "Couldn't open myhost" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK myhost/two" size 68 type 0 returns 0 0
+  hook 1 object name find "myhost/two" attributes 5=set 1=set 3=set toc NULL title myhost/two next NULL prev NULL
+LINK nowhere: "Couldn't open nowhere" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK nowhere" size 65 type 0 returns 0 0
+  hook 1 object name find "nowhere" attributes 5=set 1=set 3=set toc NULL title nowhere next NULL prev NULL
+LINK dyn6 3: "Dynamic title" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK dyn6 3" size 64 type 0 returns 0 0
+  hook 1 object name find "dyn6" attributes 5=set 1=set 3=set toc NULL title dyn6 next NULL prev NULL
+  hook 3 object name close "dyn1" attributes 5=set file NULL buffer set length 41 flags 0
+  hook 2 object name open "dyn6" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+LINK dyn6/rest: "Dynamic title" 0,11 640x245 0 20 2 0 614 108
+ :
+  message CmdReply data "LINK dyn6/rest" size 67 type 0 returns 0 0
+  hook 1 object name find "dyn6/rest" attributes 5=set 1=set 3=set toc NULL title dyn6/rest next NULL prev NULL
+  hook 3 object name close "dyn6" attributes 5=set file NULL buffer set length 41 flags 0
+  hook 2 object name open "dyn6/rest" attributes 5=set 1=set 3=set file NULL buffer NULL length 0 flags 0
+remove while in use = 2
+closed
+  hook 3 object name close "dyn6/rest" attributes 5=set file NULL buffer set length 41 flags 0
+remove = 0
+  hook 3 object name close "dyn6/rest" attributes 5=set file NULL buffer set length 41 flags 0

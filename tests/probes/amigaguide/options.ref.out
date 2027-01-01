@@ -1,0 +1,77 @@
+no file handle, IoErr 0
+ opened:
+  message Status data NULL size 0 type 0 returns 20 101 Can't open database
+  message Startup data NULL size 0 type 0 returns 0 0
+ opened: no window
+ send 0
+ then:
+ window: no window
+no name handle, IoErr 0
+ opened:
+  message Status data NULL size 0 type 0 returns 20 101 Can't open database
+  message Startup data NULL size 0 type 0 returns 0 0
+ opened: no window
+ send 0
+ then:
+ window: no window
+lock handle, IoErr 0
+ opened:
+  message Active data NULL size 0 type 0 returns 0 0
+ opened: no window
+ send 1
+ then:
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+ window: "Second" 0,11 640x245 0 20 1 0 614 24
+ active on the Workbench
+lock still good = 1
+no activate handle, IoErr 0
+ opened:
+  message Active data NULL size 0 type 0 returns 0 0
+ opened: no window
+ send 1
+ then:
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+ window: "Second" 0,11 640x245 0 20 1 0 614 24
+ not active on the Workbench
+load index handle, IoErr 0
+ opened:
+  message Active data NULL size 0 type 0 returns 0 0
+ opened: no window
+ send 1
+ then:
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+ window: "Second" 0,11 640x245 0 20 1 0 614 24
+ active on the Workbench
+screen handle, IoErr 0
+ opened:
+  message Active data NULL size 0 type 0 returns 0 0
+ opened: no window
+ send 1
+ then:
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+ window: "Second" 0,10 315x246 0 19 1 0 294 24
+ active on my screen
+public screen handle, IoErr 0
+ opened:
+  message Active data NULL size 0 type 0 returns 0 0
+ opened: no window
+ send 1
+ then:
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+ window: "Second" 0,10 315x246 0 19 1 0 294 24
+ active on my screen
+missing public screen handle, IoErr 0
+ opened:
+  message Status data NULL size 0 type 0 returns 20 104 Can't open window
+  message Startup data NULL size 0 type 0 returns 0 0
+ opened: no window
+ send 0
+ then:
+ window: no window
+context tags handle, IoErr 0
+ opened:
+  message Active data NULL size 0 type 0 returns 0 0
+ opened: no window
+-- OpenAmigaGuide
+handle, IoErr 101
+handle, IoErr 101

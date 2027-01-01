@@ -1,0 +1,208 @@
+opened:
+  message Active data NULL size 0 type 0 returns 0 0
+opened: no window
+context without a table:
+window: no window
+LINK nowhere: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+  message CmdReply data "LINK nowhere" size 65 type 0 returns 0 0
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+ports: AGTEST.1 AGTEST.1.1
+screen title "Workbench Screen" task AmigaGuide® (amigaguide.library)
+priority = 0
+-- keys
+LINK long: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+  message CmdReply data "LINK long" size 62 type 0 returns 0 0
+down: "Long" 0,11 640x245 1 20 40 0 614 16
+ :
+down: "Long" 0,11 640x245 2 20 40 0 614 16
+ :
+shift down: "Long" 0,11 640x245 20 20 40 0 614 16
+ :
+up: "Long" 0,11 640x245 19 20 40 0 614 16
+ :
+shift up: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+alt down: "Long" 0,11 640x245 20 20 40 0 614 16
+ :
+alt up: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+ctrl down: "Long" 0,11 640x245 1 20 40 0 614 16
+ :
+ctrl up: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+right: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+left: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+shift right: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+space: "Long" 0,11 640x245 19 20 40 0 614 16
+ :
+backspace: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+keypad 2: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+keypad 9: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+keypad 3: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+keypad 7: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+LINK main: "The main page" 0,11 640x245 0 20 2 0 614 100
+ :
+  message CmdReply data "LINK main" size 62 type 0 returns 0 0
+tab: "The main page" 0,11 640x245 0 20 2 0 614 100
+ :
+return: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+c: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  shifted: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+i: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  shifted: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+h: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  shifted: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+r: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  shifted: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+comma: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  shifted: "The main page" 0,11 640x245 0 20 2 0 614 100
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+period: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  shifted: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+minus: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  shifted: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+n: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  shifted: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+p: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  shifted: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+b: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+  shifted: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+help: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+-- menu keys
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+A-C copy: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+A-] clear: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+-- gadgets
+LINK long: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+  message CmdReply data "LINK long" size 62 type 0 returns 0 0
+down arrow: moved
+LINK long: "Long" 0,11 640x245 0 20 40 0 614 16
+ :
+  message CmdReply data "LINK long" size 62 type 0 returns 0 0
+up arrow: "Long" 0,11 640x245 0 20 40 0 614 16
+contents button: "The main page" 0,11 640x245 0 20 2 0 614 100
+ :
+ports: AGTEST.1 AGTEST.1.1
+ports: AGTEST.1 AGTEST.1.1
+escape: no window
+ :
+after escape: no window
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+close gadget: no window
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+A-Q: no window
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+q: no window
+ :
+LINK two: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+  message CmdReply data "LINK two" size 61 type 0 returns 0 0
+ctrl-C: "Second" 0,11 640x245 0 20 1 0 614 24
+ :
+closed: no window

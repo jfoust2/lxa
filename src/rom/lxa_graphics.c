@@ -11518,12 +11518,26 @@ static LONG _graphics_ObtainBestPenA ( register struct GfxBase * GfxBase __asm("
     alloc_list = graphics_palette_alloc_list(pe);
     ObtainSemaphore(&pe->pe_Semaphore);
 
-    /* the closest shared pen (sum of the squared 8 bit differences) */
+    /* the closest shared pen, as FindColor() measures: the largest of the
+     * three differences plus half the middle one plus a quarter of the
+     * smallest; of equals the first in the list (probe graphics/bestpen) */
     pen = pe->pe_FirstShared;
     while (guard++ < pe->pe_NShared && pen < 256)
     {
-        ULONG distance = graphics_color_distance(cm, r, g, b, pen);
+        ULONG c[3], distance, most, least;
+        WORD i;
 
+        graphics_color_get(cm, pen, &c[0], &c[1], &c[2]);
+        c[0] = (r >> 24) > (c[0] >> 24) ? (r >> 24) - (c[0] >> 24) : (c[0] >> 24) - (r >> 24);
+        c[1] = (g >> 24) > (c[1] >> 24) ? (g >> 24) - (c[1] >> 24) : (c[1] >> 24) - (g >> 24);
+        c[2] = (b >> 24) > (c[2] >> 24) ? (b >> 24) - (c[2] >> 24) : (c[2] >> 24) - (b >> 24);
+        most = least = c[0];
+        for (i = 1; i < 3; i++)
+        {
+            if (c[i] > most)  most = c[i];
+            if (c[i] < least) least = c[i];
+        }
+        distance = 2 * (c[0] + c[1] + c[2]) + 2 * most - least;
         if (distance < best_distance)
         {
             best_distance = distance;
@@ -11539,6 +11553,8 @@ static LONG _graphics_ObtainBestPenA ( register struct GfxBase * GfxBase __asm("
      * Q = 8 * (precision + pe_SharableColors) / pe_NFree, a pen at squared
      * distance S is shared when S * 256 <= Q^4; PRECISION_EXACT needs S 0.
      */
+    if (retval != -1)
+        best_distance = graphics_color_distance(cm, r, g, b, retval);
     good = FALSE;
     if (retval != -1)
     {

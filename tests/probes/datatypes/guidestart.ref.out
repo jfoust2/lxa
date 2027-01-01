@@ -1,0 +1,18 @@
+RAM:a.guide -
+added:
+  update code 0 GA_ID=5 Busy=1
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=32 NominalHoriz=32 Title=M Busy=0 Sync=1
+RAM:a.guide H
+added:
+  update code 0 GA_ID=5 Busy=1
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=32 NominalHoriz=32 Title=H Busy=0 Sync=1
+RAM:a.guide nowhere
+  no object 0
+RAM:b.guide -
+  no object 0
+RAM:b.guide first
+added:
+  update code 0 GA_ID=5 Busy=1
+  update code 0 GA_ID=5 TopVert=0 VisVert=7 TotVert=1 NominalVert=1 TopHoriz=0 VisHoriz=500 TotHoriz=40 NominalHoriz=40 Title=F Busy=0 Sync=1
+RAM:c.guide -
+  no object 2007

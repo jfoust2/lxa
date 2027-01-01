@@ -1,0 +1,68 @@
+port AGTEST.1.1
+  "LINK two" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "link nowhere" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "ALINK long 5" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "WINDOWTOBACK" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "WINDOWTOFRONT" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "ACTIVATEWINDOW" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "ZOOMWINDOW" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "UNZOOMWINDOW" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "MOVEWINDOW 0 20" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "SIZEWINDOW 400 100" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "CHANGEWINDOWBOX 10 20 300 120" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "GETCURRENTDIR" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "GETDOCUMENT" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "GETCURRENTNODE" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "PREVIOUS" rc 0 0
+   : "Second" 0,11 640x245 0 20 1 0 614 24
+  "next" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "BROWSE NEXT" rc 0 0
+   : "Long" 0,11 640x245 0 20 40 0 614 16
+  "RETRACE" rc 0 0
+   : "Second" 0,11 640x245 0 20 1 0 614 24
+  "COPY" rc 0 0
+   : "Second" 0,11 640x245 0 20 1 0 614 24
+  "nonsense" rc 0 0
+   : "Second" 0,11 640x245 0 20 1 0 614 24
+  "" rc 0 0
+   : "Second" 0,11 640x245 0 20 1 0 614 24
+  "BEEP" rc 0 0
+   : "Second" 0,11 640x245 0 20 1 0 614 24
+  "SCROLL DOWN" rc 0 0
+   : "Second" 0,11 640x245 0 20 1 0 614 24
+  "CLOSE" rc 0 0
+   : "Second" 0,11 640x245 0 20 1 0 614 24
+  "QUIT" rc 0 0
+   : "Second" 0,11 640x245 0 20 1 0 614 24
+-- functions
+  LOADXREF RAM:a.xref -> 0 "1"
+  LoadXRef RAM:a.xref -> 0 "1"
+  LOADXREF RAM:none -> 0 "0"
+  LOADXREF -> 17 0
+  GETXREF zebra -> 0 ""zebra" "RAM:t.guide" 1 4"
+  GETXREF ZEBRA -> 0 ""zebra" "RAM:t.guide" 1 4"
+  GETXREF nothing -> 0 "10"
+  GETXREF -> 17 0
+  NONSENSE -> 1 0
+  SHOWNODE - RAM:t.guide -> 17 0
+  SHOWNODE - RAM:t.guide two -> 17 0
+  SHOWNODE - RAM:t.guide long 7 -> 17 0
+  SHOWNODE - - - - zebra -> 0 "0"
+  SHOWNODE Workbench RAM:none.guide two -> 17 0
+  SHOWNODE -> 17 0
+  SHOWNODE Workbench RAM:none.guide two 0  -> 0 "1"

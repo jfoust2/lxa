@@ -13,10 +13,9 @@ implementing the function, never by deleting the macro.
 | Library | stub | partial | private slot |
 |---|---|---|---|
 | 68040 | 0 | 0 | 2 |
-| amigaguide | 18 | 0 | 0 |
 | cgx | 0 | 0 | 1 |
 | console | 1 | 0 | 0 |
-| datatypes | 3 | 2 | 0 |
+| datatypes | 4 | 2 | 0 |
 | dos | 14 | 1 | 10 |
 | exec | 3 | 0 | 0 |
 | gadtools | 0 | 1 | 6 |
@@ -28,33 +27,12 @@ implementing the function, never by deleting the macro.
 | translator | 1 | 0 | 0 |
 | utility | 0 | 0 | 7 |
 | workbench | 0 | 0 | 3 |
-| **total** | **43** | **18** | **47** |
+| **total** | **26** | **18** | **47** |
 
 ## 68040
 
 - `Private1` — private/reserved slot (`src/rom/lxa_68040.c`)
 - `Private2` — private/reserved slot (`src/rom/lxa_68040.c`)
-
-## amigaguide
-
-- `AddAmigaGuideHostA` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `AmigaGuideSignal` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `CloseAmigaGuide` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `ExpungeXRef` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `GetAmigaGuideAttr` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `GetAmigaGuideMsg` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `GetAmigaGuideString` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `LoadXRef` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `LockAmigaGuideBase` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `OpenAmigaGuideA` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `OpenAmigaGuideAsyncA` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `RemoveAmigaGuideHostA` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `ReplyAmigaGuideMsg` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `SendAmigaGuideCmdA` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `SendAmigaGuideContextA` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `SetAmigaGuideAttrsA` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `SetAmigaGuideContextA` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
-- `UnlockAmigaGuideBase` — stub: amigaguide.library not implemented (Phase 254) (`src/rom/lxa_amigaguide.c`)
 
 ## cgx
 
@@ -68,6 +46,7 @@ implementing the function, never by deleting the macro.
 
 - `NewDTObjectA` — partial: only the classes in LIBS:datatypes exist - picture, ilbm, text and ascii (Phase 253) (`src/rom/lxa_datatypes.c`)
 - `ObtainDataTypeA` — partial: descriptors with a comparison routine (DTCD) are skipped (Phase 253) (`src/rom/lxa_datatypes.c`)
+- `PrintDTObjectA` — stub: no printing (Phase 253) (`src/rom/datatypes/amigaguide.c`)
 - `PrintDTObjectA` — stub: no printing (Phase 253) (`src/rom/datatypes/picture.c`)
 - `PrintDTObjectA` — stub: no printing (Phase 253) (`src/rom/datatypes/text.c`)
 - `PrintDTObjectA` — stub: no printing (Phase 253) (`src/rom/lxa_datatypes.c`)
@@ -141,7 +120,7 @@ implementing the function, never by deleting the macro.
 - `OpenScreen` — partial: fixed bar/border sizes, screen font height ignored (Phase 256) (`src/rom/lxa_intuition.c`)
 - `OpenScreenTagList` — partial: ignores SA_DClip, SA_Overscan; SA_ErrorCode only for mode errors (Phase 256) (`src/rom/lxa_intuition.c`)
 - `OpenWindow` — partial: title bar height ignores screen font height (Phase 256) (`src/rom/lxa_intuition.c`)
-- `OpenWindowTagList` — partial: ignores WA_RptQueue, WA_Pointer, WA_BusyPointer, WA_Checkmark, WA_HelpGroup (Phase 256) (`src/rom/lxa_intuition.c`)
+- `OpenWindowTagList` — partial: WA_RptQueue only for notifications, ignores WA_Pointer, WA_BusyPointer, WA_Checkmark (Phase 256) (`src/rom/lxa_intuition.c`)
 - `SetPubScreenModes` — partial: modes stored but SHANGHAI/POPPUBSCREEN ignored (Phase 256) (`src/rom/lxa_intuition.c`)
 - `UnlockPubScreenList` — partial: no-op, list is never locked (Phase 256) (`src/rom/lxa_intuition.c`)
 - `private0` — private/reserved slot (`src/rom/lxa_intuition.c`)

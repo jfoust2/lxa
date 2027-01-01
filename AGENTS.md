@@ -637,3 +637,12 @@ The built-in library stays private to lxa's ROM and `OpenLibrary()` loads `LIBS:
 - **GFLG_RELSPECIAL makes a gadget get GM_LAYOUT** when it is added: a class that lays itself out must set it in OM_NEW.
 - 3.1 crashes on ILBM files with a mask plane and decodes leftover bytes when the body is too short: keep both out of probes.
 - **A GIMMEZEROZERO window has two layers.** Whatever moves, sizes or re-orders `WLayer` must do the same with `_window_border_layer()` (probe `intuition/gzzlayers`).
+
+### 6.37 AmigaGuide, Help Events and String Gadgets (Phase 254, 0.17.33)
+
+- **Layout**: `src/rom/datatypes/amigaguide.c` is the class (parser, layout, links, going to pages in the layout process), `src/rom/lxa_amigaguide.c` the library (process, window, commands, hosts, cross references). They meet in `datatypes/guidepriv.h`: `GetAmigaGuideAttr(LXA_AGA_Shared)` gives the class the lists and the ARexx launcher.
+- **Parameters bound to registers are lost behind inline calls.** A `register ... __asm("a0")` parameter must be copied to a normal local before the first inline library call (`FindTagItem()` took A0 and the handle was gone).
+- **ROM code has no writable initialised variables**: `static APTR x = (APTR)-1;` stays -1 for ever. Use zero-initialised ones.
+- **`lprintf()` prints nothing in disk libraries** (`sys/Libs/disklib_support.c`). Return values with `LXA_TRACE` show what happens there.
+- **Help events come with the tick**: the window under the pointer hears them when the *active* window asked for help and both are of one `WA_HelpGroup`; a window without the tag is in no group.
+- **Interim notifications** (`OPUF_INTERIM`) reach a window's port only while fewer than `WA_RptQueue` (3) wait there.
