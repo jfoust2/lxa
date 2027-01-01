@@ -1,0 +1,399 @@
+-- a new object
+RAM:a.iff: object
+  classes: ilbm.datatype picture.datatype datatypesclass gadgetclass rootclass
+  gadget: 0 0 80 40 flags 0xc000 act 0x0000 type 0x0005 special
+  TextAttr: 0 NULL
+  TopVert: 1 0
+  VisibleVert: 1 0
+  TotalVert: 1 0
+  VertUnit: 1 1
+  TopHoriz: 1 0
+  VisibleHoriz: 1 0
+  TotalHoriz: 1 0
+  HorizUnit: 1 1
+  NodeName: 0 (null)
+  Title: 0 (null)
+  TriggerMethods: 0 NULL
+  Data: 0 NULL
+  TextFont: 0 NULL
+  Methods: 1 set
+  PrinterStatus: 0 0
+  PrinterProc: 1 NULL
+  LayoutProc: 1 NULL
+  Busy: 0 0
+  Sync: 0 0
+  BaseName: 0 (null)
+  GroupID: 0 0x00000000
+  ErrorLevel: 0 0
+  ErrorNumber: 0 0
+  ErrorString: 0 (null)
+  Conductor: 0 (null)
+  ControlPanel: 0 0
+  Immediate: 0 0
+  Repeat: 0 0
+  Name: 1 RAM:a.iff
+  SourceType: 1 2
+  Handle: 1 set
+  DataType: 1 set
+  Domain: 1 set
+  ObjName: 1 A picture
+  ObjAuthor: 1 (null)
+  ObjAnnotation: 1 (null)
+  ObjCopyright: 1 (null)
+  ObjVersion: 1 (null)
+  ObjectID: 1 0
+  UserData: 1 0
+  FrameInfo: 1 set
+  SelectDomain: 1 NULL
+  TotalPVert: 1 0
+  TotalPHoriz: 1 0
+  NominalVert: 1 20
+  NominalHoriz: 1 40
+  ModeID: 1 0x00000000
+  BitMapHeader: 1 set
+  BitMap: 1 NULL
+  ColorRegisters: 1 set
+  CRegs: 1 set
+  GRegs: 1 set
+  ColorTable: 1 set
+  ColorTable2: 1 set
+  NumColors: 1 8
+  NumAlloc: 1 0
+  Remap: 0 0
+  Screen: 0 NULL
+  FreeSourceBitMap: 0 0
+  Grab: 1 set
+  DestBitMap: 1 NULL
+  ClassBitMap: 1 NULL
+  NumSparse: 0 0
+  SparseTable: 0 NULL
+  GA_Width: 0 0
+  GA_Height: 0 0
+  GA_ID: 0 0
+  ICA_TARGET: 0 NULL
+  methods: 0x101 0x104 0x103 0x108 0x102 0x006 0x000 0x002 0x003 0x001 0x601 0x605 0x606 0x607 0x608 0x650
+  triggers: NULL
+  bmhd = 00 28 00 14 00 03 00 05 03 00 01 00 00 01 0a 0b 01 40 00 c8
+  registers = 00 00 00 30 50 90 60 b0 20 90 10 c0 d0 60 50 00 c0 f0 30 20 80 70 70 20
+  cregs = 0x00000000 0x00000000 0x00000000 0x30303030 0x50505050 0x90909090 0x60606060 0xb0b0b0b0 0x20202020 0x90909090 0x10101010 0xc0c0c0c0
+  gregs = 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+  table = 00 00 00 00 00 00 00 00
+  table2 = - - - - - - - -
+  framebox: res 44x44 bits 8 8 8 size 64 20 3 cm flags 0x00000000
+  BitMap = NULL
+  DestBitMap = NULL
+  ClassBitMap is BitMap
+-- laid out without a screen
+proclayout = 0x00000002
+  TextAttr: 0 NULL
+  TopVert: 1 0
+  VisibleVert: 1 40
+  TotalVert: 1 20
+  VertUnit: 1 1
+  TopHoriz: 1 0
+  VisibleHoriz: 1 80
+  TotalHoriz: 1 40
+  HorizUnit: 1 1
+  NodeName: 0 (null)
+  Title: 0 (null)
+  TriggerMethods: 0 NULL
+  Data: 0 NULL
+  TextFont: 0 NULL
+  Methods: 1 set
+  PrinterStatus: 0 0
+  PrinterProc: 1 NULL
+  LayoutProc: 1 NULL
+  Busy: 0 0
+  Sync: 0 0
+  BaseName: 0 (null)
+  GroupID: 0 0x00000000
+  ErrorLevel: 0 0
+  ErrorNumber: 0 0
+  ErrorString: 0 (null)
+  Conductor: 0 (null)
+  ControlPanel: 0 0
+  Immediate: 0 0
+  Repeat: 0 0
+  Name: 1 RAM:a.iff
+  SourceType: 1 2
+  Handle: 1 set
+  DataType: 1 set
+  Domain: 1 set
+  ObjName: 1 A picture
+  ObjAuthor: 1 (null)
+  ObjAnnotation: 1 (null)
+  ObjCopyright: 1 (null)
+  ObjVersion: 1 (null)
+  ObjectID: 1 0
+  UserData: 1 0
+  FrameInfo: 1 set
+  SelectDomain: 1 NULL
+  TotalPVert: 1 0
+  TotalPHoriz: 1 0
+  NominalVert: 1 20
+  NominalHoriz: 1 40
+  ModeID: 1 0x00000000
+  BitMapHeader: 1 set
+  BitMap: 1 NULL
+  ColorRegisters: 1 set
+  CRegs: 1 set
+  GRegs: 1 set
+  ColorTable: 1 set
+  ColorTable2: 1 set
+  NumColors: 1 8
+  NumAlloc: 1 0
+  Remap: 0 0
+  Screen: 0 NULL
+  FreeSourceBitMap: 0 0
+  Grab: 1 set
+  DestBitMap: 1 NULL
+  ClassBitMap: 1 NULL
+  NumSparse: 0 0
+  SparseTable: 0 NULL
+  GA_Width: 0 0
+  GA_Height: 0 0
+  GA_ID: 0 0
+  ICA_TARGET: 0 NULL
+  registers = 00 00 00 30 50 90 60 b0 20 90 10 c0 d0 60 50 00 c0 f0 30 20 80 70 70 20
+  cregs = 0x00000000 0x00000000 0x00000000 0x30303030 0x50505050 0x90909090 0x60606060 0xb0b0b0b0 0x20202020 0x90909090 0x10101010 0xc0c0c0c0
+  gregs = 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+  table = 00 00 00 00 00 00 00 00
+  table2 = - - - - - - - -
+  framebox: res 44x44 bits 8 8 8 size 64 20 3 cm flags 0x00000000
+  BitMap = NULL
+  DestBitMap = NULL
+  ClassBitMap is BitMap
+-- remapped to a screen
+RAM:a.iff: object
+proclayout = 0x00000002
+  TextAttr: 0 NULL
+  TopVert: 1 0
+  VisibleVert: 1 40
+  TotalVert: 1 20
+  VertUnit: 1 1
+  TopHoriz: 1 0
+  VisibleHoriz: 1 80
+  TotalHoriz: 1 40
+  HorizUnit: 1 1
+  NodeName: 0 (null)
+  Title: 0 (null)
+  TriggerMethods: 0 NULL
+  Data: 0 NULL
+  TextFont: 0 NULL
+  Methods: 1 set
+  PrinterStatus: 0 0
+  PrinterProc: 1 NULL
+  LayoutProc: 1 NULL
+  Busy: 0 0
+  Sync: 0 0
+  BaseName: 0 (null)
+  GroupID: 0 0x00000000
+  ErrorLevel: 0 0
+  ErrorNumber: 0 0
+  ErrorString: 0 (null)
+  Conductor: 0 (null)
+  ControlPanel: 0 0
+  Immediate: 0 0
+  Repeat: 0 0
+  Name: 1 RAM:a.iff
+  SourceType: 1 2
+  Handle: 1 set
+  DataType: 1 set
+  Domain: 1 set
+  ObjName: 1 A picture
+  ObjAuthor: 1 (null)
+  ObjAnnotation: 1 (null)
+  ObjCopyright: 1 (null)
+  ObjVersion: 1 (null)
+  ObjectID: 1 0
+  UserData: 1 0
+  FrameInfo: 1 set
+  SelectDomain: 1 NULL
+  TotalPVert: 1 0
+  TotalPHoriz: 1 0
+  NominalVert: 1 20
+  NominalHoriz: 1 40
+  ModeID: 1 0x00000000
+  BitMapHeader: 1 set
+  BitMap: 1 set
+  ColorRegisters: 1 set
+  CRegs: 1 set
+  GRegs: 1 set
+  ColorTable: 1 set
+  ColorTable2: 1 set
+  NumColors: 1 8
+  NumAlloc: 1 8
+  Remap: 0 0
+  Screen: 0 NULL
+  FreeSourceBitMap: 0 0
+  Grab: 1 set
+  DestBitMap: 1 set
+  ClassBitMap: 1 set
+  NumSparse: 0 0
+  SparseTable: 0 NULL
+  GA_Width: 0 0
+  GA_Height: 0 0
+  GA_ID: 0 0
+  ICA_TARGET: 0 NULL
+  registers = 00 00 00 30 50 90 60 b0 20 90 10 c0 d0 60 50 00 c0 f0 30 20 80 70 70 20
+  cregs = 0x00000000 0x00000000 0x00000000 0x30303030 0x50505050 0x90909090 0x60606060 0xb0b0b0b0 0x20202020 0x90909090 0x10101010 0xc0c0c0c0
+  gregs = 0x00000000 0x00000000 0x00000000 0x30303030 0x50505050 0x90909090 0x60606060 0xb0b0b0b0 0x20202020 0x90909090 0x10101010 0xc0c0c0c0
+  table = 12 1f 1e 1d 1c 1b 1a 19
+  table2 = 18 31 30 29 28 27 26 25
+  framebox: res 44x44 bits 8 8 8 size 64 20 3 cm flags 0x00000000
+  BitMap: depth 5 hash 0x17199875 cells 18 31 30 29 28 27 26 25 18 31
+  DestBitMap: depth 5 hash 0x17199875 cells 18 31 30 29 28 27 26 25 18 31
+  ClassBitMap is BitMap
+again = 0x00000002
+-- remap off
+RAM:a.iff: object
+proclayout = 0x00000002
+  registers = 00 00 00 30 50 90 60 b0 20 90 10 c0 d0 60 50 00 c0 f0 30 20 80 70 70 20
+  cregs = 0x00000000 0x00000000 0x00000000 0x30303030 0x50505050 0x90909090 0x60606060 0xb0b0b0b0 0x20202020 0x90909090 0x10101010 0xc0c0c0c0
+  gregs = 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+  table = 00 00 00 00 00 00 00 00
+  table2 = - - - - - - - -
+  BitMap: depth 5 hash 0xebfcb955 cells 0 1 2 3 4 5 6 7 0 1
+  DestBitMap: depth 5 hash 0xebfcb955 cells 0 1 2 3 4 5 6 7 0 1
+  ClassBitMap is BitMap
+-- source freed
+RAM:a.iff: object
+proclayout = 0x00000002
+  registers = 00 00 00 30 50 90 60 b0 20 90 10 c0 d0 60 50 00 c0 f0 30 20 80 70 70 20
+  cregs = 0x00000000 0x00000000 0x00000000 0x30303030 0x50505050 0x90909090 0x60606060 0xb0b0b0b0 0x20202020 0x90909090 0x10101010 0xc0c0c0c0
+  gregs = 0x00000000 0x00000000 0x00000000 0x30303030 0x50505050 0x90909090 0x60606060 0xb0b0b0b0 0x20202020 0x90909090 0x10101010 0xc0c0c0c0
+  table = 12 1f 1e 1d 1c 1b 1a 19
+  table2 = 18 31 30 29 28 27 26 25
+  BitMap: depth 5 hash 0x17199875 cells 18 31 30 29 28 27 26 25 18 31
+  DestBitMap: depth 5 hash 0x17199875 cells 18 31 30 29 28 27 26 25 18 31
+  ClassBitMap is BitMap
+-- broken files
+RAM:nobody: NULL, IoErr 219
+RAM:nocmap: object
+  registers = 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  cregs = 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+  gregs = 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+  table = 00 00 00 00 00 00 00 00
+  table2 = - - - - - - - -
+  BitMap = NULL
+  DestBitMap = NULL
+  ClassBitMap is BitMap
+RAM:trunc: object
+  registers = 00 00 00 30 50 90 60 b0 20 90 10 c0 d0 60 50 00 c0 f0 30 20 80 70 70 20
+  cregs = 0x00000000 0x00000000 0x00000000 0x30303030 0x50505050 0x90909090 0x60606060 0xb0b0b0b0 0x20202020 0x90909090 0x10101010 0xc0c0c0c0
+  gregs = 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000 0x00000000
+  table = 00 00 00 00 00 00 00 00
+  table2 = - - - - - - - -
+  BitMap = NULL
+  DestBitMap = NULL
+  ClassBitMap is BitMap
+RAM:nobmhd: NULL, IoErr 116
+RAM:comp9: NULL, IoErr 2002
+RAM:missing: NULL, IoErr 2002
+-- frame sizes
+width = 1
+RAM:w.iff: object
+  framebox: res 44x44 bits 8 8 8 size 64 5 2 cm flags 0x00000000
+width = 16
+RAM:w.iff: object
+  framebox: res 44x44 bits 8 8 8 size 64 5 2 cm flags 0x00000000
+width = 17
+RAM:w.iff: object
+  framebox: res 44x44 bits 8 8 8 size 64 5 2 cm flags 0x00000000
+width = 63
+RAM:w.iff: object
+  framebox: res 44x44 bits 8 8 8 size 64 5 2 cm flags 0x00000000
+width = 64
+RAM:w.iff: object
+  framebox: res 44x44 bits 8 8 8 size 64 5 2 cm flags 0x00000000
+width = 65
+RAM:w.iff: object
+  framebox: res 44x44 bits 8 8 8 size 128 5 2 cm flags 0x00000000
+width = 100
+RAM:w.iff: object
+  framebox: res 44x44 bits 8 8 8 size 128 5 2 cm flags 0x00000000
+width = 129
+RAM:w.iff: object
+  framebox: res 44x44 bits 8 8 8 size 192 5 2 cm flags 0x00000000
+width = 320
+RAM:w.iff: object
+  framebox: res 44x44 bits 8 8 8 size 320 5 2 cm flags 0x00000000
+-- another group
+text from a picture = NULL
+IoErr = 0
+-- a picture from memory
+object = non-NULL
+IoErr = 0
+  classes: picture.datatype datatypesclass gadgetclass rootclass
+  gadget: 0 0 80 40 flags 0xc000 act 0x0000 type 0x0005 special
+  TextAttr: 0 NULL
+  TopVert: 1 0
+  VisibleVert: 1 0
+  TotalVert: 1 0
+  VertUnit: 1 1
+  TopHoriz: 1 0
+  VisibleHoriz: 1 0
+  TotalHoriz: 1 0
+  HorizUnit: 1 1
+  NodeName: 0 (null)
+  Title: 0 (null)
+  TriggerMethods: 0 NULL
+  Data: 0 NULL
+  TextFont: 0 NULL
+  Methods: 1 set
+  PrinterStatus: 0 0
+  PrinterProc: 1 NULL
+  LayoutProc: 1 NULL
+  Busy: 0 0
+  Sync: 0 0
+  BaseName: 0 (null)
+  GroupID: 0 0x00000000
+  ErrorLevel: 0 0
+  ErrorNumber: 0 0
+  ErrorString: 0 (null)
+  Conductor: 0 (null)
+  ControlPanel: 0 0
+  Immediate: 0 0
+  Repeat: 0 0
+  Name: 1 
+  SourceType: 1 1
+  Handle: 1 NULL
+  DataType: 1 NULL
+  Domain: 1 set
+  ObjName: 1 (null)
+  ObjAuthor: 1 (null)
+  ObjAnnotation: 1 (null)
+  ObjCopyright: 1 (null)
+  ObjVersion: 1 (null)
+  ObjectID: 1 0
+  UserData: 1 0
+  FrameInfo: 1 set
+  SelectDomain: 1 NULL
+  TotalPVert: 1 0
+  TotalPHoriz: 1 0
+  NominalVert: 1 0
+  NominalHoriz: 1 0
+  ModeID: 1 0xffffffff
+  BitMapHeader: 1 set
+  BitMap: 1 NULL
+  ColorRegisters: 1 NULL
+  CRegs: 1 NULL
+  GRegs: 1 NULL
+  ColorTable: 1 NULL
+  ColorTable2: 1 NULL
+  NumColors: 1 0
+  NumAlloc: 1 0
+  Remap: 0 0
+  Screen: 0 NULL
+  FreeSourceBitMap: 0 0
+  Grab: 1 set
+  DestBitMap: 1 NULL
+  ClassBitMap: 1 NULL
+  NumSparse: 0 0
+  SparseTable: 0 NULL
+  GA_Width: 0 0
+  GA_Height: 0 0
+  GA_ID: 0 0
+  ICA_TARGET: 0 NULL
+  methods: 0x101 0x104 0x103 0x108 0x102 0x006 0x000 0x002 0x003 0x001 0x601 0x605 0x606 0x607 0x608 0x650
+  triggers: NULL

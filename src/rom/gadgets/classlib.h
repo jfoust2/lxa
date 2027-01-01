@@ -61,6 +61,11 @@ extern const UWORD classlib_InstSize;
 ULONG classlib_Dispatcher(register Class *cl __asm("a0"), register Object *o __asm("a2"),
                           register Msg msg __asm("a1"));
 
+/* -DCLASSLIB_SETUP: the class needs other libraries (its superclass) before
+ * it can be created; Cleanup copes with a Setup that failed or never ran */
+BOOL classlib_Setup(void);
+void classlib_Cleanup(void);
+
 /* the four standard library vectors (classlib.c) */
 struct Library *classlib_Open(register struct ClassLibBase *base __asm("a6"));
 BPTR classlib_Close(register struct ClassLibBase *base __asm("a6"));

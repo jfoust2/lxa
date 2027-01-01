@@ -172,8 +172,9 @@ The order below is provisional. After Phase 231/232 it is re-sorted by how often
 
 ### Phase 253 — datatypes: real class dispatch + WB 3.1 classes
 - [ ] C:AddDataTypes (needs the descriptor list; deferred from Phase 221).
-- [ ] Replace the private-struct guessing (`lxa_datatypes.c:385`) with real class dispatch and DataTypes descriptors (`DEVS:DataTypes`).
-- [ ] Implement picture, ilbm, text, ascii, sound and 8svx classes, and the `AddDTObject`/`RefreshDTObjectA`/`RemoveDTObject`/`DoAsyncLayout`/`PrintDTObjectA` stubs.
+- [x] Real class dispatch (`datatypesclass` in the library, classes in `LIBS:datatypes/`) and DataTypes descriptors (`DEVS:DataTypes`) (0.17.31). Open: descriptors with a comparison routine (chunk `DTCD`) are skipped.
+- [x] picture and ilbm classes, `AddDTObject`, `RefreshDTObjectA`, `RemoveDTObject`, `DoAsyncLayout` (0.17.31, probes `datatypes/*`).
+- [ ] text, ascii, sound, 8svx, animation and anim classes, and printing (`PrintDTObjectA`, `DTM_PRINT`). On 3.1 a text file is `ascii.datatype` < `text.datatype` < `datatypesclass`; memory objects of the groups text, sound and animation are `ascii.datatype`, `sound.datatype` and `animation.datatype`; an unusable 8SVX file fails with 2008. Extend probe `datatypes/types` with them.
 - [ ] (from Phase 252) MaxonCPP's about window "Über MaxonDev4.0" opens since groupgclass exists, but at 298x163 instead of 3.1's 462x204 and it closes before the snapshot: its size comes from the picture datatype object it adds (`AddDTObject`). Promote `tests/scenarios/apps/maxoncpp-about.yaml` as a golden once it matches.
 - [ ] Gate: MultiView-equivalent scenarios (ILBM, text) match the reference.
 

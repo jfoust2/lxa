@@ -1,0 +1,43 @@
+-- files
+RAM:text: ascii ascii (null) 0x74657874 0x61736369 len 0 flags 0x0001 pri 0
+RAM:latin: ascii ascii (null) 0x74657874 0x61736369 len 0 flags 0x0001 pri 0
+RAM:short: ascii ascii (null) 0x74657874 0x61736369 len 0 flags 0x0001 pri 0
+RAM:empty: NULL 0 -> NULL 0
+RAM:zero: binary binary (null) 0x73797374 0x62696e61 len 0 flags 0x0000 pri 0 -> NULL 2000
+RAM:tabs: ascii ascii (null) 0x74657874 0x61736369 len 0 flags 0x0001 pri 0
+RAM:binary: binary binary (null) 0x73797374 0x62696e61 len 0 flags 0x0000 pri 0 -> NULL 2000
+RAM:half: binary binary (null) 0x73797374 0x62696e61 len 0 flags 0x0000 pri 0 -> NULL 2000
+RAM:guide: AmigaGuide amigaguide #? 0x646f6375 0x616d6967 len 9 flags 0x0001 pri 0
+RAM:GUIDE2: AmigaGuide amigaguide #? 0x646f6375 0x616d6967 len 9 flags 0x0001 pri 0
+RAM:svx: 8SVX 8svx #? 0x736f756e 0x38737678 len 12 flags 0x0002 pri 0
+RAM:ftxt: FTXT ascii #? 0x74657874 0x66747874 len 12 flags 0x0002 pri 0
+RAM:smus: iff iff (null) 0x73797374 0x69666600 len 0 flags 0x0002 pri 0 -> NULL 2000
+RAM:form: ILBM ilbm #? 0x70696374 0x696c626d len 12 flags 0x0002 pri 0 -> NULL 219
+RAM:form8: iff iff (null) 0x73797374 0x69666600 len 0 flags 0x0002 pri 0 -> NULL 2000
+RAM:hunk: binary binary (null) 0x73797374 0x62696e61 len 0 flags 0x0000 pri 0 -> NULL 2000
+-- others
+directory = "directory"
+object of a directory = NULL
+IoErr = 0
+memory 0x73797374: NULL 115
+memory 0x646f6375: NULL 2000
+memory 0x70696374: picture.datatype datatypesclass gadgetclass rootclass 
+memory 0x12345678: NULL 115
+memory without a group = NULL
+IoErr = 0
+nothing = NULL
+IoErr = 0
+datatypes/picture.datatype = non-NULL
+version = 40
+name = "picture.datatype"
+picture.datatype = non-NULL
+NewObject datatypesclass = NULL
+2000: Unknown data type for %s
+2001: Couldn't save %s
+2002: Couldn't open %s
+2003: Couldn't send message
+2004: Couldn't open clipboard
+2005: Unknown data type
+2006: Unknown compression type
+2007: Not enough data
+2008: Invalid data

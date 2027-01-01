@@ -1,0 +1,74 @@
+-- object
+object = non-NULL
+  scroll 0 0 0 0 0 0 gadget 16 30 64 40 0xc000 domain 0 0 0 0
+AddDTObject = 1
+in the gadget list = TRUE
+  scroll 0 40 90 0 64 120 gadget 16 30 64 40 0xc000 domain 16 30 64 40
+after add:
+  update code 0 GA_ID=5 Busy=1
+  update code 0 Data=NULL
+  update code 0 GA_ID=5 NominalVert=90 NominalHoriz=120 ErrorLevel=0 ErrorNumber=0 Title=RAM:a.iff
+  update code 0 GA_ID=5 Data=set TopVert=0 VisVert=40 TotVert=90 TopHoriz=0 VisHoriz=64 TotHoriz=120 Sync=1 Busy=0
+  scroll 0 40 90 0 64 120 gadget 16 30 64 40 0xc000 domain 16 30 64 40
+before refresh row 31: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 hash 0xa6cc3885
+after refresh:
+  scroll 0 40 90 0 64 120 gadget 16 30 64 40 0xc000 domain 16 30 64 40
+drawn row 31: 18 31 30 29 28 27 26 25 18 31 30 29 28 27 26 25 0 0 0 0 hash 0x7f158385
+TopVert 20 = 0
+after:
+  scroll 20 40 90 0 64 120 gadget 16 30 64 40 0xc000 domain 16 30 64 40
+scrolled row 31: 27 26 25 18 31 30 29 28 27 26 25 18 31 30 29 28 0 0 0 0 hash 0x76ab4785
+TopHoriz 31 = 0
+after:
+  scroll 20 40 90 31 64 120 gadget 16 30 64 40 0xc000 domain 16 30 64 40
+scrolled row 31: 28 27 26 25 18 31 30 29 28 27 26 25 18 31 30 29 0 0 0 0 hash 0x63cc1dc5
+both past the end = 0
+after:
+  scroll 50 40 90 56 64 120 gadget 16 30 64 40 0xc000 domain 16 30 64 40
+scrolled row 31: 30 29 28 27 26 25 18 31 30 29 28 27 26 25 18 31 0 0 0 0 hash 0xcedc2f85
+negative = 0
+after:
+  scroll 0 40 90 0 64 120 gadget 16 30 64 40 0xc000 domain 16 30 64 40
+scrolled row 31: 18 31 30 29 28 27 26 25 18 31 30 29 28 27 26 25 0 0 0 0 hash 0x7f158385
+same value = 0
+after:
+bigger = 0
+after:
+  scroll 0 40 90 0 64 120 gadget 16 30 90 50 0xc000 domain 16 30 64 40
+after refresh:
+  scroll 0 40 90 0 64 120 gadget 16 30 90 50 0xc000 domain 16 30 64 40
+bigger row 31: 18 31 30 29 28 27 26 25 18 31 30 29 28 27 26 25 0 0 0 0 hash 0x7f158385
+-- write
+DTM_WRITE = TRUE
+length = 3508
+file = 46 4f 52 4d 00 00 0d ac 49 4c 42 4d 4e 41 4d 45 00 00 00 0a 52 41 4d 3a 61 2e 69 66 66 00 42 4d 48 44 00 00 00 14 00 78 00 5a 00 00 00 00 03 00 01 00 00 01 0a 0b 01 40 00 c8 43 41 4d 47 00 00 00 04 00 00 00 00 43 4d 41 50 00 00 00 18 00 00 00 30 50 90 60 b0 20 90 10 c0 d0 60 50 00 c0 f0 30 20 80 70 70 20 42 4f 44 59 00 00 0d 46 f2 0f 00 00 0f 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 00 ff 00 ff ff ff 00 ff ff ff 00 ff ff ff 00 01 ff 00 f2 0f 00 00 0f 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 00 ff 00 ff ff ff 00 ff ff ff 00 ff ff ff 00 01 ff 00 f2 0f 00 00 0f 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 00 ff 00 ff ff ff 00 ff ff ff 00 ff ff ff 00 01 ff 00 f2 0f 00 00 0f 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 00 ff 00 ff ff ff 00 ff ff ff 00 ff ff ff 00 01
+hash = 0x26cb290b
+-- remove
+RemoveDTObject = 1
+after:
+  scroll 0 40 90 0 64 120 gadget 16 30 90 50 0xc000 domain 16 30 64 40
+-- smaller than its box
+ObjName = "A picture"
+after add:
+  update code 0 GA_ID=5 Busy=1
+  update code 0 Data=NULL
+  update code 0 GA_ID=5 NominalVert=12 NominalHoriz=24 ErrorLevel=0 ErrorNumber=0 Title=A picture
+  update code 0 GA_ID=5 Data=set TopVert=0 VisVert=40 TotVert=12 TopHoriz=0 VisHoriz=64 TotHoriz=24 Sync=1 Busy=0
+  scroll 0 40 12 0 64 24 gadget 16 30 64 40 0xc000 domain 16 30 64 40
+drawn row 31: 18 31 30 29 28 27 2 2 2 2 2 2 2 2 2 2 2 2 2 2 hash 0xd14adeb5
+  2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2
+  2 31 30 29 28 27 26 2 2 2 2 2 2 2 2 2 2 2
+  2 30 29 28 27 26 25 2 2 2 2 2 2 2 2 2 2 2
+  2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2
+  2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2
+  2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2
+  2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2
+  2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2
+  scroll 0 40 12 0 64 24 gadget 16 30 64 40 0xc000 domain 16 30 64 40
+DTM_SELECT = 0
+  domain = 0
+selected row 31: 18 31 30 29 28 27 2 2 2 2 2 2 2 2 2 2 2 2 2 2 hash 0xd14adeb5
+DTM_CLEARSELECTED = 0
+  domain = NULL
+cleared row 31: 18 31 30 29 28 27 2 2 2 2 2 2 2 2 2 2 2 2 2 2 hash 0xd14adeb5
+DTM_COPY = 1

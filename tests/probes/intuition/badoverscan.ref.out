@@ -1,0 +1,23 @@
+hires text: TRUE 0 0 639 255
+type 0: TRUE 0 0 639 255
+type 9: TRUE 0 0 639 255
+card mode: FALSE 1111 2222 3333 4444
+no mode: FALSE 1111 2222 3333 4444
+INVALID_ID: FALSE 1111 2222 3333 4444
+at 0 0: 0 0 viewport 0 0
+at 44 0: 44 0 viewport 44 0
+at 44 -25560: 44 -25560 viewport 44 -25560
+at 0 -1: 0 -1 viewport 0 -1
+at 0 -50: 0 -50 viewport 0 -50
+at 0 -200: 0 -200 viewport 0 -200
+at 0 -300: 0 -300 viewport 0 -300
+at 0 100: 0 100 viewport 0 100
+at 0 300: 0 255 viewport 0 255
+at 0 20000: 0 255 viewport 0 255
+at -10 0: -10 0 viewport -10 0
+at -100 0: -100 0 viewport -100 0
+at -700 0: -700 0 viewport -700 0
+at 10 0: 10 0 viewport 10 0
+at 100 0: 100 0 viewport 100 0
+at 700 0: 700 0 viewport 700 0
+at 20000 0: 20000 0 viewport 20000 0

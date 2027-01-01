@@ -16,7 +16,7 @@ implementing the function, never by deleting the macro.
 | amigaguide | 18 | 0 | 0 |
 | cgx | 0 | 0 | 1 |
 | console | 1 | 0 | 0 |
-| datatypes | 5 | 0 | 0 |
+| datatypes | 2 | 2 | 0 |
 | dos | 14 | 1 | 10 |
 | exec | 3 | 0 | 0 |
 | gadtools | 0 | 1 | 6 |
@@ -28,7 +28,7 @@ implementing the function, never by deleting the macro.
 | translator | 1 | 0 | 0 |
 | utility | 0 | 0 | 7 |
 | workbench | 0 | 0 | 3 |
-| **total** | **45** | **16** | **47** |
+| **total** | **42** | **18** | **47** |
 
 ## 68040
 
@@ -66,11 +66,10 @@ implementing the function, never by deleting the macro.
 
 ## datatypes
 
-- `AddDTObject` — stub: object not added to the window (Phase 253) (`src/rom/lxa_datatypes.c`)
-- `DoAsyncLayout` — stub: no layout (Phase 253) (`src/rom/lxa_datatypes.c`)
+- `NewDTObjectA` — partial: only the classes in LIBS:datatypes exist - picture and ilbm (Phase 253) (`src/rom/lxa_datatypes.c`)
+- `ObtainDataTypeA` — partial: descriptors with a comparison routine (DTCD) are skipped (Phase 253) (`src/rom/lxa_datatypes.c`)
+- `PrintDTObjectA` — stub: no printing (Phase 253) (`src/rom/datatypes/picture.c`)
 - `PrintDTObjectA` — stub: no printing (Phase 253) (`src/rom/lxa_datatypes.c`)
-- `RefreshDTObjectA` — stub: no refresh (Phase 253) (`src/rom/lxa_datatypes.c`)
-- `RemoveDTObject` — stub (Phase 253) (`src/rom/lxa_datatypes.c`)
 
 ## dos
 
@@ -141,7 +140,7 @@ implementing the function, never by deleting the macro.
 - `OpenScreen` — partial: fixed bar/border sizes, screen font height ignored (Phase 256) (`src/rom/lxa_intuition.c`)
 - `OpenScreenTagList` — partial: ignores SA_DClip, SA_Overscan; SA_ErrorCode only for mode errors (Phase 256) (`src/rom/lxa_intuition.c`)
 - `OpenWindow` — partial: title bar height ignores screen font height (Phase 256) (`src/rom/lxa_intuition.c`)
-- `OpenWindowTagList` — partial: ignores WA_BackFill, WA_RptQueue, WA_Pointer, WA_BusyPointer, WA_Checkmark, WA_HelpGroup (Phase 256) (`src/rom/lxa_intuition.c`)
+- `OpenWindowTagList` — partial: ignores WA_RptQueue, WA_Pointer, WA_BusyPointer, WA_Checkmark, WA_HelpGroup (Phase 256) (`src/rom/lxa_intuition.c`)
 - `SetPubScreenModes` — partial: modes stored but SHANGHAI/POPPUBSCREEN ignored (Phase 256) (`src/rom/lxa_intuition.c`)
 - `UnlockPubScreenList` — partial: no-op, list is never locked (Phase 256) (`src/rom/lxa_intuition.c`)
 - `private0` — private/reserved slot (`src/rom/lxa_intuition.c`)

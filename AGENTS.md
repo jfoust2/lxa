@@ -625,3 +625,12 @@ The built-in library stays private to lxa's ROM and `OpenLibrary()` loads `LIBS:
 - **DOS ticks stay 1/50 s on both** (`Delay(100)` is two seconds, `DateStamp` ticks 50 a second).
 - **One virtual-clock frame is cpu_hz/60 cycles on NTSC** (416666 at 25 MHz). Host loops that assume 500000 cycles a frame double the VBlank rate there (`lxa_run_until_exit()` had one).
 - Programs that refuse the wrong standard: Imagine 2.0 NTSC ("You have an incorrect NTSC/PAL version of Imagine"). lxa-play: `"video": "ntsc"` in `app.json`, or `python app.py <name> ntsc`.
+
+### 6.36 datatypes.library and Its Classes (Phase 253, 0.17.31)
+
+- **Layout**: `src/rom/lxa_datatypes.c` holds the library and `datatypesclass`; each class is a disk library `LIBS:datatypes/<name>.datatype` (`src/rom/datatypes/`, frame `gadgets/classlib.c` with `-DCLASSLIB_SETUP`) whose vector -30 returns the class. `DTA_DataType`, `DTA_Handle` and `DTA_SourceType` are all a subclass needs; `dtpriv.h` has the few attributes only lxa's own classes use.
+- **The layout runs in a process of its own** (`DoAsyncLayout()` -> `DTM_ASYNCLAYOUT`), so `AddDTObject()` returns before the picture is there; the window hears `DTA_Sync` by IDCMP_IDCMPUPDATE. `DTM_PROCLAYOUT` does the same work at once.
+- **GCC (bebbo) turns a call through `(UBYTE *)base - 30` into `jsr 30(a6)`**: call library vectors without a stub in inline assembler (`dt_engine()`).
+- **GFLG_RELSPECIAL makes a gadget get GM_LAYOUT** when it is added: a class that lays itself out must set it in OM_NEW.
+- 3.1 crashes on ILBM files with a mask plane and decodes leftover bytes when the body is too short: keep both out of probes.
+- **A GIMMEZEROZERO window has two layers.** Whatever moves, sizes or re-orders `WLayer` must do the same with `_window_border_layer()` (probe `intuition/gzzlayers`).

@@ -175,6 +175,16 @@ static inline LONG _call_MoveLayerInFrontOf(struct Library *base,
     return _res;
 }
 
+/* A GIMMEZEROZERO window has two layers: the border, and the contents right
+ * in front of it.  They move, size and change depth together (probes
+ * intuition/winbackfill, intuition/gzzlayers). */
+static inline struct Layer *_window_border_layer(const struct Window *window)
+{
+    struct Layer *l = window->BorderRPort ? window->BorderRPort->Layer : NULL;
+    return l != window->WLayer ? l : NULL;
+}
+
+
 struct LXAWindowState {
     struct Node node;
     struct Window *window;
@@ -269,6 +279,7 @@ static ULONG g_screen_display_id;   /* OpenScreenTagList(): SA_DisplayID + 1 (0:
 static BYTE g_screen_sysfont;       /* OpenScreenTagList(): SA_SysFont (-1: none) */
 static BOOL g_screen_full_palette;  /* OpenScreenTagList(): SA_FullPalette */
 static BOOL g_window_default_pub;   /* next OpenWindow(): Type WBENCHSCREEN means the default public screen */
+static struct Hook *g_window_backfill;  /* next OpenWindow(): WA_BackFill (0: LAYERS_BACKFILL) */
 static BOOL g_screen_interleaved;   /* OpenScreenTagList(): SA_Interleaved / SA_LikeWorkbench */
 
 static BOOL g_sysreq_layout;        /* BuildSysRequest(): body extent below */
@@ -1737,6 +1748,7 @@ static BOOL _cg_goactive(struct Window *window, struct Requester *req, struct Ga
                          struct InputEvent *ie, WORD mouseX, WORD mouseY);
 static BOOL _cg_handleinput(struct InputEvent *ie, WORD mouseX, WORD mouseY);
 static void _cg_timer(void);
+static void _repair_border_layers(struct Screen *screen, struct Window *closing);
 static void _cg_abort_window(struct Window *window);
 static void _cg_abort_gadget(struct Gadget *gad);
 static struct Gadget *g_cg_gad;
@@ -5826,6 +5838,8 @@ VOID _intuition_CloseWindow ( register struct IntuitionBase * IntuitionBase __as
     if (border_layer && border_layer != content_layer)
         DeleteLayer(0, border_layer);
 
+    _repair_border_layers(window->WScreen, window);
+
     /* the screen's title bar keeps no contents of its own: Intuition draws
      * what the window uncovered of it once the window is gone (AmigaOS 3.1,
      * probe intuition/closeuncover; the windows behind got their
@@ -6576,6 +6590,9 @@ static void _clear_relative_gadget_trails(struct Window *window, WORD dx, WORD d
         LONG old_width;
         LONG old_height;
 
+        /* the system gadgets stand in the border, which is erased as a whole */
+        if (_is_sys_gadget(gad))
+            continue;
         if (!(gad->Flags & (GFLG_RELRIGHT | GFLG_RELBOTTOM | GFLG_RELWIDTH | GFLG_RELHEIGHT)))
             continue;
 
@@ -6593,55 +6610,31 @@ static void _clear_relative_gadget_trails(struct Window *window, WORD dx, WORD d
             old_width == new_width && old_height == new_height)
             continue;
 
-        SetAPen(rp, 0);
-        RectFill(rp,
-                 old_left,
-                 old_top,
-                 old_left + old_width - 1,
-                 old_top + old_height - 1);
+        EraseRect(rp,
+                  old_left,
+                  old_top,
+                  old_left + old_width - 1,
+                  old_top + old_height - 1);
     }
 }
 
+/* Where a window grows, its former right and bottom borders are erased with
+ * the layer's backfill; the new part has been backfilled by SizeLayer()
+ * (probe intuition/winbackfill) */
 static void _clear_resized_window_exposed_areas(struct Window *window,
                                                 WORD old_width,
                                                 WORD old_height)
 {
     struct RastPort *rp;
-    WORD old_inner_right;
-    WORD new_inner_right;
-    WORD old_inner_bottom;
-    WORD new_inner_bottom;
 
     if (!window || !window->RPort)
         return;
 
-    rp = window->RPort;
-    SetAPen(rp, 0);
-
-    old_inner_right = old_width - window->BorderRight - 1;
-    new_inner_right = window->Width - window->BorderRight - 1;
-    old_inner_bottom = old_height - window->BorderBottom - 1;
-    new_inner_bottom = window->Height - window->BorderBottom - 1;
-
-    if (new_inner_right > old_inner_right &&
-        window->BorderTop <= new_inner_bottom)
-    {
-        RectFill(rp,
-                 old_inner_right + 1,
-                 window->BorderTop,
-                 new_inner_right,
-                 new_inner_bottom);
-    }
-
-    if (new_inner_bottom > old_inner_bottom &&
-        window->BorderLeft <= new_inner_right)
-    {
-        RectFill(rp,
-                 window->BorderLeft,
-                 old_inner_bottom + 1,
-                 new_inner_right,
-                 new_inner_bottom);
-    }
+    rp = window->BorderRPort ? window->BorderRPort : window->RPort;
+    if (window->Width > old_width && window->BorderRight > 0 && old_height > 2)
+        EraseRect(rp, old_width - window->BorderRight, 1, old_width - 1, old_height - 2);
+    if (window->Height > old_height && window->BorderBottom > 0 && old_width > 2)
+        EraseRect(rp, 1, old_height - window->BorderBottom, old_width - 2, old_height - 1);
 }
 
 static struct Gadget *_find_gadget_at_pos_in_list(struct Window *window,
@@ -7083,6 +7076,10 @@ static VOID _intuition_reset_runtime_state(VOID)
 }
 
 /* Forward declarations for functions used by the input event handler */
+#define LXA_FRAME_NO_GADGETS      0
+#define LXA_FRAME_BORDER_GADGETS  1
+#define LXA_FRAME_ALL_GADGETS     2
+static void _render_window_frame_ex(struct Window *window, UBYTE user_gadgets);
 static void _render_window_frame(struct Window *window);
 VOID _intuition_SizeWindow(register struct IntuitionBase *IntuitionBase __asm("a6"),
                            register struct Window *window __asm("a0"),
@@ -7903,6 +7900,28 @@ static void _render_screen_title_bar(struct Screen *screen)
 void lxa_notify_window_refresh(APTR win);
 static BOOL _window_uses_native_host(struct Screen *screen, BOOL rootless_mode);
 
+/* a damaged border layer of a GIMMEZEROZERO window is drawn again at once */
+static void _repair_border_layer(struct Window *window, BOOL draw)
+{
+    struct Layer *border = _window_border_layer(window);
+
+    border->Flags &= ~LAYERREFRESH;
+    if (border->DamageList)
+        ClearRegion(border->DamageList);
+    if (draw && !_window_uses_native_host(window->WScreen, emucall0(EMU_CALL_INT_GET_ROOTLESS)))
+        _render_window_frame(window);
+}
+
+/* all of a screen but the window that closes */
+static void _repair_border_layers(struct Screen *screen, struct Window *closing)
+{
+    struct Window *w;
+
+    for (w = screen ? screen->FirstWindow : NULL; w; w = w->NextWindow)
+        if (w != closing && _window_border_layer(w) && (_window_border_layer(w)->Flags & LAYERREFRESH))
+            _repair_border_layer(w, TRUE);
+}
+
 static ULONG _uncover_begin(struct Screen *screen, struct Window **wins)
 {
     struct Window *w;
@@ -7943,10 +7962,13 @@ static void _uncover_end(struct Screen *screen, struct Window **wins, ULONG old,
 
     for (i = 0; i < UNCOVER_MAX && wins[i]; i++)
     {
-        struct Layer *l = wins[i]->WLayer;
+        struct Layer *l = wins[i]->WLayer, *border;
 
         if (!l)
             continue;
+        /* the border layer of a GIMMEZEROZERO window is Intuition's alone */
+        if ((border = _window_border_layer(wins[i])) && (border->Flags & LAYERREFRESH))
+            _repair_border_layer(wins[i], wins[i] != drawn && !(l->Flags & LAYERREFRESH));
         if (l->Flags & LAYERREFRESH)
         {
             if (wins[i] != drawn &&
@@ -10435,6 +10457,8 @@ static VOID _intuition_move_window_impl(struct IntuitionBase *IntuitionBase, str
         ULONG old = _uncover_begin(window->WScreen, wins);
 
         _call_MoveLayer(LayersBase, window->WLayer, dx, dy);
+        if (_window_border_layer(window))
+            _call_MoveLayer(LayersBase, _window_border_layer(window), dx, dy);
         _uncover_end(window->WScreen, wins, old, NULL);
     }
     
@@ -11580,9 +11604,6 @@ static void _render_sys_gadget(struct Window *window, struct Gadget *gad)
     }
 }
 
-#define LXA_FRAME_NO_GADGETS      0
-#define LXA_FRAME_BORDER_GADGETS  1
-#define LXA_FRAME_ALL_GADGETS     2
 static void _render_window_frame_impl(struct Window *window, UBYTE user_gadgets);
 static void _render_window_user_gadgets_ex(struct Window *window, BOOL border_only);
 
@@ -11977,7 +11998,9 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
     DPRINTF (LOG_DEBUG, "_intuition: OpenWindow() newWindow=0x%08lx\n", (ULONG)newWindow);
 
     BOOL default_pub = g_window_default_pub;
+    struct Hook *backfill = g_window_backfill;
     g_window_default_pub = FALSE;
+    g_window_backfill = LAYERS_BACKFILL;
 
     if (!newWindow)
     {
@@ -12280,7 +12303,7 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
         if (window->Flags & WFLG_GIMMEZEROZERO)
         {
             struct TagItem content_tags[] = {
-                { LA_BackfillHook, (ULONG)LAYERS_BACKFILL },
+                { LA_BackfillHook, (ULONG)backfill },
                 { (layer_flags & LAYERSUPER) ? LA_SuperBitMap : TAG_IGNORE, (ULONG)newWindow->BitMap },
                 { LA_WindowPtr, (ULONG)window },
                 { TAG_DONE, 0 }
@@ -12310,7 +12333,7 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
         else
         {
             struct TagItem content_tags[] = {
-                { LA_BackfillHook, (ULONG)LAYERS_BACKFILL },
+                { LA_BackfillHook, (ULONG)backfill },
                 { (layer_flags & LAYERSUPER) ? LA_SuperBitMap : TAG_IGNORE, (ULONG)newWindow->BitMap },
                 { LA_WindowPtr, (ULONG)window },
                 { TAG_DONE, 0 }
@@ -12481,26 +12504,9 @@ struct Window * _intuition_OpenWindow ( register struct IntuitionBase * Intuitio
     /* Create system gadgets based on window flags (in front of the list) */
     _create_window_sys_gadgets(window);
 
-    /* Clear the window interior to pen 0 before rendering gadgets/chrome.
-     * Real AmigaOS Intuition always clears a new window's background — this
-     * prevents ghost pixels from previously-rendered content at the same
-     * screen coordinates from showing through (Phase 150 backfill fix).
-     * We use RectFill on the full window area (including borders) at pen 0
-     * so even the border region starts clean; _render_window_frame will
-     * overdraw it correctly afterwards.  It comes before GM_LAYOUT: a
-     * BOOPSI gadget may draw while it lays itself out (BGUI's groups do). */
-    /* not for a SuperBitMap window: it shows what its bitmap holds (probe
-     * intuition/superinit) */
-    if (window->RPort && !(window->WLayer && window->WLayer->SuperBitMap))
-    {
-        UBYTE save_fg = window->RPort->FgPen;
-
-        SetAPen(window->RPort, 0);
-        RectFill(window->RPort, window->LeftEdge, window->TopEdge,
-                 window->LeftEdge + window->Width - 1,
-                 window->TopEdge  + window->Height - 1);
-        SetAPen(window->RPort, save_fg);
-    }
+    /* The new layer's backfill (pen 0, or the WA_BackFill hook) has cleared
+     * the window; with LAYERS_NOBACKFILL it shows what was there (probe
+     * intuition/winbackfill) */
 
     /* Initialize string gadget NumChars for user gadgets (per RKRM, Intuition does this) */
     {
@@ -13280,6 +13286,8 @@ static VOID _size_window_impl(struct IntuitionBase *IntuitionBase, struct Window
     if (window->WLayer && LayersBase)
     {
         _call_SizeLayer(LayersBase, window->WLayer, dx, dy);
+        if (_window_border_layer(window))
+            _call_SizeLayer(LayersBase, _window_border_layer(window), dx, dy);
     }
 
     /* Always notify the host so tracked window dimensions stay up to date.
@@ -13307,6 +13315,8 @@ static VOID _size_window_impl(struct IntuitionBase *IntuitionBase, struct Window
     _clear_resized_window_exposed_areas(window, old_width, old_height);
 
     _render_window_frame(window);
+    if (_window_border_layer(window))
+        _repair_border_layer(window, FALSE);        /* it has just been drawn */
 
     if (then_move)
         _intuition_move_window_impl(IntuitionBase, window, left - window->LeftEdge,
@@ -13320,7 +13330,8 @@ static VOID _size_window_impl(struct IntuitionBase *IntuitionBase, struct Window
      * window only became smaller and nothing in it is damaged */
     damaged = window->WLayer && (window->WLayer->Flags & LAYERREFRESH);
     _uncover_end(window->WScreen, wins, old_refresh, window);
-    if (!damaged)
+    /* (not in a GIMMEZEROZERO window, whose border is a layer of its own) */
+    if (!damaged && !_window_border_layer(window))
         lxa_notify_window_refresh(window);
 }
 
@@ -13410,7 +13421,11 @@ VOID _intuition_WindowToBack ( register struct IntuitionBase * IntuitionBase __a
         struct Window *wins[UNCOVER_MAX];
         ULONG old = _uncover_begin(window->WScreen, wins);
 
+        struct Layer *border = _window_border_layer(window);
+
         _call_BehindLayer(LayersBase, window->WLayer);
+        if (border)
+            _call_BehindLayer(LayersBase, border);
         _uncover_end(window->WScreen, wins, old, NULL);
     }
 
@@ -13459,6 +13474,12 @@ VOID _intuition_WindowToFront ( register struct IntuitionBase * IntuitionBase __
         struct Window *wins[UNCOVER_MAX];
         ULONG old = _uncover_begin(window->WScreen, wins);
 
+        struct Layer *border = _window_border_layer(window);
+
+        /* the border first: it covers the contents, which a simple refresh
+         * window then has to draw again, as on 3.1 (intuition/gzzlayers) */
+        if (border)
+            _call_UpfrontLayer(LayersBase, border);
         _call_UpfrontLayer(LayersBase, window->WLayer);
         _uncover_end(window->WScreen, wins, old, NULL);
     }
@@ -15441,11 +15462,11 @@ LONG _intuition_QueryOverscan ( register struct IntuitionBase * IntuitionBase __
     if (!GetDisplayInfoData(NULL, (UBYTE *)&dims, sizeof(dims), DTAG_DIMS, displayID))
         return FALSE;
     switch (oScanType) {
+        default:                                      /* any other type too (probe intuition/badoverscan) */
         case OSCAN_TEXT:     *rect = dims.TxtOScan;   break;
         case OSCAN_STANDARD: *rect = dims.StdOScan;   break;
         case OSCAN_MAX:      *rect = dims.MaxOScan;   break;
         case OSCAN_VIDEO:    *rect = dims.VideoOScan; break;
-        default:             return FALSE;
     }
     return TRUE;
 }
@@ -15492,6 +15513,8 @@ VOID _intuition_MoveWindowInFrontOf ( register struct IntuitionBase * IntuitionB
         ULONG old = _uncover_begin(window->WScreen, wins);
 
         _call_MoveLayerInFrontOf(LayersBase, window->WLayer, behindWindow->WLayer);
+        if (_window_border_layer(window))
+            _call_MoveLayerInFrontOf(LayersBase, _window_border_layer(window), behindWindow->WLayer);
         _uncover_end(window->WScreen, wins, old, NULL);
     }
 
@@ -16886,7 +16909,7 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
                                                         register const struct NewWindow * newWindow __asm("a0"),
                                                         register const struct TagItem * tagList __asm("a1"))
 {
-    LXA_UNIMPLEMENTED("intuition", "OpenWindowTagList", "partial: ignores WA_BackFill, WA_RptQueue, WA_Pointer, WA_BusyPointer, WA_Checkmark, WA_HelpGroup (Phase 256)");
+    LXA_UNIMPLEMENTED("intuition", "OpenWindowTagList", "partial: ignores WA_RptQueue, WA_Pointer, WA_BusyPointer, WA_Checkmark, WA_HelpGroup (Phase 256)");
 
     BOOL auto_adjust = (newWindow == NULL);   /* 3.1: the default without a NewWindow */
     BOOL custom_screen = FALSE;     /* the window goes to a custom screen */
@@ -16903,6 +16926,7 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
     WORD *zoom_coords = NULL;  /* WA_Zoom: pointer to WORD[4] {left,top,w,h} */
     UBYTE *screen_title = NULL;    /* WA_ScreenTitle */
     BOOL have_screen_title = FALSE;
+    struct Hook *backfill = LAYERS_BACKFILL;
     
     DPRINTF(LOG_DEBUG, "_intuition: OpenWindowTagList() called, newWindow=0x%08lx, tagList=0x%08lx\n",
             (ULONG)newWindow, (ULONG)tagList);
@@ -17198,6 +17222,10 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
                     break;
                 /* Tags we recognize but don't fully implement yet */
                 case WA_BackFill:
+                    /* the hook of the window's layer, not of a
+                     * GIMMEZEROZERO border (probe intuition/winbackfill) */
+                    backfill = (struct Hook *)tag->ti_Data;
+                    break;
                 case WA_RptQueue:
                     DPRINTF(LOG_DEBUG, "_intuition: OpenWindowTagList() ignoring tag 0x%08lx (not yet implemented)\n",
                             tag->ti_Tag);
@@ -17386,6 +17414,7 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
 
     /* Call our existing OpenWindow with the assembled NewWindow */
     g_window_default_pub = (newWindow == NULL);
+    g_window_backfill = backfill;
     struct Window *win = _intuition_OpenWindow(IntuitionBase, &nw);
 
     /* AmigaOS 3.1 reference (dopus-startup): an ExtNewWindow keeps

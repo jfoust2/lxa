@@ -146,7 +146,22 @@ add_disk_library(iffparse_disklib iffparse.library
 add_disk_library(datatypes_disklib datatypes.library
     SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/lxa_datatypes.c
+    HEADERS
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/datatypes/dtpriv.h
 )
+
+# The data type classes (Phase 253), LIBS:datatypes/#?.datatype
+foreach(dtclass picture ilbm)
+    add_disk_library(${dtclass}_datatype_disklib datatypes/${dtclass}.datatype
+        SOURCES
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/gadgets/classlib.c
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/datatypes/${dtclass}.c
+        HEADERS
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/gadgets/classlib.h
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/rom/datatypes/dtpriv.h
+        CFLAGS -DCLASSLIB_SETUP
+    )
+endforeach()
 
 # AmigaOS 3.1 BOOPSI gadget classes (LIBS:gadgets/, lxa own code,
 # see doc/gadget-classes.md)

@@ -1830,14 +1830,38 @@ static struct Layer * __attribute__((optimize("O0"))) _layers_CreateBehindLayer 
  * do not need an app-driven redraw.  SIMPLE_REFRESH windows have no backing
  * store and must redraw when their content is damaged.
  */
-static void NotifyDamagedWindows(struct Layer_Info *li)
+/* Before the operation: takes the LAYERREFRESH flags of earlier damage (one
+ * bit per layer, front to back), which has been reported already */
+static ULONG TakeOldDamage(struct Layer_Info *li)
 {
     struct Layer *layer;
+    ULONG old = 0, bit = 1;
+
+    for (layer = li->top_layer; layer && bit; layer = layer->back, bit <<= 1)
+        if (!IS_SMARTREFRESH(layer) && layer->Window && (layer->Flags & LAYERREFRESH))
+        {
+            old |= bit;
+            layer->Flags &= ~LAYERREFRESH;
+        }
+    return old;
+}
+
+static void NotifyDamagedWindows(struct Layer_Info *li, ULONG old)
+{
+    struct Layer *layer;
+    ULONG bit = 1;
     if (!li)
         return;
 
-    for (layer = li->top_layer; layer; layer = layer->back)
+    for (layer = li->top_layer; layer; layer = layer->back, bit <<= 1)
     {
+        if (old & bit)
+        {
+            BOOL again = (layer->Flags & LAYERREFRESH) != 0;
+            layer->Flags |= LAYERREFRESH;
+            if (!again)
+                continue;
+        }
         /* Skip SMART_REFRESH layers (backing store already restored pixels) */
         if (IS_SMARTREFRESH(layer))
             continue;
@@ -1865,6 +1889,8 @@ static LONG _layers_DeleteLayer ( register struct LayersBase *LayersBase __asm("
     if (!li)
         return FALSE;
 
+    ULONG old;
+
     ObtainSemaphore(&li->Lock);
 
     {
@@ -1876,6 +1902,7 @@ static LONG _layers_DeleteLayer ( register struct LayersBase *LayersBase __asm("
         /* Remove from semaphore list */
         Remove((struct Node *)&layer->Lock);
 
+        old = TakeOldDamage(li);
         ArrangeEnd(li, actx, layer);
     }
 
@@ -1883,7 +1910,7 @@ static LONG _layers_DeleteLayer ( register struct LayersBase *LayersBase __asm("
 
     /* Notify windows that need refresh — MUST be after ReleaseSemaphore
      * to avoid deadlocks with Intuition message-port locking. */
-    NotifyDamagedWindows(li);
+    NotifyDamagedWindows(li, old);
 
     /* Free DamageList if any */
     if (layer->DamageList)

@@ -247,6 +247,13 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.31** (2026-12-31) - Pictures through datatypes.library, window backgrounds, GIMMEZEROZERO windows.
+
+- datatypes.library: objects are real BOOPSI objects now. `picture.datatype` and `ilbm.datatype` load, recolour for the screen, show, scroll, copy and save IFF pictures as on AmigaOS 3.1 (probes `datatypes/picture`, `formats`, `deep`, `window`, `types`). Aladdin 4D 5 crashed when it loaded its backdrop picture; it starts and shows it. Type descriptions in `DEVS:DataTypes` are read. Text, sound, animation and guide classes and printing are still missing: `NewDTObject()` fails for them.
+- intuition: `WA_BackFill`: a window's background drawn by the program's own hook, also where the window grows or is uncovered (probe `intuition/winbackfill`). A new window is cleared once instead of twice.
+- intuition: GIMMEZEROZERO windows move, size and change depth with their border; only the contents did, and the border stayed where it was (probe `intuition/gzzlayers`).
+- intuition: closing a window no longer repeats the refresh message of windows that were damaged before; `QueryOverscan()` of an unknown overscan type returns the text size (probe `intuition/badoverscan`).
+
 **Version 0.17.30** (2026-12-31) - ARexx as on AmigaOS 3.1, Art Department Professional's scripts, parent paths, `SER:` and `PAR:`.
 
 1,841 ARexx scripts from Amiga disks were run on AmigaOS 3.1 and on lxa with a stand-in for the programs they control. 1,315 gave the same result before, 1,730 do now. What is left are endless loops stopped at a different point, random numbers, the clock and memory addresses, and a few C header files that are no scripts.

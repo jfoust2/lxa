@@ -23,6 +23,9 @@ struct Library  *LayersBase;
 
 static void classlib_CloseLibs(void)
 {
+#ifdef CLASSLIB_SETUP
+    classlib_Cleanup();
+#endif
     if (LayersBase)    CloseLibrary(LayersBase);
     if (UtilityBase)   CloseLibrary(UtilityBase);
     if (GfxBase)       CloseLibrary((struct Library *)GfxBase);
@@ -81,7 +84,11 @@ struct Library *classlib_Init(register struct ClassLibBase *base __asm("d0"),
     UtilityBase   = OpenLibrary((CONST_STRPTR)"utility.library", 39);
     LayersBase    = OpenLibrary((CONST_STRPTR)"layers.library", 39);
 
-    if (!IntuitionBase || !GfxBase || !UtilityBase || !LayersBase || !classlib_CreateClass(base))
+    if (!IntuitionBase || !GfxBase || !UtilityBase || !LayersBase ||
+#ifdef CLASSLIB_SETUP
+        !classlib_Setup() ||
+#endif
+        !classlib_CreateClass(base))
     {
         classlib_CloseLibs();
         classlib_FreeBase(base);
