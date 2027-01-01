@@ -535,15 +535,19 @@ static VOID _utility_FreeTagItems ( register struct UtilityBase * UtilityBase __
 }
 
 /*
- * RefreshTagItemClones - Update cloned tag values from original
+ * RefreshTagItemClones - Put a clone back to the original's tags and data
  *
- * Scans the clone and original lists in parallel, updating clone values
- * to match the original. Both lists must have the same structure.
+ * By position, whatever the clone holds (FilterTagItems() may have turned
+ * its tags into TAG_IGNORE); only the tag of the end marker is written
+ * (probe utility/refreshclones).
  */
 static VOID _utility_RefreshTagItemClones ( register struct UtilityBase * UtilityBase __asm("a6"),
                                             register struct TagItem * clone __asm("a0"),
                                             register const struct TagItem * original __asm("a1"))
 {
+    struct TagItem *ostate = (struct TagItem *)original;
+    struct TagItem *tag;
+
     DPRINTF (LOG_DEBUG, "_utility: RefreshTagItemClones() called\n");
 
     (void)UtilityBase;
@@ -551,22 +555,9 @@ static VOID _utility_RefreshTagItemClones ( register struct UtilityBase * Utilit
     if (!clone)
         return;
 
-    if (!original)
-    {
-        clone->ti_Tag = TAG_DONE;
-        clone->ti_Data = 0;
-        return;
-    }
-
-    struct TagItem *cstate = clone;
-    struct TagItem *ostate = (struct TagItem *)original;
-    struct TagItem *ctag, *otag;
-
-    while ((ctag = NextTagItem(&cstate)) && (otag = NextTagItem(&ostate)))
-    {
-        /* Update the clone's data to match the original */
-        ctag->ti_Data = otag->ti_Data;
-    }
+    while ((tag = NextTagItem(&ostate)))
+        *clone++ = *tag;
+    clone->ti_Tag = TAG_DONE;
 }
 
 /*

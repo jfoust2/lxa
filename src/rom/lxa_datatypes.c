@@ -279,7 +279,7 @@ static void dt_scan(void)
 /* IFF, text or binary, from the first bytes of a file */
 static UWORD dt_kind(const UBYTE *b, LONG n)
 {
-    LONG i;
+    LONG i, high = 0;
 
     if (n >= 4)
     {
@@ -287,10 +287,17 @@ static UWORD dt_kind(const UBYTE *b, LONG n)
         if (id == ID_FORM || id == ID_LIST || id == ID_CAT)
             return DTF_IFF;
     }
+    /* control codes that do not belong into a text, or a quarter of the
+     * bytes beyond ASCII (probe datatypes/bytes) */
     for (i = 0; i < n; i++)
-        if ((b[i] < 32 && !(b[i] >= 7 && b[i] <= 13) && b[i] != 27) || (b[i] >= 127 && b[i] < 160 && b[i] != 0x9b))
+    {
+        if ((b[i] < 32 && !(b[i] >= 7 && b[i] <= 13) && b[i] != 17 && b[i] != 19 && b[i] != 27) ||
+            (b[i] >= 128 && b[i] < 160 && b[i] != 0x9b))
             return DTF_BINARY;
-    return DTF_ASCII;
+        if (b[i] >= 128)
+            high++;
+    }
+    return high && high * 4 >= n ? DTF_BINARY : DTF_ASCII;
 }
 
 static BOOL dt_matches(struct DataTypeHeader *h, const UBYTE *b, LONG n, UWORD kind, const char *name)
@@ -931,7 +938,7 @@ APTR _datatypes_NewDTObjectA ( register struct Library *DataTypesBase __asm("a6"
     }
     else
     {
-        LXA_UNIMPLEMENTED("datatypes", "NewDTObjectA", "partial: only the classes in LIBS:datatypes exist - picture and ilbm (Phase 253)");
+        LXA_UNIMPLEMENTED("datatypes", "NewDTObjectA", "partial: only the classes in LIBS:datatypes exist - picture, ilbm, text and ascii (Phase 253)");
         err = DTERROR_UNKNOWN_DATATYPE;
     }
     if (!o)

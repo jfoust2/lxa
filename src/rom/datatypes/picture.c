@@ -103,22 +103,6 @@ static ULONG pic_methods[] =
     DTM_FRAMEBOX, DTM_SELECT, DTM_CLEARSELECTED, DTM_COPY, DTM_PRINT, DTM_WRITE, ~0UL
 };
 
-static void tag(struct TagItem *t, ULONG id, ULONG data)
-{
-    t->ti_Tag = id;
-    t->ti_Data = data;
-}
-
-static ULONG get1(Object *o, ULONG id)
-{
-    ULONG v = 0;
-    struct TagItem t[2];
-    tag(&t[0], id, (ULONG)&v);
-    tag(&t[1], TAG_DONE, 0);
-    GetDTAttrsA(o, t);
-    return v;
-}
-
 /* ---- colours ------------------------------------------------------------- */
 
 static BOOL alloc_colors(struct Pic *p, ULONG n)
@@ -400,12 +384,6 @@ static ULONG layout(Class *cl, struct Pic *p, Object *o, struct GadgetInfo *gi)
             result = 1;
     }
     return result;
-}
-
-static void notify(Object *o, struct GadgetInfo *gi, struct TagItem *t)
-{
-    if (gi)
-        classlib_Notify(o, gi, t, FALSE);
 }
 
 static ULONG async_layout(Class *cl, struct Pic *p, Object *o, struct gpLayout *msg)
@@ -709,7 +687,8 @@ ULONG classlib_Dispatcher(register Class *cl __asm("a0"), register Object *o __a
             CL_DoSuperMethodA(cl, o, msg);
             set_attrs(p, ((struct opSet *)msg)->ops_AttrList);
             /* a scrolled picture draws itself and reports no refresh */
-            if (gi && gi->gi_Window && (x != get1(o, DTA_TopHoriz) || y != get1(o, DTA_TopVert)))
+            if (gi && gi->gi_Window && (x != get1(o, DTA_TopHoriz) || y != get1(o, DTA_TopVert) ||
+                                        has_sizes(((struct opSet *)msg)->ops_AttrList)))
                 classlib_Render(o, gi, GREDRAW_UPDATE);
             return 0;
         }

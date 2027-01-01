@@ -653,6 +653,12 @@ static ULONG do_super(struct IClass *cl, Object *obj, Msg msg)
     return ((DispatchEntry)super->cl_Dispatcher.h_Entry)(super, obj, msg);
 }
 
+VOID _intuition_DrawImage(register struct IntuitionBase *IntuitionBase __asm("a6"),
+                          register struct RastPort *rp __asm("a0"),
+                          register struct Image *image __asm("a1"),
+                          register LONG leftOffset __asm("d0"),
+                          register LONG topOffset __asm("d1"));
+
 /* imageclass: the Image structure is the instance data */
 static void image_set(struct Image *im, struct TagItem *tags)
 {
@@ -719,9 +725,37 @@ ULONG lxa_imageclass_dispatch(register struct IClass *cl __asm("a0"),
             return do_super(cl, obj, msg);
         }
 
+        /* an old-style Image as deep as the bitmap, the same in every state:
+         * IA_FGPen picks the planes that get IA_Data (without it, nothing),
+         * IA_BGPen fills the others (probe intuition/imgdraw) */
         case IM_DRAW:
+        {
+            struct impDraw *d = (struct impDraw *)msg;
+            struct Image old = *im;
+
+            if (!d->imp_RPort || !d->imp_RPort->BitMap)
+                return 1;
+            old.Depth = (WORD)GetBitMapAttr(d->imp_RPort->BitMap, BMA_DEPTH);
+            if (old.Depth > 8)
+                old.Depth = 8;
+            if (!old.ImageData)
+            {
+                old.PlaneOnOff &= ~old.PlanePick;
+                old.PlanePick = 0;
+            }
+            old.NextImage = NULL;
+            _intuition_DrawImage(NULL, d->imp_RPort, &old, d->imp_Offset.X, d->imp_Offset.Y);
+            return 1;
+        }
+
+        /* a class that only knows IM_DRAW draws in its own size (3.1: the
+         * object gets an IM_DRAW, probe intuition/btnstate) */
         case IM_DRAWFRAME:
-            return 0;
+        {
+            struct impDraw d = *(struct impDraw *)msg;
+            d.MethodID = IM_DRAW;
+            return CallHookPkt(&OCLASS(obj)->cl_Dispatcher, obj, &d);
+        }
 
         case IM_ERASE:
         case IM_ERASEFRAME:

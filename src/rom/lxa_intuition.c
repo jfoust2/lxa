@@ -1481,6 +1481,11 @@ static ULONG modelclass_dispatch(register struct IClass *cl __asm("a0"),
 static ULONG gadgetclass_dispatch(register struct IClass *cl __asm("a0"),
                                   register Object *obj __asm("a2"),
                                   register Msg msg __asm("a1"));
+ULONG _intuition_GetAttr ( register struct IntuitionBase * IntuitionBase __asm("a6"),
+                                                        register ULONG attrID __asm("d0"),
+                                                        register APTR object __asm("a0"),
+                                                        register ULONG * storagePtr __asm("a1"));
+
 static ULONG buttongclass_dispatch(register struct IClass *cl __asm("a0"),
                                    register Object *obj __asm("a2"),
                                    register Msg msg __asm("a1"));
@@ -2823,6 +2828,29 @@ static ULONG gadgetclass_dispatch(
  * and its label.  OM_NEW adds no flags of its own; without GA_Width or
  * GA_Height the box takes the size of GA_Image.
  */
+/* the state buttongclass and frbuttonclass draw their image in: inactive
+ * with the window in its border only, and disabled only where the image
+ * supports that (none of Intuition's own classes does) and the state is not
+ * an inactive one (probe intuition/btnstate) */
+static ULONG _button_state(struct GadgetInfo *gi, struct Gadget *gad)
+{
+    struct Image *im = (struct Image *)gad->GadgetRender;
+    BOOL sel = (gad->Flags & GFLG_SELECTED) != 0;
+    ULONG can = FALSE;
+
+    gad->Flags &= ~GFLG_IMAGEDISABLE;
+    if (im && im->Depth == CUSTOMIMAGEDEPTH &&
+        _intuition_GetAttr(IntuitionBase, IA_SupportsDisable, im, &can) && can)
+        gad->Flags |= GFLG_IMAGEDISABLE;
+
+    if (gi && gi->gi_Window && !(gi->gi_Window->Flags & WFLG_WINDOWACTIVE) &&
+        (gad->Activation & (GACT_RIGHTBORDER | GACT_LEFTBORDER | GACT_TOPBORDER | GACT_BOTTOMBORDER | GACT_BORDERSNIFF)))
+        return sel ? IDS_INACTIVESELECTED : IDS_INACTIVENORMAL;
+    if ((gad->Flags & GFLG_DISABLED) && (gad->Flags & GFLG_IMAGEDISABLE))
+        return sel ? IDS_SELECTEDDISABLED : IDS_DISABLED;
+    return sel ? IDS_SELECTED : IDS_NORMAL;
+}
+
 static ULONG buttongclass_dispatch(
     register struct IClass *cl __asm("a0"),
     register Object *obj __asm("a2"),
@@ -2866,11 +2894,9 @@ static ULONG buttongclass_dispatch(
             if (gadget->Flags & GFLG_GADGIMAGE)
             {
                 struct Image *im = (struct Image *)gadget->GadgetRender;
-                ULONG state = sel ? IDS_SELECTED : IDS_NORMAL;
+                ULONG state = _button_state(gpr->gpr_GInfo, gadget);
                 if (sel && gadget->SelectRender && (gadget->Flags & GFLG_GADGHIGHBITS) == GFLG_GADGHIMAGE)
                     im = (struct Image *)gadget->SelectRender;
-                if (gadget->Flags & GFLG_DISABLED)
-                    state = IDS_DISABLED;
                 if (im)
                     _intuition_DrawImageState(IntuitionBase, rp, im, l, t, state, dri);
             }
@@ -3077,8 +3103,7 @@ static ULONG frbuttonclass_dispatch(
                 imd.imp_RPort = rp;
                 imd.imp_Offset.X = (WORD)l;
                 imd.imp_Offset.Y = (WORD)t;
-                imd.imp_State = (gadget->Flags & GFLG_DISABLED) ? IDS_DISABLED :
-                                sel ? IDS_SELECTED : IDS_NORMAL;
+                imd.imp_State = _button_state(gpr->gpr_GInfo, gadget);
                 imd.imp_DrInfo = dri;
                 imd.imp_Dimensions.Width = (WORD)w;
                 imd.imp_Dimensions.Height = (WORD)h;
@@ -11207,8 +11232,9 @@ struct Screen * _intuition_OpenScreen ( register struct IntuitionBase * Intuitio
 
     _create_screen_sys_gadgets(screen);
 
-    /* OpenScreenTagList() does this once SA_Pens/SA_SharePens are applied */
-    if (!g_screen_from_tags)
+    /* OpenScreenTagList() does this once SA_Pens/SA_SharePens are applied,
+     * OpenWorkBench() once the screen is the Workbench */
+    if (!g_screen_from_tags && !g_opening_workbench_screen)
         _intuition_setup_palextra(screen);
 
     _render_screen_title_bar(screen);
@@ -12654,6 +12680,9 @@ ULONG _intuition_OpenWorkBench ( register struct IntuitionBase * IntuitionBase _
         stale_pub = _intuition_find_pubscreen_by_screen(base, wbscreen);
         if (stale_pub)
             ((struct LXAPubScreenNode *)stale_pub)->default_font = TRUE;
+        /* its four pens are shared and the others free (probe
+         * graphics/wbpens; MultiView remaps pictures to them) */
+        _intuition_setup_palextra(wbscreen);
         _render_screen_title_bar(wbscreen);
 
         DPRINTF (LOG_DEBUG, "_intuition: OpenWorkBench() - opened at 0x%08lx, Width=%d Height=%d\n", 
@@ -14444,11 +14473,9 @@ static void _render_gadget_impl(struct Window *window, struct Requester *req, st
 
             _custom_gadget_call(gad, (Msg)&gpr, NULL);
 
-            if (gad->Flags & GFLG_DISABLED)
-            {
-                _calculate_gadget_box(window, req, gad, &left, &top, &width, &height);
-                _render_gadget_disabled_overlay(window, brp, left, top, width, height);
-            }
+            /* a disabled one is left to its class: propgclass and strgclass
+             * ghost themselves, buttongclass does not (probe
+             * intuition/btnstate) */
 
             if (gi.gi_DrInfo)
                 _intuition_FreeScreenDrawInfo((struct IntuitionBase *)NULL, window->WScreen, gi.gi_DrInfo);
@@ -15540,17 +15567,30 @@ VOID _intuition_ChangeWindowBox ( register struct IntuitionBase * IntuitionBase 
 
     if (!window) return;
 
-    /* clamp the size like SizeWindow() does */
-    /* AmigaOS 3.1 reference: ChangeWindowBox() ignores the window limits */
+    /* a window with a size gadget keeps to its limits, any other may be as
+     * small as 1x1; then the screen bounds the size, and the size the
+     * position (probe intuition/zoombox) */
+    if (window->Flags & WFLG_SIZEGADGET)
+    {
+        if (width  < window->MinWidth)          width  = window->MinWidth;
+        if (height < window->MinHeight)         height = window->MinHeight;
+        if (width  > (LONG)window->MaxWidth)    width  = window->MaxWidth;
+        if (height > (LONG)window->MaxHeight)   height = window->MaxHeight;
+    }
+    if (width  > window->WScreen->Width)        width  = window->WScreen->Width;
+    if (height > window->WScreen->Height)       height = window->WScreen->Height;
     if (width < 1) width = 1;
     if (height < 1) height = 1;
+    if (left > window->WScreen->Width - width)  left = window->WScreen->Width - width;
+    if (top > window->WScreen->Height - height) top = window->WScreen->Height - height;
+    if (left < 0) left = 0;
+    if (top < 0) top = 0;
 
     /* AmigaOS 3.1 reference: one IDCMP_NEWSIZE + IDCMP_CHANGEWINDOW for a
      * box change (no separate CHANGEWINDOW for the move part), also when
      * the box only moves or stays as it is (probe intuition/sizezero) */
     {
-        /* ChangeWindowBox() (and ZipWindow() through it) is not bound by the
-         * window's size limits, unlike SizeWindow() (AmigaOS 3.1, Phase 220) */
+        /* the limits are dealt with above */
         WORD min_w = window->MinWidth, min_h = window->MinHeight;
         UWORD max_w = window->MaxWidth, max_h = window->MaxHeight;
 
@@ -15627,6 +15667,13 @@ VOID _intuition_ZipWindow ( register struct IntuitionBase * IntuitionBase __asm(
         WORD alt_top    = zd->zd_Top;
         WORD alt_width  = zd->zd_Width;
         WORD alt_height = zd->zd_Height;
+
+        /* -1,-1 leaves the window where it is (probe intuition/zoombox) */
+        if (alt_left == -1 && alt_top == -1)
+        {
+            alt_left = cur_left;
+            alt_top  = cur_top;
+        }
 
         /* Store current pos/size as the new alternate */
         zd->zd_Left   = cur_left;
@@ -17451,11 +17498,6 @@ struct Window * _intuition_OpenWindowTagList ( register struct IntuitionBase * I
             zd->zd_Height = zoom_coords[3];
             zd->zd_IsZoomed = FALSE;
             LXA_WINDOW_ZOOM(win) = zd;
-            /* the alternate box is always reachable, whatever the limits */
-            if (zd->zd_Width > 0 && (UWORD)zd->zd_Width > win->MaxWidth)
-                win->MaxWidth = zd->zd_Width;
-            if (zd->zd_Height > 0 && (UWORD)zd->zd_Height > win->MaxHeight)
-                win->MaxHeight = zd->zd_Height;
             DPRINTF(LOG_DEBUG, "_intuition: OpenWindowTagList() WA_Zoom set: alt pos=%d,%d size=%dx%d\n",
                     (int)zd->zd_Left, (int)zd->zd_Top, (int)zd->zd_Width, (int)zd->zd_Height);
         }

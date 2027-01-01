@@ -1,0 +1,51 @@
+-- one byte of each kind in 20
+bbbbbbbaaaaaaabbbababbbbbbbabbbb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbbbbbbbbbbbbbbbbbbbbbbbbbbabbbb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+-- one byte alone
+bbbbbbbaaaaaaabbbababbbbbbbabbbb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+-- how many control bytes (1, 2, 3 ...) until it is binary
+1:ab
+2:abb
+3:abbb
+4:abbbb
+5:abbbbb
+8:abbbbbbbb
+10:abbbbbbbbbb
+16:abbbbbbbbbbbbbbbb
+20:abbbbbbbbbbbbbbbbbbbb
+40:abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+64:abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+100:abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+200:abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+600:abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+-- how many letters with accents
+1:ab
+2:abb
+3:abbb
+4:abbbb
+5:aabbbb
+8:aabbbbbbb
+10:aaabbbbbbbb
+16:aaaabbbbbbbbbbbbb
+20:aaaaabbbbbbbbbbbbbbbb
+40:aaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+64:aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+100:aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+200:aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+600:aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+aaaaabbbbbbbbbbbbbbbb
+-- a zero at
+0b 1b 30b 60b 62b 63b 64a 65a 100a 127a 128a 255a 256a 511a 512a 690a 

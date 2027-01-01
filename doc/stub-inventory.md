@@ -16,7 +16,7 @@ implementing the function, never by deleting the macro.
 | amigaguide | 18 | 0 | 0 |
 | cgx | 0 | 0 | 1 |
 | console | 1 | 0 | 0 |
-| datatypes | 2 | 2 | 0 |
+| datatypes | 3 | 2 | 0 |
 | dos | 14 | 1 | 10 |
 | exec | 3 | 0 | 0 |
 | gadtools | 0 | 1 | 6 |
@@ -28,7 +28,7 @@ implementing the function, never by deleting the macro.
 | translator | 1 | 0 | 0 |
 | utility | 0 | 0 | 7 |
 | workbench | 0 | 0 | 3 |
-| **total** | **42** | **18** | **47** |
+| **total** | **43** | **18** | **47** |
 
 ## 68040
 
@@ -66,9 +66,10 @@ implementing the function, never by deleting the macro.
 
 ## datatypes
 
-- `NewDTObjectA` — partial: only the classes in LIBS:datatypes exist - picture and ilbm (Phase 253) (`src/rom/lxa_datatypes.c`)
+- `NewDTObjectA` — partial: only the classes in LIBS:datatypes exist - picture, ilbm, text and ascii (Phase 253) (`src/rom/lxa_datatypes.c`)
 - `ObtainDataTypeA` — partial: descriptors with a comparison routine (DTCD) are skipped (Phase 253) (`src/rom/lxa_datatypes.c`)
 - `PrintDTObjectA` — stub: no printing (Phase 253) (`src/rom/datatypes/picture.c`)
+- `PrintDTObjectA` — stub: no printing (Phase 253) (`src/rom/datatypes/text.c`)
 - `PrintDTObjectA` — stub: no printing (Phase 253) (`src/rom/lxa_datatypes.c`)
 
 ## dos

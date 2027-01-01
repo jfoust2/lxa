@@ -1,0 +1,165 @@
+-- text
+object = non-NULL
+after add:
+  update code 0 GA_ID=5 Busy=1
+  update code 0 Data=NULL
+  update code 0 GA_ID=5 Title=RAM:a
+  update code 0 GA_ID=5 Data=set TopVert=0 VisVert=5 TotVert=10 TopHoriz=0 VisHoriz=12 TotHoriz=18 Sync=1 Busy=0
+  Sync update returns 0 nothing drawn
+  VertUnit update returns 0 nothing drawn
+  VisibleVert update returns 0 drawn
+  TotalVert update returns 0 nothing drawn
+  TotalHoriz update returns 0 nothing drawn
+  VisibleHoriz update returns 0 nothing drawn
+  TopHoriz update returns 0 nothing drawn
+  TopVert update returns 0 nothing drawn
+  TopVert again update returns 0 nothing drawn
+  scroll 0 5 10 0 12 18 gadget 16 30 100 40 0xc000 domain 16 30 100 40
+  TopVert set returns 0 nothing drawn
+  TopVert update returns 0 nothing drawn
+  VisibleVert set returns 0 nothing drawn
+  VisibleVert update returns 0 nothing drawn
+  TotalVert set returns 0 nothing drawn
+  TotalVert update returns 0 nothing drawn
+  TopHoriz set returns 0 nothing drawn
+  TopHoriz update returns 0 nothing drawn
+  VisibleHoriz set returns 0 nothing drawn
+  VisibleHoriz update returns 0 nothing drawn
+  TotalHoriz set returns 0 nothing drawn
+  TotalHoriz update returns 0 nothing drawn
+  VertUnit set returns 0 nothing drawn
+  VertUnit update returns 0 nothing drawn
+  HorizUnit set returns 0 nothing drawn
+  HorizUnit update returns 0 nothing drawn
+  Sync set returns 0 nothing drawn
+  Sync update returns 0 nothing drawn
+  Busy set returns 0 nothing drawn
+  Busy update returns 0 nothing drawn
+  Title set returns 0 nothing drawn
+  Title update returns 0 nothing drawn
+  GA_ID set returns 0 nothing drawn
+  GA_ID update returns 0 nothing drawn
+  Data set returns 0 nothing drawn
+  Data update returns 0 nothing drawn
+  NominalVert set returns 0 nothing drawn
+  NominalVert update returns 0 nothing drawn
+  Sync 1 set returns 0 nothing drawn
+  Sync 1 update returns 0 nothing drawn
+  Sync 1 update without info returns 0 nothing drawn
+  no attribute set returns 0 nothing drawn
+  no attribute update returns 0 nothing drawn
+  all scroll values set returns 0 nothing drawn
+  all scroll values update returns 0 nothing drawn
+  all scroll values update without info returns 0 nothing drawn
+  TopVert 1 set returns 0 drawn
+  TopVert 1 again set returns 0 nothing drawn
+  TopVert 0 update returns 0 drawn
+  TopVert 0 again update returns 0 nothing drawn
+  TopHoriz 2 update returns 0 drawn
+  TopHoriz 0 set returns 0 drawn
+  VisibleVert 2 set returns 0 nothing drawn
+  TotalVert 3 set returns 0 nothing drawn
+relayout by size:
+  scroll 0 2 3 0 12 18 gadget 16 30 104 40 0xc000 domain 16 30 100 40
+  Sync update returns 0 nothing drawn
+  VertUnit update returns 0 nothing drawn
+  VisibleVert update returns 0 nothing drawn
+  TotalVert update returns 0 nothing drawn
+  TotalHoriz update returns 0 nothing drawn
+  VisibleHoriz update returns 0 nothing drawn
+  TopHoriz update returns 0 nothing drawn
+  TopVert update returns 0 nothing drawn
+  TopVert again update returns 0 nothing drawn
+after all:
+  scroll 0 2 3 0 12 18 gadget 16 30 104 40 0xc000 domain 16 30 100 40
+-- picture
+object = non-NULL
+after add:
+  update code 0 GA_ID=5 Busy=1
+  update code 0 Data=NULL
+  update code 0 GA_ID=5 NominalVert=90 NominalHoriz=120 ErrorLevel=0 ErrorNumber=0 Title=RAM:a.iff
+  update code 0 GA_ID=5 Data=set TopVert=0 VisVert=40 TotVert=90 TopHoriz=0 VisHoriz=100 TotHoriz=120 Sync=1 Busy=0
+  Sync update returns 0 nothing drawn
+  VertUnit update returns 0 nothing drawn
+  VisibleVert update returns 0 drawn
+  TotalVert update returns 0 drawn
+  TotalHoriz update returns 0 drawn
+  VisibleHoriz update returns 0 drawn
+  TopHoriz update returns 0 nothing drawn
+  TopVert update returns 0 nothing drawn
+  TopVert again update returns 0 nothing drawn
+  scroll 0 40 90 0 100 120 gadget 16 30 100 40 0xc000 domain 16 30 100 40
+  TopVert set returns 0 nothing drawn
+  TopVert update returns 0 nothing drawn
+  VisibleVert set returns 0 drawn
+  VisibleVert update returns 0 drawn
+  TotalVert set returns 0 drawn
+  TotalVert update returns 0 drawn
+  TopHoriz set returns 0 nothing drawn
+  TopHoriz update returns 0 nothing drawn
+  VisibleHoriz set returns 0 drawn
+  VisibleHoriz update returns 0 drawn
+  TotalHoriz set returns 0 drawn
+  TotalHoriz update returns 0 drawn
+  VertUnit set returns 0 nothing drawn
+  VertUnit update returns 0 nothing drawn
+  HorizUnit set returns 0 nothing drawn
+  HorizUnit update returns 0 nothing drawn
+  Sync set returns 0 nothing drawn
+  Sync update returns 0 nothing drawn
+  Busy set returns 0 nothing drawn
+  Busy update returns 0 nothing drawn
+  Title set returns 0 nothing drawn
+  Title update returns 0 nothing drawn
+  GA_ID set returns 0 nothing drawn
+  GA_ID update returns 0 nothing drawn
+  Data set returns 0 nothing drawn
+  Data update returns 0 nothing drawn
+  NominalVert set returns 0 nothing drawn
+  NominalVert update returns 0 nothing drawn
+  Sync 1 set returns 0 nothing drawn
+  Sync 1 update returns 0 nothing drawn
+  Sync 1 update without info returns 0 nothing drawn
+  no attribute set returns 0 nothing drawn
+  no attribute update returns 0 nothing drawn
+  all scroll values set returns 0 drawn
+  all scroll values update returns 0 drawn
+  all scroll values update without info returns 0 nothing drawn
+  TopVert 1 set returns 0 drawn
+  TopVert 1 again set returns 0 nothing drawn
+  TopVert 0 update returns 0 drawn
+  TopVert 0 again update returns 0 nothing drawn
+  TopHoriz 2 update returns 0 drawn
+  TopHoriz 0 set returns 0 drawn
+  VisibleVert 2 set returns 0 drawn
+  TotalVert 3 set returns 0 drawn
+relayout by size:
+  scroll 0 2 3 0 100 120 gadget 16 30 104 40 0xc000 domain 16 30 100 40
+  Sync update returns 0 nothing drawn
+  VertUnit update returns 0 nothing drawn
+  VisibleVert update returns 0 drawn
+  TotalVert update returns 0 drawn
+  TotalHoriz update returns 0 drawn
+  VisibleHoriz update returns 0 drawn
+  TopHoriz update returns 0 nothing drawn
+  TopVert update returns 0 nothing drawn
+  TopVert again update returns 0 nothing drawn
+after all:
+  scroll 0 2 3 0 100 120 gadget 16 30 104 40 0xc000 domain 16 30 100 40
+-- text, each attribute on a new object
+  TopVert update returns 0 nothing drawn
+  TopVert update returns 0 nothing drawn
+  TotalVert update returns 0 drawn
+  TotalVert update returns 0 nothing drawn
+  TopHoriz update returns 0 nothing drawn
+  TopHoriz update returns 0 nothing drawn
+  VisibleHoriz update returns 0 drawn
+  VisibleHoriz update returns 0 nothing drawn
+  TotalHoriz update returns 0 drawn
+  TotalHoriz update returns 0 nothing drawn
+  Busy update returns 0 nothing drawn
+  Busy update returns 0 nothing drawn
+  Title update returns 0 nothing drawn
+  Title update returns 0 nothing drawn
+  WordWrap update returns 0 nothing drawn
+  WordWrap update returns 0 nothing drawn

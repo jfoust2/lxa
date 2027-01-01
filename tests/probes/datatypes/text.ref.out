@@ -1,0 +1,487 @@
+-- plain
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:ta" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:46 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "Hello there.\0x0aThis is the second line.\0x0a\0x0aFourth\0x0a"
+  lines: 1 0
+layout = 5
+  TopVert=1:0 VisVert=1:5 TotVert=1:5 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:24 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:ta" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:46 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 5
+    at 0,0 size 96x0 flags 1 pens 1,0 style 0 12 "Hello there."
+    at 0,0 size 192x0 flags 1 pens 1,0 style 0 24 "This is the second line."
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+    at 0,0 size 48x0 flags 1 pens 1,0 style 0 6 "Fourth"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- no line feed at the end
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tb" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:7 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "One\0x0aTwo"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:5 TotVert=1:2 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:3 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tb" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:7 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 2
+    at 0,0 size 24x0 flags 1 pens 1,0 style 0 3 "One"
+    at 0,0 size 24x0 flags 1 pens 1,0 style 0 3 "Two"
+-- tabs
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tc" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:35 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x09b\0x09c\0x0a12345678\0x09x\0x0a\0x09indent\0x0a1234567\0x09y\0x0a"
+  lines: 1 0
+layout = 5
+  TopVert=1:0 VisVert=1:5 TotVert=1:5 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:17 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tc" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:35 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 9
+    at 0,0 size 8x0 flags 0 pens 1,0 style 0 1 "a"
+    at 64,0 size 8x0 flags 0 pens 1,0 style 0 1 "b"
+    at 128,0 size 8x0 flags 1 pens 1,0 style 0 1 "c"
+    at 0,0 size 64x0 flags 0 pens 1,0 style 0 8 "12345678"
+    at 128,0 size 8x0 flags 1 pens 1,0 style 0 1 "x"
+    at 64,0 size 48x0 flags 1 pens 1,0 style 0 6 "indent"
+    at 0,0 size 56x0 flags 0 pens 1,0 style 0 7 "1234567"
+    at 64,0 size 8x0 flags 1 pens 1,0 style 0 1 "y"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- carriage returns
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:td" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:15 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "one\0x0d\0x0atwo\0x0dthree\0x0a"
+  lines: 1 0
+layout = 3
+  TopVert=1:0 VisVert=1:5 TotVert=1:3 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:8 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:td" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:15 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 7
+    at 0,0 size 24x0 flags 0 pens 1,0 style 0 3 "one"
+    at 24,0 size 0x0 flags 0 pens 1,0 style 0 0 ""
+    at 24,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+    at 0,0 size 24x0 flags 0 pens 1,0 style 0 3 "two"
+    at 24,0 size 0x0 flags 0 pens 1,0 style 0 0 ""
+    at 24,0 size 40x0 flags 1 pens 1,0 style 0 5 "three"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- bell, backspace, form feed
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:te" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:10 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x07b\0x08c\0x0ax\0x0cy\0x0a"
+  lines: 1 0
+layout = 4
+  TopVert=1:0 VisVert=1:5 TotVert=1:4 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:5 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:te" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:10 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 4
+    at 0,0 size 40x0 flags 1 pens 1,0 style 0 5 "a\0x07b\0x08c"
+    at 0,0 size 8x0 flags 1 pens 1,0 style 0 1 "x"
+    at 0,0 size 8x0 flags 1 pens 1,0 style 0 1 "y"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- styles
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tf" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:66 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[1mbold\0x1b[0m plain \0x1b[3mit\0x1b[4mit+ul\0x1b[0m.\0x0a\0x1b[7minverse\0x1b[27m no\0x1b[22m\0x0a"
+  lines: 1 0
+layout = 3
+  TopVert=1:0 VisVert=1:5 TotVert=1:3 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:20 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tf" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:66 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 11
+    at 0,0 size 8x0 flags 0 pens 1,0 style 0 1 "a"
+    at 8,0 size 32x0 flags 0 pens 1,0 style 2 4 "bold"
+    at 40,0 size 56x0 flags 0 pens 1,0 style 0 7 " plain "
+    at 98,0 size 16x0 flags 0 pens 1,0 style 4 2 "it"
+    at 116,0 size 40x0 flags 0 pens 1,0 style 5 5 "it+ul"
+    at 156,0 size 8x0 flags 1 pens 1,0 style 0 1 "."
+    at 0,0 size 0x0 flags 0 pens 1,0 style 0 0 ""
+    at 0,0 size 56x0 flags 0 pens 0,1 style 0 7 "inverse"
+    at 56,0 size 24x0 flags 0 pens 0,1 style 0 3 " no"
+    at 80,0 size 0x0 flags 1 pens 0,1 style 0 0 ""
+    at 0,0 size 0x0 flags 1 pens 0,1 style 0 0 ""
+-- colours
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tg" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:49 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "\0x1b[31mred\0x1b[32;43mboth\0x1b[39;49mnone\0x1b[0;33;1mx\0x1b[mend\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:5 TotVert=1:2 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:15 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tg" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:49 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 7
+    at 0,0 size 0x0 flags 0 pens 1,0 style 0 0 ""
+    at 0,0 size 24x0 flags 0 pens 1,0 style 0 3 "red"
+    at 24,0 size 32x0 flags 0 pens 2,3 style 0 4 "both"
+    at 56,0 size 32x0 flags 0 pens 2,3 style 0 4 "none"
+    at 88,0 size 8x0 flags 0 pens 3,0 style 2 1 "x"
+    at 96,0 size 24x0 flags 1 pens 1,0 style 0 3 "end"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- CSI byte
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:th" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x9b1mbold\0x9b0mplain\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:5 TotVert=1:2 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:10 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:th" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 4
+    at 0,0 size 8x0 flags 0 pens 1,0 style 0 1 "a"
+    at 8,0 size 32x0 flags 0 pens 1,0 style 2 4 "bold"
+    at 40,0 size 40x0 flags 1 pens 1,0 style 0 5 "plain"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- other sequences
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:ti" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:26 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[2Jb\0x1b[5;7Hc\0x1bcd\0x1b[>1le\0x1bPf\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:5 TotVert=1:2 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:8 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:ti" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:26 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 7
+    at 0,0 size 8x0 flags 0 pens 1,0 style 0 1 "a"
+    at 8,0 size 8x0 flags 0 pens 1,0 style 0 1 "b"
+    at 16,0 size 8x0 flags 0 pens 1,0 style 0 1 "c"
+    at 24,0 size 8x0 flags 0 pens 1,0 style 0 1 "d"
+    at 32,0 size 24x0 flags 0 pens 1,0 style 0 3 "1le"
+    at 56,0 size 8x0 flags 1 pens 1,0 style 0 1 "f"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- more sequences
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tj" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:94 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[1;4;3mb\0x1b[22mc\0x1b[23md\0x1b[24me\0x1b[1mf\0x1b[21mg\0x1b[37;47mh\0x1b[38mi\0x1b[48mj\0x1b[30;40mk\0x1b[90ml\0x1b[;1m"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:5 TotVert=1:2 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:18 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tj" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:94 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 16
+    at 0,0 size 8x0 flags 0 pens 1,0 style 0 1 "a"
+    at 10,0 size 8x0 flags 0 pens 1,0 style 7 1 "b"
+    at 20,0 size 8x0 flags 0 pens 1,0 style 5 1 "c"
+    at 28,0 size 8x0 flags 0 pens 1,0 style 1 1 "d"
+    at 36,0 size 8x0 flags 0 pens 1,0 style 0 1 "e"
+    at 44,0 size 8x0 flags 0 pens 1,0 style 2 1 "f"
+    at 52,0 size 8x0 flags 0 pens 1,0 style 2 1 "g"
+    at 60,0 size 8x0 flags 0 pens 7,7 style 2 1 "h"
+    at 68,0 size 8x0 flags 0 pens 7,7 style 2 1 "i"
+    at 76,0 size 8x0 flags 0 pens 7,7 style 2 1 "j"
+    at 84,0 size 8x0 flags 0 pens 0,0 style 2 1 "k"
+    at 92,0 size 8x0 flags 0 pens 0,0 style 2 1 "l"
+    at 100,0 size 8x0 flags 0 pens 0,0 style 2 1 "m"
+    at 108,0 size 24x0 flags 0 pens 0,0 style 2 3 "1mn"
+    at 132,0 size 16x0 flags 1 pens 0,0 style 2 2 "mo"
+    at 0,0 size 0x0 flags 1 pens 0,0 style 2 0 ""
+-- sequence cut off
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tk" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:4 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[1"
+  lines: 1 0
+layout = 0
+  TopVert=1:0 VisVert=1:5 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tk" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:4 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 1
+    at 0,0 size 8x0 flags 0 pens 1,0 style 0 1 "a"
+-- escape at the end
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tl" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:2 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b"
+  lines: 1 0
+layout = 0
+  TopVert=1:0 VisVert=1:5 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tl" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:2 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 1
+    at 0,0 size 8x0 flags 0 pens 1,0 style 0 1 "a"
+-- vertical tab
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tm" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:14 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x0bb\0x0cc\0x0a\0x0d\0x0ad\0x11e\0x13\0x7f\0x0a"
+  lines: 1 0
+layout = 5
+  TopVert=1:0 VisVert=1:5 TotVert=1:5 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:5 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tm" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:14 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 6
+    at 0,0 size 24x0 flags 1 pens 1,0 style 0 3 "a\0x0bb"
+    at 0,0 size 8x0 flags 1 pens 1,0 style 0 1 "c"
+    at 0,0 size 0x0 flags 0 pens 1,0 style 0 0 ""
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+    at 0,0 size 40x0 flags 1 pens 1,0 style 0 5 "d\0x11e\0x13\0x7f"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- reverse and colours
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tn" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:33 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "\0x1b[32m\0x1b[7ma\0x1b[33mb\0x1b[7mc\0x1b[43md\0x1b[0me\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:5 TotVert=1:2 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:5 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tn" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:33 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 8
+    at 0,0 size 0x0 flags 0 pens 1,0 style 0 0 ""
+    at 0,0 size 0x0 flags 0 pens 2,0 style 0 0 ""
+    at 0,0 size 8x0 flags 0 pens 0,2 style 0 1 "a"
+    at 8,0 size 8x0 flags 0 pens 0,3 style 0 1 "b"
+    at 16,0 size 8x0 flags 0 pens 3,0 style 0 1 "c"
+    at 24,0 size 8x0 flags 0 pens 3,0 style 0 1 "d"
+    at 32,0 size 8x0 flags 1 pens 1,0 style 0 1 "e"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- latin letters
+no object = 2000
+-- long line
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tp" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:91 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "The quick brown fox jumps over the lazy dog and runs away from it as fast as it "
+  lines: 1 0
+layout = 3
+  TopVert=1:0 VisVert=1:5 TotVert=1:3 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:84 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tp" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:91 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 3
+    at 0,0 size 672x0 flags 1 pens 1,0 style 0 84 "The quick brown fox jumps over the lazy dog and runs away fr"
+    at 0,0 size 40x0 flags 1 pens 1,0 style 0 5 "short"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- long line, word wrap
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tq" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:91 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:1
+  buffer "The quick brown fox jumps over the lazy dog and runs away from it as fast as it "
+  lines: 1 0
+layout = 7
+  TopVert=1:0 VisVert=1:5 TotVert=1:7 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:20 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tq" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:91 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:1
+  lines: 1 7
+    at 0,0 size 152x0 flags 1 pens 1,0 style 0 19 "The quick brown fox"
+    at 0,0 size 152x0 flags 1 pens 1,0 style 0 19 "jumps over the lazy"
+    at 0,0 size 136x0 flags 1 pens 1,0 style 0 17 "dog and runs away"
+    at 0,0 size 144x0 flags 1 pens 1,0 style 0 18 "from it as fast as"
+    at 0,0 size 56x0 flags 1 pens 1,0 style 0 7 "it can."
+    at 0,0 size 40x0 flags 1 pens 1,0 style 0 5 "short"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- word wrap, two spaces at the end
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tr" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:48 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:1
+  buffer "1234567890123456789  ab\0x0a12345678901234567890 cd\0x0a"
+  lines: 1 0
+layout = 5
+  TopVert=1:0 VisVert=1:5 TotVert=1:5 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:20 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tr" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:48 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:1
+  lines: 1 5
+    at 0,0 size 152x0 flags 1 pens 1,0 style 0 19 "1234567890123456789"
+    at 0,0 size 24x0 flags 1 pens 1,0 style 0 3 " ab"
+    at 0,0 size 160x0 flags 1 pens 1,0 style 0 20 "12345678901234567890"
+    at 0,0 size 16x0 flags 1 pens 1,0 style 0 2 "cd"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- word wrap and styles
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:ts" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:57 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:1
+  buffer "some \0x1b[1mbold words that\0x1b[0m go over the end of the line\0x0a"
+  lines: 1 0
+layout = 4
+  TopVert=1:0 VisVert=1:5 TotVert=1:4 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:20 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:ts" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:57 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:1
+  lines: 1 6
+    at 0,0 size 40x0 flags 0 pens 1,0 style 0 5 "some "
+    at 40,0 size 120x0 flags 0 pens 1,0 style 2 15 "bold words that"
+    at 160,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+    at 0,0 size 144x0 flags 1 pens 1,0 style 0 18 "go over the end of"
+    at 0,0 size 64x0 flags 1 pens 1,0 style 0 8 "the line"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- FTXT
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tt" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:6 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "Hello\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:5 TotVert=1:2 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:5 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tt" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:6 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 2
+    at 0,0 size 40x0 flags 1 pens 1,0 style 0 5 "Hello"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- one line feed
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tu" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:1 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:5 TotVert=1:2 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tu" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:1 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 2
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- topaz 9, italic
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:9 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:10 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tv" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:36 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[3mbc\0x1b[4md\0x1b[1me\0x1b[0mf\0x0a\0x1b[3mx\0x0ay\0x1b[1mz\0x0a"
+  lines: 1 0
+layout = 4
+  TopVert=1:0 VisVert=1:4 TotVert=1:4 VertUnit=1:9 TopHoriz=1:0 VisHoriz=1:16 TotHoriz=1:6 HorizUnit=1:10 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tv" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:36 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 10
+    at 0,0 size 10x0 flags 0 pens 1,0 style 0 1 "a"
+    at 13,0 size 20x0 flags 0 pens 1,0 style 4 2 "bc"
+    at 36,0 size 10x0 flags 0 pens 1,0 style 5 1 "d"
+    at 49,0 size 10x0 flags 0 pens 1,0 style 7 1 "e"
+    at 59,0 size 10x0 flags 1 pens 1,0 style 0 1 "f"
+    at 0,0 size 0x0 flags 0 pens 1,0 style 0 0 ""
+    at 3,0 size 10x0 flags 1 pens 1,0 style 4 1 "x"
+    at 3,0 size 10x0 flags 0 pens 1,0 style 4 1 "y"
+    at 16,0 size 10x0 flags 1 pens 1,0 style 6 1 "z"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 6 0 ""
+-- topaz 9
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:9 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:10 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tw" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:9 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "Hello\0x0a\0x09x\0x0a"
+  lines: 1 0
+layout = 3
+  TopVert=1:0 VisVert=1:4 TotVert=1:3 VertUnit=1:9 TopHoriz=1:0 VisHoriz=1:16 TotHoriz=1:9 HorizUnit=1:10 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tw" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:9 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 3
+    at 0,0 size 50x0 flags 1 pens 1,0 style 0 5 "Hello"
+    at 80,0 size 10x0 flags 1 pens 1,0 style 0 1 "x"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+8 4 8
+-- made-up font
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tx" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[3mbcd\0x1b[0mab\0x09c\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:5 TotVert=1:2 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:9 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tx" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 5
+    at 0,0 size 8x0 flags 0 pens 1,0 style 0 1 "a"
+    at 10,0 size 24x0 flags 0 pens 1,0 style 4 3 "bcd"
+    at 34,0 size 16x0 flags 0 pens 1,0 style 0 2 "ab"
+    at 66,0 size 8x0 flags 1 pens 1,0 style 0 1 "c"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+12 9 8
+-- made-up font
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:12 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:ty" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[3mbcd\0x1b[0mab\0x09c\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:3 TotVert=1:2 VertUnit=1:12 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:9 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:ty" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 5
+    at 0,0 size 8x0 flags 0 pens 1,0 style 0 1 "a"
+    at 10,0 size 24x0 flags 0 pens 1,0 style 4 3 "bcd"
+    at 34,0 size 16x0 flags 0 pens 1,0 style 0 2 "ab"
+    at 66,0 size 8x0 flags 1 pens 1,0 style 0 1 "c"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+12 9 12
+-- made-up font
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:12 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:12 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tz" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[3mbcd\0x1b[0mab\0x09c\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:3 TotVert=1:2 VertUnit=1:12 TopHoriz=1:0 VisHoriz=1:13 TotHoriz=1:9 HorizUnit=1:12 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tz" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 5
+    at 0,0 size 12x0 flags 0 pens 1,0 style 0 1 "a"
+    at 16,0 size 36x0 flags 0 pens 1,0 style 4 3 "bcd"
+    at 52,0 size 24x0 flags 0 pens 1,0 style 0 2 "ab"
+    at 100,0 size 12x0 flags 1 pens 1,0 style 0 1 "c"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+15 11 10
+-- made-up font
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:15 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:10 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:ta" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[3mbcd\0x1b[0mab\0x09c\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:2 TotVert=1:2 VertUnit=1:15 TopHoriz=1:0 VisHoriz=1:16 TotHoriz=1:9 HorizUnit=1:10 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:ta" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 5
+    at 0,0 size 10x0 flags 0 pens 1,0 style 0 1 "a"
+    at 13,0 size 30x0 flags 0 pens 1,0 style 4 3 "bcd"
+    at 43,0 size 20x0 flags 0 pens 1,0 style 0 2 "ab"
+    at 83,0 size 10x0 flags 1 pens 1,0 style 0 1 "c"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+20 15 11
+-- made-up font
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:20 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:11 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tb" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[3mbcd\0x1b[0mab\0x09c\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:2 TotVert=1:2 VertUnit=1:20 TopHoriz=1:0 VisHoriz=1:14 TotHoriz=1:9 HorizUnit=1:11 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tb" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 5
+    at 0,0 size 11x0 flags 0 pens 1,0 style 0 1 "a"
+    at 14,0 size 33x0 flags 0 pens 1,0 style 4 3 "bcd"
+    at 47,0 size 22x0 flags 0 pens 1,0 style 0 2 "ab"
+    at 91,0 size 11x0 flags 1 pens 1,0 style 0 1 "c"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+30 20 9
+-- made-up font
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:30 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:9 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tc" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[3mbcd\0x1b[0mab\0x09c\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:1 TotVert=1:2 VertUnit=1:30 TopHoriz=1:0 VisHoriz=1:17 TotHoriz=1:9 HorizUnit=1:9 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tc" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 5
+    at 0,0 size 9x0 flags 0 pens 1,0 style 0 1 "a"
+    at 12,0 size 27x0 flags 0 pens 1,0 style 4 3 "bcd"
+    at 39,0 size 18x0 flags 0 pens 1,0 style 0 2 "ab"
+    at 75,0 size 9x0 flags 1 pens 1,0 style 0 1 "c"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+8 6 7
+-- made-up font
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:7 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:td" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[3mbcd\0x1b[0mab\0x09c\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:5 TotVert=1:2 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:160 TotHoriz=1:63 HorizUnit=1:1 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:td" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 5
+    at 0,0 size 7x0 flags 0 pens 1,0 style 0 1 "a"
+    at 9,0 size 21x0 flags 0 pens 1,0 style 4 3 "bcd"
+    at 30,0 size 14x0 flags 0 pens 1,0 style 0 2 "ab"
+    at 58,0 size 7x0 flags 1 pens 1,0 style 0 1 "c"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+10 8 6
+-- made-up font
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:10 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:6 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:te" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[3mbcd\0x1b[0mab\0x09c\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:4 TotVert=1:2 VertUnit=1:10 TopHoriz=1:0 VisHoriz=1:160 TotHoriz=1:54 HorizUnit=1:1 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:te" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 5
+    at 0,0 size 6x0 flags 0 pens 1,0 style 0 1 "a"
+    at 8,0 size 18x0 flags 0 pens 1,0 style 4 3 "bcd"
+    at 26,0 size 12x0 flags 0 pens 1,0 style 0 2 "ab"
+    at 50,0 size 6x0 flags 1 pens 1,0 style 0 1 "c"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+8 6 5
+-- made-up font
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:5 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tf" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[3mbcd\0x1b[0mab\0x09c\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:5 TotVert=1:2 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:160 TotHoriz=1:45 HorizUnit=1:1 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tf" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 5
+    at 0,0 size 5x0 flags 0 pens 1,0 style 0 1 "a"
+    at 6,0 size 15x0 flags 0 pens 1,0 style 4 3 "bcd"
+    at 21,0 size 10x0 flags 0 pens 1,0 style 0 2 "ab"
+    at 41,0 size 5x0 flags 1 pens 1,0 style 0 1 "c"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+30 20 14
+-- made-up font
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:30 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:14 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tg" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[3mbcd\0x1b[0mab\0x09c\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:1 TotVert=1:2 VertUnit=1:30 TopHoriz=1:0 VisHoriz=1:11 TotHoriz=1:9 HorizUnit=1:14 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tg" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 5
+    at 0,0 size 14x0 flags 0 pens 1,0 style 0 1 "a"
+    at 18,0 size 42x0 flags 0 pens 1,0 style 4 3 "bcd"
+    at 60,0 size 28x0 flags 0 pens 1,0 style 0 2 "ab"
+    at 116,0 size 14x0 flags 1 pens 1,0 style 0 1 "c"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+8 6 8 proportional
+-- made-up font
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:1 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:th" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[3mbcd\0x1b[0mab\0x09c\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:5 TotVert=1:2 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:9 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:th" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 5
+    at 0,0 size 8x0 flags 0 pens 1,0 style 0 1 "a"
+    at 10,0 size 24x0 flags 0 pens 1,0 style 4 3 "bcd"
+    at 34,0 size 16x0 flags 0 pens 1,0 style 0 2 "ab"
+    at 66,0 size 8x0 flags 1 pens 1,0 style 0 1 "c"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+12 9 10 proportional
+-- made-up font
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:12 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:1 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:ti" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "a\0x1b[3mbcd\0x1b[0mab\0x09c\0x0a"
+  lines: 1 0
+layout = 2
+  TopVert=1:0 VisVert=1:3 TotVert=1:2 VertUnit=1:12 TopHoriz=1:0 VisHoriz=1:16 TotHoriz=1:9 HorizUnit=1:10 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:ti" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:17 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 5
+    at 0,0 size 10x0 flags 0 pens 1,0 style 0 1 "a"
+    at 13,0 size 30x0 flags 0 pens 1,0 style 4 3 "bcd"
+    at 43,0 size 20x0 flags 0 pens 1,0 style 0 2 "ab"
+    at 83,0 size 10x0 flags 1 pens 1,0 style 0 1 "c"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- 60 lines
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tj" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:2999 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  buffer "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw\0x0ayzabcdefghijklmnopqrstuvwxyzab"
+  lines: 1 0
+layout = 60
+  TopVert=1:0 VisVert=1:5 TotVert=1:60 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:20 TotHoriz=1:49 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:"RAM:tj" TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:2999 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+  lines: 1 60
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "yzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "wxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "uvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "stuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmno"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "qrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "opqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "mnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghi"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "klmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefg"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "ijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcde"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "ghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabc"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "efghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyza"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "cdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxy"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "yzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "wxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "uvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "stuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmno"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "qrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklm"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "opqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijk"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "mnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghi"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "klmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefg"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "ijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcde"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "ghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabc"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "efghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyza"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "cdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxy"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvw"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "yzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "wxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs"
+    at 0,0 size 392x0 flags 1 pens 1,0 style 0 49 "uvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopq"
+-- in memory
+object = non-NULL
+  TopVert=1:0 VisVert=1:0 TotVert=1:0 VertUnit=1:8 TopHoriz=1:0 VisHoriz=1:0 TotHoriz=1:0 HorizUnit=1:8 NominalVert=1:0 NominalHoriz=1:0 ObjName=1:NULL TextAttr=1:set TextFont=1:set Data=0:NULL Triggers=0:NULL Methods=1:set Buffer=1:set BufferLen=1:19 LineList=1:set WordSelect=0:NULL WordDelim=0:NULL WordWrap=1:0
+the program's buffer = TRUE
+layout = 3
+  lines: 1 3
+    at 0,0 size 88x0 flags 1 pens 1,0 style 0 11 "Memory text"
+    at 0,0 size 48x0 flags 1 pens 1,0 style 0 6 "line 2"
+    at 0,0 size 0x0 flags 1 pens 1,0 style 0 0 ""
+-- methods
+ 0x101 0x104 0x103 0x108 0x102 0x006 0x000 0x002 0x003 0x001 0x606 0x608 0x607 0x650
+  framebox 0 0 0 0x00000000

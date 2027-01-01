@@ -42,4 +42,40 @@ static inline Class *dt_engine(struct Library *base)
     return res;
 }
 
+/* for the classes only: they include classlib.h and inline/datatypes.h first */
+#ifdef LXA_GADGETS_CLASSLIB_H
+extern struct Library *DataTypesBase, *UtilityBase;
+
+static inline void tag(struct TagItem *t, ULONG id, ULONG data)
+{
+    t->ti_Tag = id;
+    t->ti_Data = data;
+}
+
+static inline ULONG get1(Object *o, ULONG id)
+{
+    ULONG v = 0;
+    struct TagItem t[2];
+    tag(&t[0], id, (ULONG)&v);
+    tag(&t[1], TAG_DONE, 0);
+    GetDTAttrsA(o, t);
+    return v;
+}
+
+static inline void notify(Object *o, struct GadgetInfo *gi, struct TagItem *t)
+{
+    if (gi)
+        classlib_Notify(o, gi, t, FALSE);
+}
+
+/* do the attributes say how much there is or how much of it is seen? An
+ * object draws itself when they arrive, changed or not (probe
+ * datatypes/redraw); MultiView relies on it */
+static inline BOOL has_sizes(struct TagItem *tags)
+{
+    return FindTagItem(DTA_VisibleVert, tags) || FindTagItem(DTA_TotalVert, tags) ||
+           FindTagItem(DTA_VisibleHoriz, tags) || FindTagItem(DTA_TotalHoriz, tags);
+}
+#endif
+
 #endif

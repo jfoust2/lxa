@@ -1,0 +1,144 @@
+B: button in the border, I: button inside, F: frbutton inside, T: toggle button in the border without GA_RightBorder, L: frbutton with a label
+-- normal
+  open: L=normal/frame L=normal T=normal F=normal/frame F=normal I=normal B=normal
+  refresh, active: L=normal/frame L=normal T=normal F=normal/frame F=normal I=normal B=normal
+  flags 0x8014 0x8004 0x8004 0x8014 0x9004
+  other window activated: T=inactivenormal B=inactivenormal
+  refresh, inactive: L=normal/frame L=normal T=inactivenormal F=normal/frame F=normal I=normal B=inactivenormal
+  frame, inactive: L=normal/frame L=normal T=inactivenormal F=normal/frame F=normal I=normal B=inactivenormal
+  activated: T=normal B=normal
+  frame, active: L=normal/frame L=normal T=normal F=normal/frame F=normal I=normal B=normal
+-- selected
+  open: L=selected/frame L=selected T=selected F=selected/frame F=selected I=selected B=selected
+  refresh, active: L=selected/frame L=selected T=selected F=selected/frame F=selected I=selected B=selected
+  flags 0x8094 0x8084 0x8084 0x8094 0x9084
+  other window activated: T=inactiveselected B=inactiveselected
+  refresh, inactive: L=selected/frame L=selected T=inactiveselected F=selected/frame F=selected I=selected B=inactiveselected
+  frame, inactive: L=selected/frame L=selected T=inactiveselected F=selected/frame F=selected I=selected B=inactiveselected
+  activated: T=selected B=selected
+  frame, active: L=selected/frame L=selected T=selected F=selected/frame F=selected I=selected B=selected
+-- disabled
+  open: L=normal/frame L=normal T=normal F=normal/frame F=normal I=normal B=normal
+  refresh, active: L=normal/frame L=normal T=normal F=normal/frame F=normal I=normal B=normal
+    3333333333333331
+    3333333333333331
+    3000000000000331
+    3000000000000331
+    3000000000000331
+    3000000000000331
+    3000000000000331
+    3000000000000331
+    3000000000000331
+    3000000000000331
+    3333333333333331
+    3333333333333331
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+    00000000000000000000
+  flags 0x8114 0x8104 0x8104 0x8114 0x9104
+  OnGadget: L=normal/frame L=normal T=normal F=normal/frame F=normal I=normal B=normal
+  OffGadget: L=normal/frame L=normal T=normal F=normal/frame F=normal I=normal B=normal
+  other window activated: T=inactivenormal B=inactivenormal
+  refresh, inactive: L=normal/frame L=normal T=inactivenormal F=normal/frame F=normal I=normal B=inactivenormal
+  frame, inactive: L=normal/frame L=normal T=inactivenormal F=normal/frame F=normal I=normal B=inactivenormal
+  activated: T=normal B=normal
+  frame, active: L=normal/frame L=normal T=normal F=normal/frame F=normal I=normal B=normal
+-- disabled, the image can show that
+  open: L=disabled/frame L=disabled T=disabled F=disabled/frame F=disabled I=disabled B=disabled
+  refresh, active: L=disabled/frame L=disabled T=disabled F=disabled/frame F=disabled I=disabled B=disabled
+  flags 0x8914 0x8904 0x8904 0x8914 0x9904
+  other window activated: T=inactivenormal B=inactivenormal
+  refresh, inactive: L=disabled/frame L=disabled T=inactivenormal F=disabled/frame F=disabled I=disabled B=inactivenormal
+  frame, inactive: L=disabled/frame L=disabled T=inactivenormal F=disabled/frame F=disabled I=disabled B=inactivenormal
+  activated: T=disabled B=disabled
+  frame, active: L=disabled/frame L=disabled T=disabled F=disabled/frame F=disabled I=disabled B=disabled
+-- disabled and selected, the image can show that
+  open: L=selecteddisabled/frame L=selecteddisabled T=selecteddisabled F=selecteddisabled/frame F=selecteddisabled I=selecteddisabled B=selecteddisabled
+  refresh, active: L=selecteddisabled/frame L=selecteddisabled T=selecteddisabled F=selecteddisabled/frame F=selecteddisabled I=selecteddisabled B=selecteddisabled
+  flags 0x8994 0x8984 0x8984 0x8994 0x9984
+  other window activated: T=inactiveselected B=inactiveselected
+  refresh, inactive: L=selecteddisabled/frame L=selecteddisabled T=inactiveselected F=selecteddisabled/frame F=selecteddisabled I=selecteddisabled B=inactiveselected
+  frame, inactive: L=selecteddisabled/frame L=selecteddisabled T=inactiveselected F=selecteddisabled/frame F=selecteddisabled I=selecteddisabled B=inactiveselected
+  activated: T=selecteddisabled B=selecteddisabled
+  frame, active: L=selecteddisabled/frame L=selecteddisabled T=selecteddisabled F=selecteddisabled/frame F=selecteddisabled I=selecteddisabled B=selecteddisabled
+-- disabled propgclass and strgclass gadgets, a plain gadgetclass one
+  propgclass
+    000000000000000000000000
+    000000000000000000000000
+    001111111111111111111100
+    001111111111111111111100
+    001122212221222122212100
+    001221222122212221222100
+    001122212221222122212100
+    001111111111111111111100
+    001110111011101110111100
+    001101010101010101010100
+    001110111011101110111100
+    001101010101010101010100
+    001110111011101110111100
+    001111111111111111111100
+    000000000000000000000000
+    000000000000000000000000
+  strgclass
+    000000000000000000000000
+    000000000000000000000000
+    000100010001000100010000
+    000001000100010001000100
+    000100010001000100010000
+    000001000100010001000100
+    000100010001000100010000
+    000001000100010001000100
+    000100010001000100010000
+    000001000100010001000100
+    000100010001000100010000
+    000001000100010001000100
+    000100010001000100010000
+    000001000100010001000100
+    000000000000000000000000
+    000000000000000000000000
+  gadgetclass
+    000000000000000000000000
+    000000000000000000000000
+    000000000000000000000000
+    000000000000000000000000
+    000000000000000000000000
+    000000000000000000000000
+    000000000000000000000000
+    000000000000000000000000
+    000000000000000000000000
+    000000000000000000000000
+    000000000000000000000000
+    000000000000000000000000
+    000000000000000000000000
+    000000000000000000000000
+    000000000000000000000000
+    000000000000000000000000
+-- IA_SupportsDisable
+  imageclass 0 85
+  frameiclass 0 85
+  sysiclass 0 85
+  itexticlass 0 85
+  fillrectclass 0 85

@@ -247,6 +247,16 @@ Built-in C: commands with full AmigaDOS template support:
 
 ## Current Status
 
+**Version 0.17.32** (2026-12-31) - Text through datatypes.library; Workbench 3.1's MultiView shows texts and pictures.
+
+- datatypes.library: `text.datatype` and `ascii.datatype` load, show, scroll, mark, copy and save text files with their ANSI styles and colours, tabs and word wrap as on AmigaOS 3.1 (probes `datatypes/text`, `textwin`, `textmouse`, `textwrap`, `bytes`). Two things differ on purpose: where 3.1 wraps an overlong word or a line with tabs it loses letters, and its "clear marking" inverts the visible text; lxa keeps the text and removes the marking. Sound, animation and guide classes and printing are still missing.
+- Workbench 3.1's MultiView was compared with 3.1 on a text and on a picture: the windows are the same pixel for pixel when opened, the text also after scrolling, zooming and deactivating. It needed the fixes below.
+- utility: `RefreshTagItemClones()` restores the whole list; it skipped filtered entries and gave values to the wrong tags, so MultiView stayed at "Loading..." (probe `utility/refreshclones`).
+- datatypes: a text that was never drawn and every picture draw themselves when they are told their visible or total size (probe `datatypes/redraw`).
+- intuition: `ChangeWindowBox()` and zooming keep a window with a size gadget within its size limits, and a window within the screen; a zoom box of zeros made the window vanish (probe `intuition/zoombox`).
+- intuition: buttons in the border of an inactive window turn grey; `imageclass` draws its image itself; disabled buttons are ghosted only by classes that do so on 3.1 (probes `intuition/btnstate`, `imgdraw`).
+- The Workbench screen's four colours are shared pens. Pictures shown there were reduced to grey and black. Fish 90's RainBench now looks the same as on 3.1. `FindColor()` measures colour distance as 3.1 does (probe `graphics/wbpens`).
+
 **Version 0.17.31** (2026-12-31) - Pictures through datatypes.library, window backgrounds, GIMMEZEROZERO windows.
 
 - datatypes.library: objects are real BOOPSI objects now. `picture.datatype` and `ilbm.datatype` load, recolour for the screen, show, scroll, copy and save IFF pictures as on AmigaOS 3.1 (probes `datatypes/picture`, `formats`, `deep`, `window`, `types`). Aladdin 4D 5 crashed when it loaded its backdrop picture; it starts and shows it. Type descriptions in `DEVS:DataTypes` are read. Text, sound, animation and guide classes and printing are still missing: `NewDTObject()` fails for them.

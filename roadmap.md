@@ -174,9 +174,10 @@ The order below is provisional. After Phase 231/232 it is re-sorted by how often
 - [ ] C:AddDataTypes (needs the descriptor list; deferred from Phase 221).
 - [x] Real class dispatch (`datatypesclass` in the library, classes in `LIBS:datatypes/`) and DataTypes descriptors (`DEVS:DataTypes`) (0.17.31). Open: descriptors with a comparison routine (chunk `DTCD`) are skipped.
 - [x] picture and ilbm classes, `AddDTObject`, `RefreshDTObjectA`, `RemoveDTObject`, `DoAsyncLayout` (0.17.31, probes `datatypes/*`).
-- [ ] text, ascii, sound, 8svx, animation and anim classes, and printing (`PrintDTObjectA`, `DTM_PRINT`). On 3.1 a text file is `ascii.datatype` < `text.datatype` < `datatypesclass`; memory objects of the groups text, sound and animation are `ascii.datatype`, `sound.datatype` and `animation.datatype`; an unusable 8SVX file fails with 2008. Extend probe `datatypes/types` with them.
+- [x] text and ascii classes (0.17.32, probes `datatypes/text`, `textwin`, `textmouse`, `textwrap`, `bytes`, `redraw`). A text file is `ascii.datatype` < `text.datatype` < `datatypesclass`.
+- [ ] sound, 8svx, animation and anim classes, and printing (`PrintDTObjectA`, `DTM_PRINT`). On 3.1 memory objects of the groups text, sound and animation are `ascii.datatype`, `sound.datatype` and `animation.datatype`; an unusable 8SVX file fails with 2008. Extend probe `datatypes/types` with them.
 - [ ] (from Phase 252) MaxonCPP's about window "Über MaxonDev4.0" opens since groupgclass exists, but at 298x163 instead of 3.1's 462x204 and it closes before the snapshot: its size comes from the picture datatype object it adds (`AddDTObject`). Promote `tests/scenarios/apps/maxoncpp-about.yaml` as a golden once it matches.
-- [ ] Gate: MultiView-equivalent scenarios (ILBM, text) match the reference.
+- [ ] Gate: MultiView-equivalent scenarios (ILBM, text) match the reference. Workbench 3.1's MultiView shows a text and an ILBM as on 3.1 (0.17.32, compared by hand); make it a golden with `wb31: true`. Open there: three short clicks on an arrow scroll a picture 6 rows on lxa and 9 on 3.1.
 
 ### Phase 254 — amigaguide.library + amigaguide.datatype
 - [ ] Open, display and navigate guides; synchronous and asynchronous APIs. AROS as a reference only, own code.

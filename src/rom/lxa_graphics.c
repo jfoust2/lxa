@@ -12627,15 +12627,28 @@ static LONG _graphics_FindColor ( register struct GfxBase * GfxBase __asm("a6"),
 
     for (i = 0; i <= limit; i++)
     {
-        ULONG distance = graphics_color_distance(cm, r, g, b, i);
+        /* in 12 bits a gun, the pen's 8 bits followed by zeros: the largest
+         * difference plus half the middle one plus a quarter of the smallest;
+         * of equally close pens the last (AmigaOS 3.1, probe
+         * graphics/wbpens) */
+        ULONG cr, cg, cb, distance;
+        LONG d0, d1, d2, tmp;
 
-        if (distance < best_distance)
+        graphics_color_get(cm, i, &cr, &cg, &cb);
+        d0 = (LONG)(r >> 20) - (LONG)((cr >> 20) & 0xff0);
+        d1 = (LONG)(g >> 20) - (LONG)((cg >> 20) & 0xff0);
+        d2 = (LONG)(b >> 20) - (LONG)((cb >> 20) & 0xff0);
+        if (d0 < 0) d0 = -d0;
+        if (d1 < 0) d1 = -d1;
+        if (d2 < 0) d2 = -d2;
+        if (d0 < d1) { tmp = d0; d0 = d1; d1 = tmp; }
+        if (d1 < d2) { tmp = d1; d1 = d2; d2 = tmp; }
+        if (d0 < d1) { tmp = d0; d0 = d1; d1 = tmp; }
+        distance = (ULONG)(d0 + (d1 >> 1) + (d2 >> 2));
+        if (distance <= best_distance)
         {
             best_distance = distance;
             best_pen = i;
-
-            if (distance == 0)
-                break;
         }
     }
 
